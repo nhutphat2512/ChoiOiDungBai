@@ -42,7 +42,15 @@ export function GameResourcesPanel() {
     const audio = draft.kind === 'audio';
     if (!(audio ? /\.(mp3|wav)$/i : /\.(png|webp)$/i).test(file.name)) throw new Error(audio ? 'Chọn MP3 hoặc WAV.' : 'Chọn PNG hoặc WebP.');
     if (!file.size || file.size > (audio ? 32 : 8) * 1024 * 1024) throw new Error('File rỗng hoặc vượt giới hạn: ảnh 8 MiB, âm thanh 32 MiB.');
-    const saved: GameResource = await new Promise((resolve, reject) => {
+    const capability=await fetch('/api/health').then(r=>r.json());
+    let saved: GameResource;
+    if(capability.storage==='supabase'){
+      const signed=await request(`${api}/${draft.id}/upload`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,size:file.size,revision:draft.revision})});
+      const response=await fetch(signed.url,{method:'PUT',headers:{'Content-Type':file.type||'application/octet-stream'},body:file});
+      if(!response.ok)throw new Error('Không upload được vào Storage.');
+      saved=await request(`${api}/${draft.id}/upload-complete`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({object:signed.object})});
+    }else{
+    saved = await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest(); uploadRef.current = xhr;
       xhr.open('PUT', `${api}/${draft.id}/file?name=${encodeURIComponent(file.name)}&revision=${draft.revision}`);
       xhr.setRequestHeader('Content-Type','application/octet-stream'); xhr.timeout = 120000;
@@ -53,6 +61,7 @@ export function GameResourcesPanel() {
       xhr.onload = () => { let data: any; try { data = JSON.parse(xhr.responseText); } catch { reject(new Error('Phản hồi upload không hợp lệ.')); return; } if (xhr.status >= 200 && xhr.status < 300) resolve(data); else reject(new Error(data.message || 'Upload thất bại.')); };
       xhr.send(file);
     });
+    }
     setDraft(saved); await refresh(); setMessage('Đã lưu file. Tài nguyên và câu thai liên quan trở về bản nháp để kiểm chứng lại.');
   }); };
   const fieldClass = 'w-full p-2 border border-stone-400 rounded-lg bg-white text-stone-900';
