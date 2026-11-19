@@ -1,8 +1,14 @@
 node_modules/
-dist/
 build/
+dist/
+coverage/
 .DS_Store
-.env
-.env.*
-!.env.example
 *.log
+.env*
+!.env.example
+
+data/game/
+data/admin_credentials.json*
+
+# Cloud migration reports and resumable signed upload session URLs
+data/cloud-*
