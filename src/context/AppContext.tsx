@@ -306,84 +306,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     refreshSiteContentFromBackend();
     refreshSyncStatus();
 
-    let eventSource: EventSource | null = null;
-    try {
-      eventSource = new EventSource('/api/realtime');
-
-      eventSource.onopen = () => {
-        setApiConfig((prev) => ({ ...prev, realtimeConnected: true }));
-      };
-
-      eventSource.addEventListener('NEW_POSTS', (e: MessageEvent) => {
-        try {
-          const data = JSON.parse(e.data);
-          if (data.posts && Array.isArray(data.posts)) {
-            const mapped = data.posts.map(mapServerRecord);
-            hasHydratedPostsRef.current = true;
-            setPosts(mapped);
-            setApiConfig((prev) => ({
-              ...prev,
-              totalSyncedCount: mapped.length,
-              lastSyncedAt: new Date().toISOString(),
-            }));
-          } else {
-            refreshPostsFromBackend();
-          }
-        } catch (err) {
-          console.error('Error handling SSE NEW_POSTS', err);
-        }
-      });
-
-      eventSource.addEventListener('SYNC_UPDATED', (e: MessageEvent) => {
-        try {
-          const data = JSON.parse(e.data);
-          if (data.posts && Array.isArray(data.posts)) {
-            const mapped = data.posts.map(mapServerRecord);
-            hasHydratedPostsRef.current = true;
-            setPosts(mapped);
-          } else {
-            refreshPostsFromBackend();
-          }
-          setApiConfig((prev) => ({
-            ...prev,
-            lastSyncedAt: new Date().toISOString(),
-          }));
-        } catch (err) {
-          console.error('Error handling SSE SYNC_UPDATED', err);
-        }
-      });
-
-      eventSource.addEventListener('CONTENT_UPDATED', (e: MessageEvent) => {
-        try {
-          const data = JSON.parse(e.data);
-          if (data.content) {
-            if(!cmsQueue.hasPending())setSiteContent(mergeSiteContent(INITIAL_SITE_CONTENT, data.content));
-          } else {
-            refreshSiteContentFromBackend();
-          }
-        } catch {
-          refreshSiteContentFromBackend();
-        }
-      });
-
-      eventSource.addEventListener('POST_DELETED', () => {
-        refreshPostsFromBackend();
-      });
-
-      eventSource.addEventListener('POST_UPDATED', () => {
-        refreshPostsFromBackend();
-      });
-
-      eventSource.onerror = () => {
-        setApiConfig((prev) => ({ ...prev, realtimeConnected: false }));
-      };
-    } catch (err) {
-      console.warn('SSE not supported or failed to initialize', err);
-    }
-
-    return () => {
-      eventSource?.close();
-    };
+    const timer=window.setInterval(()=>{if(document.visibilityState==='visible'){refreshPostsFromBackend();refreshSiteContentFromBackend();refreshSyncStatus();}},15000);
+    return ()=>window.clearInterval(timer);
   }, [mapServerRecord, refreshPostsFromBackend, refreshSiteContentFromBackend, refreshSyncStatus]);
 
   // Persist siteContent & posts to localStorage strictly after hydration (never clobbering on mount)
@@ -643,6 +567,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Upload image helper (saves image permanently on backend /public/uploads)
   const uploadImageFile = useCallback(async (file: File): Promise<string> => {
+    const capability:any=await fetch('/api/health').then(r=>r.ok?r.json():{}).catch(()=>({}));
+    if(capability.storage==='supabase'){
+      if(!/\.(png|webp|jpe?g)$/i.test(file.name)||!file.size||file.size>(/\.jpe?g$/i.test(file.name)?16:8)*1024*1024)throw new Error('Chọn PNG/WebP tối đa 8 MiB hoặc JPEG tối đa 16 MiB.');
+      const read=async(response:Response)=>{const json=await response.json();if(!response.ok)throw new Error(json.message||'Upload thất bại.');return json;};
+      const signed=await read(await fetch('/api/cms-images/sign-upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:file.name,size:file.size})}));
+      const uploaded=await fetch(signed.url,{method:'PUT',headers:{'Content-Type':file.type||'application/octet-stream'},body:file,signal:AbortSignal.timeout(120000)});
+      if(!uploaded.ok)throw new Error('Không upload được ảnh vào Storage.');
+      const complete=await read(await fetch('/api/cms-images/'+signed.id+'/complete',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}));
+      return complete.url;
+    }
+
     const dataUrl = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result || ''));
@@ -745,7 +680,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     newPassword?: string
   ): Promise<{ success: boolean; message: string }> => {
     const cleanUser = username?.trim().toLowerCase() || '';
-    const cleanPass = newPassword?.trim() || 'admin2512';
+    const cleanPass = newPassword?.trim() || '';
+    if(cleanPass.length<8)return {success:false,message:'Mật khẩu cần ít nhất 8 ký tự.'};
 
     try {
       const res = await fetch('/api/admin/reset-password', {
