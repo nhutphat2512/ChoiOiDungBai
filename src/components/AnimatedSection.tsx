@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 
 interface AnimatedSectionProps {
   children: React.ReactNode;
@@ -16,31 +16,20 @@ export const AnimatedSection: React.FC<AnimatedSectionProps> = ({
   direction = 'up',
   id,
 }) => {
-  const getInitialPosition = () => {
-    switch (direction) {
-      case 'up':
-        return { opacity: 0, y: 35 };
-      case 'down':
-        return { opacity: 0, y: -35 };
-      case 'left':
-        return { opacity: 0, x: 35 };
-      case 'right':
-        return { opacity: 0, x: -35 };
-      case 'none':
-      default:
-        return { opacity: 0 };
-    }
-  };
-
+  const reducedMotion = useReducedMotion();
+  const x = direction === 'left' ? 35 : direction === 'right' ? -35 : 0;
+  const y = direction === 'up' ? 35 : direction === 'down' ? -35 : 0;
   return (
     <motion.section
       id={id}
-      initial={getInitialPosition()}
-      whileInView={{ opacity: 1, x: 0, y: 0 }}
-      viewport={{ once: false, amount: 0.15 }}
+      // Content is visible before observation. Only play the decorative entry
+      // animation once the section intersects, regardless of its total height.
+      initial={false}
+      whileInView={reducedMotion ? { opacity: 1, x: 0, y: 0 } : { opacity: [0, 1], x: [x, 0], y: [y, 0] }}
+      viewport={{ once: true, amount: 0 }}
       transition={{
-        duration: 0.7,
-        delay,
+        duration: reducedMotion ? 0 : 0.7,
+        delay: reducedMotion ? 0 : delay,
         ease: [0.21, 0.47, 0.32, 0.98],
       }}
       className={className}
@@ -56,14 +45,15 @@ export const FadeInItem: React.FC<{
   delay?: number;
   yOffset?: number;
 }> = ({ children, className = '', delay = 0, yOffset = 25 }) => {
+  const reducedMotion = useReducedMotion();
   return (
     <motion.div
-      initial={{ opacity: 0, y: yOffset }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: false, amount: 0.15 }}
+      initial={false}
+      whileInView={reducedMotion ? { opacity: 1, y: 0 } : { opacity: [0, 1], y: [yOffset, 0] }}
+      viewport={{ once: true, amount: 0 }}
       transition={{
-        duration: 0.6,
-        delay,
+        duration: reducedMotion ? 0 : 0.6,
+        delay: reducedMotion ? 0 : delay,
         ease: [0.21, 0.47, 0.32, 0.98],
       }}
       className={className}
