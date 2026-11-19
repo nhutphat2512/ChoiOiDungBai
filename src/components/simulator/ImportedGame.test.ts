@@ -1,0 +1,34 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {fileURLToPath} from 'node:url';
+import {GameResourceStore} from '../../../server/gameResources.ts';
+import {BaiChoiGameEngine,BAI_CHOI_DECK,deckFromResources,plaquesFromResources} from './BaiChoiGameEngine.ts';
+test('no claim or reveal before the chant finishes',()=>{let state:any;const e=new BaiChoiGameEngine(s=>state=s);e.startNewGame();e.drawNextCard();assert.equal(state.pendingClaim,false);assert.equal(e.respondToCall(true),null);assert.equal(e.finishChant(),true);assert.equal(state.pendingClaim,true);assert.equal(e.finishChant(),false);});
+test('imported plaques reference exactly three available matching cards; both audio sources persist',()=>{
+ const store=new GameResourceStore(fileURLToPath(new URL('../../../data/game',import.meta.url)));
+ const r=store.list('binh_dinh',true),deck=deckFromResources(r,'binh_dinh'),plaques=plaquesFromResources(r,'binh_dinh',deck);
+ assert.equal(plaques.length,1);assert.equal(plaques[0].cardIds.length,3);
+ assert.deepEqual(plaques[0].cardIds.map(id=>deck.find(c=>c.id===id)!.name),['Bát Bồng','Tam Quăng','Chín Cu']);
+ assert.ok(deck.find(c=>c.name==='Chín Cu')!.calls!.length>=2);
+ assert.ok(!deck.some(c=>c.name==='Nhứt Nọc'),'unconfirmed audio must not enter the deck');
+ for(const resource of r)if(resource.file)assert.ok(fs.statSync(`${store.directory}/files/${resource.file.storedName}`).size>0);
+ for(const claim of [true,false])for(let i=0;i<40;i++){
+  let s:any;const engine=new BaiChoiGameEngine(state=>s=state,deck,'binh_dinh',plaques);engine.startNewGame();
+  assert.equal(s.playerPlaque.imageUrl,plaques[0].imageUrl);
+  for(let n=0;n<deck.length;n++){const call=engine.drawNextCard();if(!call)break;engine.finishChant();const result=engine.respondToCall(claim&&call.playerCanMatch);if(result?.finished)break;}
+  assert.equal(s.status,claim?'player_won':'npc_won');assert.ok(s.winnerName);assert.ok(s.drawnCardsHistory.length<=deck.length);
+  assert.equal(engine.collectReward(),true);assert.equal(engine.collectReward(),false);
+ }
+});
+
+test('Hoi An imported calls stay independent, play every available symbol and pace matches',()=>{
+ const store=new GameResourceStore(fileURLToPath(new URL('../../../data/game',import.meta.url)));
+ const deck=deckFromResources(store.list('hoi_an',true),'hoi_an');assert.equal(deck.length,11);
+ const sequences=new Set<string>();
+ for(let run=0;run<100;run++){
+  let state:any;const engine=new BaiChoiGameEngine(s=>state=s,deck,'hoi_an');engine.startNewGame();const hits:boolean[]=[];
+  for(let i=0;i<deck.length;i++){const next=engine.drawNextCard()!;assert.ok(next);hits.push(next.playerCanMatch);engine.finishChant();engine.respondToCall(next.playerCanMatch);if(i<deck.length-1)assert.equal(state.status,'in_progress');}
+  assert.equal(state.status,'player_won');assert.equal(state.drawnCardsHistory.length,deck.length);assert.equal(new Set(state.drawnCardsHistory.map((c:any)=>c.id)).size,deck.length);
+  assert.equal(hits.slice(-1)[0],true);for(let i=1;i<hits.length;i++)assert.ok(!(hits[i]&&hits[i-1]));
+  sequences.add(state.drawnCardsHistory.map((c:any)=>c.id).join(','));assert.ok(engine.collectReward());assert.ok(state.feedback.includes('đèn lồng'));
+ }
+ assert.ok(sequences.size>1);
+});

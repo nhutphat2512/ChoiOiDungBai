@@ -1,0 +1,138 @@
+import handImages from '../../data/playerHandImages.json';
+import {FESTIVAL_REWARDS} from './FestivalRewards.ts';
+/** Introductory game loop. DEMO rules are not verified local festival rules. */
+import type { GameMode, GameResource } from '../../types/gameResources.ts';
+export interface BaiChoiCard {
+  id: string;
+  name: string;
+  suit: string;
+  verse: string;
+  meaning: string;
+  imageUrl?: string;
+  handImageUrl?: string;
+  audioUrl?: string;
+  isDemo: boolean;
+  calls?: { text: string; audioUrl: string }[];
+}
+export const BAI_CHOI_DECK: BaiChoiCard[] = Array.from({ length: 12 }, (_, i) => ({
+  id: `demo-${i + 1}`, name: `DEMO ${String(i + 1).padStart(2,'0')}`, suit: 'DEMO',
+  verse: `DEMO — mã kiểm thử ${String(i + 1).padStart(2,'0')}. Không phải câu thai truyền thống.`,
+  meaning: 'Thẻ kiểm thử cơ chế tương tác, không phải quân bài truyền thống.', isDemo: true,
+}));
+function handImage(id:string):string|undefined {
+  const image=(handImages as Record<string,{url:string;column:number;mode:string}>)[id];
+  return image ? image.url : undefined;
+}
+export function deckFromResources(resources: GameResource[], mode: GameMode): BaiChoiCard[] {
+  const ready = resources.filter(r => r.mode === mode && r.status === 'published');
+  return ready.filter(r => r.kind === 'card' && r.file).flatMap(card => {
+    const calls = ready.filter(r => r.kind === 'chant' && r.cardId === card.id && r.isDemo === card.isDemo && ready.some(a => a.id === r.audioId && a.kind === 'audio' && a.file && a.isDemo === card.isDemo))
+      .map(r => ({ text: r.text, audioUrl: `/api/game-resources/files/${r.audioId}` }));
+    return calls.length ? [{ id: card.id, name: card.title, suit: card.isDemo ? 'DEMO' : 'Tư liệu đã xuất bản', verse: calls[0].text, meaning: card.text, imageUrl: `/api/game-resources/files/${card.id}`, handImageUrl: handImage(card.id), isDemo: card.isDemo, calls }] : [];
+  });
+}
+export interface FestivalPlaque {id:string; name:string; imageUrl:string; cardIds:string[];}
+export function plaquesFromResources(resources:GameResource[],mode:GameMode,deck:BaiChoiCard[]):FestivalPlaque[] {
+ return resources.filter(r=>r.mode===mode && r.kind==='plaque' && r.status==='published' && r.file && r.cardIds?.length===3 && r.cardIds.every(id=>deck.some(c=>c.id===id))).map(r=>({id:r.id,name:r.title,imageUrl:`/api/game-resources/files/${r.id}`,cardIds:r.cardIds!}));
+}
+export interface PlayerPlaque { chòiName: string; imageUrl?:string; plaqueName?:string; cards: { card: BaiChoiCard; matched: boolean }[]; }
+export interface GameState {
+  mode: GameMode;
+  totalCalls: number;
+  status: 'idle' | 'in_progress' | 'round_drawn' | 'player_won' | 'npc_won' | 'exhausted';
+  currentChant: string;
+  currentCard: BaiChoiCard | null;
+  drawnCardsHistory: BaiChoiCard[];
+  playerPlaque: PlayerPlaque;
+  npcChòiPlaques: { name: string; matchedCount: number; total: number; cards?:BaiChoiCard[]; imageUrl?:string }[];
+  winnerName: string | null;
+  pendingClaim: boolean;
+  feedback: string;
+  rewardCollected: boolean;
+}
+function shuffle<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [result[i],result[j]] = [result[j],result[i]]; }
+  return result;
+}
+export class BaiChoiGameEngine {
+  private state: GameState;
+  private availableDeck: BaiChoiCard[] = [];
+  private npcHands: string[][] = [];
+  constructor(private onStateChange: (state: GameState) => void, private deck = BAI_CHOI_DECK, private mode: GameMode = 'hoi_an', private plaques:FestivalPlaque[] = []) {
+    if (deck.length < 3 || new Set(deck.map(c=>c.id)).size !== deck.length) throw new Error('Cần ít nhất 3 quân khác nhau.');
+    this.state = this.initial();
+  }
+  private initial(): GameState {
+    return { mode:this.mode,totalCalls:this.deck.length,status:'idle', currentChant:'Nhận thẻ và chọn vị trí tham dự. Quy trình hiện tại là bản thử nghiệm nhập môn.', currentCard:null, drawnCardsHistory:[], playerPlaque:{ chòiName: this.mode === 'hoi_an' ? 'Vị trí Hội An' : 'Chòi Bình Định', cards:shuffle(this.deck).slice(0,3).map(card=>({card,matched:false})) }, npcChòiPlaques:['Bác Ba','Chị Tư','Cụ Cửu','Anh Bảy','Chị Mười','Bác Tám','Chị Năm','Chú Hai'].map(name=>({name,matchedCount:0,total:3})), winnerName:null, pendingClaim:false, feedback:'', rewardCollected:false };
+  }
+  public startNewGame(seatName?: string) {
+    this.state = this.initial();
+    const dealt = shuffle(this.deck);
+    this.availableDeck = shuffle(this.deck);
+    this.state.playerPlaque = { chòiName:seatName || this.state.playerPlaque.chòiName, cards:dealt.slice(0,3).map(card=>({card,matched:false})) };
+    this.npcHands = this.state.npcChòiPlaques.map((_,i)=>Array.from({length:3},(_,j)=>dealt[((i+1)*3+j)%dealt.length].id));
+    if(this.plaques.length) {
+      const plaque=shuffle(this.plaques)[0];
+      this.state.playerPlaque={chòiName:seatName || 'Chòi của bạn',plaqueName:plaque.name,imageUrl:plaque.imageUrl,cards:plaque.cardIds.map(id=>({card:this.deck.find(c=>c.id===id)!,matched:false}))};
+      this.npcHands=this.state.npcChòiPlaques.map((npc)=>{const drawn=shuffle(this.plaques)[0];npc.imageUrl=drawn.imageUrl;return drawn.cardIds;});
+    }
+    this.state.npcChòiPlaques=this.state.npcChòiPlaques.map((npc,i)=>({...npc,cards:this.npcHands[i].map(id=>this.deck.find(c=>c.id===id)!)}));
+    // Guided introductory pacing: random order, all available symbols heard,
+    // with non-matching calls between matches; the final match closes the round.
+    const ids=new Set(this.state.playerPlaque.cards.map(c=>c.card.id));
+    const hits=shuffle(this.deck.filter(c=>ids.has(c.id)));
+    const misses=shuffle(this.deck.filter(c=>!ids.has(c.id)));
+    const count=this.deck.length;
+    const choices:number[][]=[];
+    for(let a=0;a<count-2;a++)for(let b=a+1;b<count-1;b++){
+      if(count>=5 ? b-a>1 && count-1-b>1 : !(b===a+1 && count-1===b+1))choices.push([a,b,count-1]);
+    }
+    const positions=choices.length?choices[Math.floor(Math.random()*choices.length)]:[0,1,2];
+    const order=Array.from({length:count},(_,i)=>positions.includes(i)?hits.shift()!:misses.shift()!);
+    this.availableDeck=order.reverse();
+    this.state.status = 'in_progress';
+    this.state.currentChant = 'Đã nhận thẻ gồm 3 quân cho lượt nhập môn. Chờ người Hiệu gọi rồi chủ động báo hiệu.';
+    this.onStateChange(this.state);
+  }
+  public drawNextCard(): {card:BaiChoiCard;playerCanMatch:boolean} | null {
+    if (this.state.status !== 'in_progress') return null;
+    const original = this.availableDeck.pop();
+    if (!original) { this.state = {...this.state,status:'exhausted',feedback:'Đã hết lượt gọi. Kết thúc lượt trải nghiệm.'}; this.onStateChange(this.state); return null; }
+    const call = original.calls?.[Math.floor(Math.random()*original.calls.length)];
+    const card = {...original, verse:call?.text || original.verse, audioUrl:call?.audioUrl};
+    const playerCanMatch = this.state.playerPlaque.cards.some(c=>c.card.id===card.id && !c.matched);
+    this.state = {...this.state,status:'round_drawn',currentCard:card,currentChant:card.verse,drawnCardsHistory:[card,...this.state.drawnCardsHistory],pendingClaim:false,feedback:'Nghe câu thai và đối chiếu thẻ của mình.'};
+    this.onStateChange(this.state); return {card,playerCanMatch};
+  }
+  public finishChant() {
+    if(this.state.status!=='round_drawn'||this.state.pendingClaim)return false;
+    this.state={...this.state,pendingClaim:true};this.onStateChange(this.state);return true;
+  }
+  public respondToCall(raiseSignal:boolean): {correct:boolean;finished:boolean;feedback:string} | null {
+    if (this.state.status !== 'round_drawn' || !this.state.currentCard || !this.state.pendingClaim) return null;
+    const id = this.state.currentCard.id;
+    const hasCard = this.state.playerPlaque.cards.some(c=>c.card.id===id && !c.matched);
+    const cards = this.state.playerPlaque.cards.map(c=>({...c,matched:c.matched || (raiseSignal && c.card.id===id)}));
+    const remainingSlots = raiseSignal && hasCard ? 1 : 2;
+    const eligible = this.state.npcChòiPlaques
+      .map((npc,index)=>({npc,index}))
+      .filter(({npc,index})=>npc.matchedCount<npc.total && (this.npcHands[index]||[]).includes(id))
+      .sort((a,b)=>b.npc.matchedCount-a.npc.matchedCount);
+    const recipients = new Set(eligible.slice(0,remainingSlots).map(item=>item.index));
+    const npcs = this.state.npcChòiPlaques.map((npc,index)=>({
+      ...npc, matchedCount:npc.matchedCount+(recipients.has(index)?1:0)
+    }));
+    const playerWon = cards.every(c=>c.matched);
+    const npcWinner = npcs.find(n=>n.matchedCount===n.total);
+    const status = this.availableDeck.length ? 'in_progress' : playerWon ? 'player_won' : npcWinner ? 'npc_won' : 'exhausted';
+    const feedback = raiseSignal && hasCard ? `Người Hiệu ghi nhận ${this.state.currentCard.name}.` : raiseSignal ? 'Người Hiệu kiểm tra: quân vừa gọi không có trên thẻ của bạn.' : hasCard ? 'Bạn đã bỏ qua lượt có quân trên thẻ. Tiếp tục quan sát hội.' : 'Bạn tiếp tục lắng nghe; người dự hội đối chiếu thẻ.';
+    this.state = {...this.state,status,playerPlaque:{...this.state.playerPlaque,cards},npcChòiPlaques:npcs,pendingClaim:false,winnerName:playerWon?this.state.playerPlaque.chòiName:npcWinner?.name || null,feedback};
+    this.onStateChange(this.state); return {correct:raiseSignal===hasCard,finished:status!=='in_progress',feedback};
+  }
+  public collectReward() {
+    if (!['player_won','npc_won','exhausted'].includes(this.state.status) || this.state.rewardCollected) return false;
+    this.state = {...this.state,rewardCollected:true,feedback:this.state.status==='player_won'?FESTIVAL_REWARDS[this.mode].description:'Đã hoàn tất lượt trải nghiệm.'};
+    this.onStateChange(this.state); return true;
+  }
+}

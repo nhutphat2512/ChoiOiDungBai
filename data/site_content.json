@@ -1,0 +1,57 @@
+{
+  "hero": {
+    "badge": "Di sản UNESCO 2017 · Nghệ thuật Bài Chòi Trung Bộ",
+    "titleLine1": "CHÒI OI",
+    "titleLine2": "ĐÚNG BÀI",
+    "slogan": "Giới thiệu nghệ thuật dân gian Bài Chòi trên nền tảng số.",
+    "desc": "Dự án truyền thông văn hóa hệ thống hóa kiến thức nền tảng về Bài Chòi Trung Bộ — Di sản văn hóa phi vật thể đại diện của nhân loại (UNESCO, 2017), kết hợp bộ nhận diện thị giác, tư liệu luật chơi và không gian mô phỏng 3D.",
+    "leftCharacterImg": "/assets/aistudio/anh_hieu_balanced.png",
+    "rightCharacterImg": "/assets/aistudio/chi_hieu_balanced.png",
+    "logoImg": "/assets/aistudio/Ba_n_sao_cu_a_CHO_I_OI__U_NG_BA_I__4__9e385fb2.png"
+  },
+  "updatedAt": "2026-11-18T16:17:03.224Z",
+  "publications": [],
+  "teamGallery": [],
+  "merchandise": [
+    {
+      "id": "merch-1794937827319",
+      "name": "Bộ Sticker",
+      "category": "Vật phẩm lưu niệm",
+      "price": "Bộ nhận diện nhóm",
+      "material": "Theo tiêu chuẩn sản xuất dự án",
+      "image": "/uploads/cms-BostickerSoticcoronrangp-1794938026357-0386de.png",
+      "description": "Bộ sticker tập hợp hình ảnh anh Hiệu, chị Hiệu cùng các biểu tượng gắn liền với Bài Chòi như chòi chơi, quân bài, ống thẻ, cờ hội và các vật dụng truyền thống. Mỗi hình minh họa được thiết kế với đường viền nổi bật, màu sắc tươi sáng và nét vẽ sinh động.",
+      "badge": "Merchandise"
+    },
+    {
+      "id": "merch-1794937706567",
+      "name": "Pin Cài Áo",
+      "category": "Vật phẩm lưu niệm",
+      "price": "Bộ nhận diện nhóm",
+      "material": "Theo tiêu chuẩn sản xuất dự án",
+      "image": "/uploads/cms-pincaiaopng-1794937705526-f5e2d0.png",
+      "description": "Nhỏ gọn nhưng đầy màu sắc, mang đến hình ảnh anh Hiệu và chị Hiệu dưới nét vẽ minh họa đáng yêu, gần gũi với giới trẻ.",
+      "badge": "Merchandise"
+    },
+    {
+      "id": "merch-1794937665369",
+      "name": "Khăn Bandana",
+      "category": "Vật phẩm lưu niệm",
+      "price": "Bộ nhận diện nhóm",
+      "material": "Theo tiêu chuẩn sản xuất dự án",
+      "image": "/uploads/cms-bandana_product_showcase-1794937664176-95bb40.jpg",
+      "description": "Lấy cảm hứng từ không khí rộn ràng của hội Bài Chòi, khăn Bandana “Giai Điệu Hội Chòi” kết hợp những họa tiết văn hóa truyền thống với phong cách thiết kế trẻ trung, giàu năng lượng.",
+      "badge": "Merchandise"
+    },
+    {
+      "id": "merch-1794937631502",
+      "name": "Bộ lót ly vuông",
+      "category": "Vật phẩm lưu niệm",
+      "price": "Bộ nhận diện nhóm",
+      "material": "Theo tiêu chuẩn sản xuất dự án",
+      "image": "/uploads/cms-2_lot_ly_vuong_cung_khun-1794937629693-5b32cf.jpg",
+      "description": "Mang sắc màu văn hóa dân gian vào những khoảnh khắc thường ngày, nổi bật với hai phiên bản minh họa nhân vật anh Hiệu và chị Hiệu – những người giữ vai trò dẫn dắt, tạo nên không khí sôi nổi trong hội chơi Bài Chòi.",
+      "badge": "Merchandise"
+    }
+  ]
+}

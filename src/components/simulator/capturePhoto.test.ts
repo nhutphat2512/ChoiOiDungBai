@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {capturePhoto} from './capturePhoto.ts';
+test('photo renders fresh pixels before exporting, rather than exporting a cleared buffer',()=>{const order:string[]=[];const r:any={getContext:()=>({isContextLost:()=>false}),domElement:{width:800,height:600,toDataURL:()=>{order.push('export');return 'image';}},setRenderTarget:()=>order.push('screen'),render:()=>order.push('render')};assert.equal(capturePhoto(r,{} as any,{} as any),'image');assert.deepEqual(order,['screen','render','export']);});
+test('lost context cannot be saved as a blank souvenir',()=>{assert.throws(()=>capturePhoto({getContext:()=>({isContextLost:()=>true})} as any,{} as any,{} as any),/WebGL/);});

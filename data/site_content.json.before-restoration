@@ -1,0 +1,13 @@
+{
+  "hero": {
+    "badge": "Di sản UNESCO 2017 · Nghệ thuật Bài Chòi Trung Bộ",
+    "titleLine1": "CHÒI OI",
+    "titleLine2": "ĐÚNG BÀI",
+    "slogan": "Giới thiệu nghệ thuật dân gian Bài Chòi trên nền tảng số và đồ họa đương đại.",
+    "desc": "Dự án truyền thông văn hóa hệ thống hóa kiến thức nền tảng về Bài Chòi Trung Bộ — Di sản văn hóa phi vật thể đại diện của nhân loại (UNESCO, 2017), kết hợp bộ nhận diện thị giác, tư liệu luật chơi và không gian mô phỏng 3D.",
+    "leftCharacterImg": "/assets/aistudio/anh_hieu_balanced.png",
+    "rightCharacterImg": "/assets/aistudio/chi_hieu_balanced.png",
+    "logoImg": "/assets/aistudio/Ba_n_sao_cu_a_CHO_I_OI__U_NG_BA_I__4__9e385fb2.png"
+  },
+  "updatedAt": "2026-11-15T10:37:34.561Z"
+}

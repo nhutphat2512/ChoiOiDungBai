@@ -1,0 +1,426 @@
+{
+  "cards": [
+    {
+      "key": "card-1-1",
+      "title": "Nhứt Nọc",
+      "file": "card-1-1.png",
+      "sourceFile": "QUÂN BÀI/quân bài con/nhứt nọc.png",
+      "status": "published"
+    },
+    {
+      "key": "card-1-2",
+      "title": "Ngũ Trợt",
+      "file": null,
+      "sourceFile": "1.png",
+      "status": "review"
+    },
+    {
+      "key": "card-1-3",
+      "title": "Sáu Ghe",
+      "file": null,
+      "sourceFile": "1.png",
+      "status": "review"
+    },
+    {
+      "key": "card-2-1",
+      "title": "Cửu Điều",
+      "file": null,
+      "sourceFile": "2.png",
+      "status": "review"
+    },
+    {
+      "key": "card-2-2",
+      "title": "Tám Miểng",
+      "file": "card-2-2.png",
+      "sourceFile": "QUÂN BÀI/quân bài con/tám miểng.png",
+      "status": "published"
+    },
+    {
+      "key": "card-2-3",
+      "title": "Ba Bụng",
+      "file": null,
+      "sourceFile": "2.png",
+      "status": "review"
+    },
+    {
+      "key": "card-3-1",
+      "title": "Ba Gà",
+      "file": null,
+      "sourceFile": "3.png",
+      "status": "review"
+    },
+    {
+      "key": "card-3-2",
+      "title": "Bạch Huê",
+      "file": null,
+      "sourceFile": "3.png",
+      "status": "review"
+    },
+    {
+      "key": "card-3-3",
+      "title": "Tứ Cẳng",
+      "file": "card-3-3.png",
+      "sourceFile": "QUÂN BÀI/quân bài con/tứ cẳng.png",
+      "status": "published"
+    },
+    {
+      "key": "card-4-1",
+      "title": "Tứ Móc",
+      "file": null,
+      "sourceFile": "4.png",
+      "status": "review"
+    },
+    {
+      "key": "card-4-2",
+      "title": "Tám Dừng",
+      "file": null,
+      "sourceFile": "4.png",
+      "status": "review"
+    },
+    {
+      "key": "card-4-3",
+      "title": "Lục Chạng",
+      "file": null,
+      "sourceFile": "4.png",
+      "status": "review"
+    },
+    {
+      "key": "card-5-1",
+      "title": "Năm Dụm",
+      "file": null,
+      "sourceFile": "5.png",
+      "status": "review"
+    },
+    {
+      "key": "card-5-2",
+      "title": "Cửu Chùa",
+      "file": null,
+      "sourceFile": "5.png",
+      "status": "review"
+    },
+    {
+      "key": "card-5-3",
+      "title": "Nhứt Trò",
+      "file": null,
+      "sourceFile": "5.png",
+      "status": "review"
+    },
+    {
+      "key": "card-6-1",
+      "title": "Tứ Xách",
+      "file": null,
+      "sourceFile": "6.png",
+      "status": "review"
+    },
+    {
+      "key": "card-6-2",
+      "title": "Chín Gối",
+      "file": "card-6-2.png",
+      "sourceFile": "QUÂN BÀI/quân bài con/chín gối.png",
+      "status": "published"
+    },
+    {
+      "key": "card-6-3",
+      "title": "Thất Vung",
+      "file": null,
+      "sourceFile": "6.png",
+      "status": "review"
+    },
+    {
+      "key": "card-7-1",
+      "title": "Bát Bồng",
+      "file": "card-7-1.png",
+      "sourceFile": "QUÂN BÀI/quân bài con/bát bồng.png",
+      "status": "published"
+    },
+    {
+      "key": "card-7-2",
+      "title": "Tam Quăng",
+      "file": "card-7-2.png",
+      "sourceFile": "QUÂN BÀI/quân bài con/tam quăng.png",
+      "status": "published"
+    },
+    {
+      "key": "card-7-3",
+      "title": "Chín Cu",
+      "file": "card-7-3.png",
+      "sourceFile": "QUÂN BÀI/quân bài con/chín cu.png",
+      "status": "published"
+    },
+    {
+      "key": "card-8-1",
+      "title": "Bảy Thưa",
+      "file": null,
+      "sourceFile": "8.png",
+      "status": "review"
+    },
+    {
+      "key": "card-8-2",
+      "title": "Tứ Tượng",
+      "file": null,
+      "sourceFile": "8.png",
+      "status": "review"
+    },
+    {
+      "key": "card-8-3",
+      "title": "Bánh Hai",
+      "file": null,
+      "sourceFile": "8.png",
+      "status": "review"
+    },
+    {
+      "key": "card-9-1",
+      "title": "Ông Ầm",
+      "file": null,
+      "sourceFile": "9.png",
+      "status": "review"
+    },
+    {
+      "key": "card-9-2",
+      "title": "Bảy Liễu",
+      "file": null,
+      "sourceFile": "9.png",
+      "status": "review"
+    },
+    {
+      "key": "card-9-3",
+      "title": "Nhì Nghèo",
+      "file": null,
+      "sourceFile": "9.png",
+      "status": "review"
+    }
+  ],
+  "plaques": [
+    {
+      "key": "plaque-1",
+      "title": "Thẻ 1 · Nhứt Nọc – Ngũ Trợt – Sáu Ghe",
+      "file": "plaque-1.png",
+      "members": [
+        "Nhứt Nọc",
+        "Ngũ Trợt",
+        "Sáu Ghe"
+      ],
+      "sourceFile": "1.png"
+    },
+    {
+      "key": "plaque-2",
+      "title": "Thẻ 2 · Cửu Điều – Tám Miểng – Ba Bụng",
+      "file": "plaque-2.png",
+      "members": [
+        "Cửu Điều",
+        "Tám Miểng",
+        "Ba Bụng"
+      ],
+      "sourceFile": "2.png"
+    },
+    {
+      "key": "plaque-3",
+      "title": "Thẻ 3 · Ba Gà – Bạch Huê – Tứ Cẳng",
+      "file": "plaque-3.png",
+      "members": [
+        "Ba Gà",
+        "Bạch Huê",
+        "Tứ Cẳng"
+      ],
+      "sourceFile": "3.png"
+    },
+    {
+      "key": "plaque-4",
+      "title": "Thẻ 4 · Tứ Móc – Tám Dừng – Lục Chạng",
+      "file": "plaque-4.png",
+      "members": [
+        "Tứ Móc",
+        "Tám Dừng",
+        "Lục Chạng"
+      ],
+      "sourceFile": "4.png"
+    },
+    {
+      "key": "plaque-5",
+      "title": "Thẻ 5 · Năm Dụm – Cửu Chùa – Nhứt Trò",
+      "file": "plaque-5.png",
+      "members": [
+        "Năm Dụm",
+        "Cửu Chùa",
+        "Nhứt Trò"
+      ],
+      "sourceFile": "5.png"
+    },
+    {
+      "key": "plaque-6",
+      "title": "Thẻ 6 · Tứ Xách – Chín Gối – Thất Vung",
+      "file": "plaque-6.png",
+      "members": [
+        "Tứ Xách",
+        "Chín Gối",
+        "Thất Vung"
+      ],
+      "sourceFile": "6.png"
+    },
+    {
+      "key": "plaque-7",
+      "title": "Thẻ 7 · Bát Bồng – Tam Quăng – Chín Cu",
+      "file": "plaque-7.png",
+      "members": [
+        "Bát Bồng",
+        "Tam Quăng",
+        "Chín Cu"
+      ],
+      "sourceFile": "7.png"
+    },
+    {
+      "key": "plaque-8",
+      "title": "Thẻ 8 · Bảy Thưa – Tứ Tượng – Bánh Hai",
+      "file": "plaque-8.png",
+      "members": [
+        "Bảy Thưa",
+        "Tứ Tượng",
+        "Bánh Hai"
+      ],
+      "sourceFile": "8.png"
+    },
+    {
+      "key": "plaque-9",
+      "title": "Thẻ 9 · Ông Ầm – Bảy Liễu – Nhì Nghèo",
+      "file": "plaque-9.png",
+      "members": [
+        "Ông Ầm",
+        "Bảy Liễu",
+        "Nhì Nghèo"
+      ],
+      "sourceFile": "9.png"
+    }
+  ],
+  "calls": [
+    {
+      "key": "call-1",
+      "title": "Tứ Cẳng · bản 1",
+      "cardName": "Tứ Cẳng",
+      "file": "call-01.mp3",
+      "version": 1,
+      "start": 132,
+      "end": 192.6,
+      "status": "published",
+      "sourceFile": "audio hô hát bình định ver 1.MP3",
+      "sourceSha256": "53a73cb8651a455fa73d473930ffc8ff4f8ff78eef739e74833ef8be2e38b1f8",
+      "verification": "Đối chiếu nhãn quân con do người dùng cung cấp với nhận dạng tiếng Việt trên đoạn gọi tên. Bản chép tự động không dùng làm lời thai. Cần nhóm tiếp tục nghe kiểm tra phương ngữ."
+    },
+    {
+      "key": "call-2",
+      "title": "Tam Quăng · bản 1",
+      "cardName": "Tam Quăng",
+      "file": "call-02.mp3",
+      "version": 1,
+      "start": 223.8,
+      "end": 254.4,
+      "status": "published",
+      "sourceFile": "audio hô hát bình định ver 1.MP3",
+      "sourceSha256": "53a73cb8651a455fa73d473930ffc8ff4f8ff78eef739e74833ef8be2e38b1f8",
+      "verification": "Đối chiếu nhãn quân con do người dùng cung cấp với nhận dạng tiếng Việt trên đoạn gọi tên. Bản chép tự động không dùng làm lời thai. Cần nhóm tiếp tục nghe kiểm tra phương ngữ."
+    },
+    {
+      "key": "call-3",
+      "title": "Bát Bồng · bản 1",
+      "cardName": "Bát Bồng",
+      "file": "call-03.mp3",
+      "version": 1,
+      "start": 386.0,
+      "end": 430.1,
+      "status": "published",
+      "sourceFile": "audio hô hát bình định ver 1.MP3",
+      "sourceSha256": "53a73cb8651a455fa73d473930ffc8ff4f8ff78eef739e74833ef8be2e38b1f8",
+      "verification": "Đối chiếu nhãn quân con do người dùng cung cấp với nhận dạng tiếng Việt trên đoạn gọi tên. Bản chép tự động không dùng làm lời thai. Cần nhóm tiếp tục nghe kiểm tra phương ngữ."
+    },
+    {
+      "key": "call-4",
+      "title": "Tám Miểng · bản 1",
+      "cardName": "Tám Miểng",
+      "file": "call-04.mp3",
+      "version": 1,
+      "start": 489.0,
+      "end": 530.5,
+      "status": "published",
+      "sourceFile": "audio hô hát bình định ver 1.MP3",
+      "sourceSha256": "53a73cb8651a455fa73d473930ffc8ff4f8ff78eef739e74833ef8be2e38b1f8",
+      "verification": "Đối chiếu nhãn quân con do người dùng cung cấp với nhận dạng tiếng Việt trên đoạn gọi tên. Bản chép tự động không dùng làm lời thai. Cần nhóm tiếp tục nghe kiểm tra phương ngữ."
+    },
+    {
+      "key": "call-5",
+      "title": "Chín Cu · bản 1",
+      "cardName": "Chín Cu",
+      "file": "call-05.mp3",
+      "version": 1,
+      "start": 541.5,
+      "end": 611.422,
+      "status": "published",
+      "sourceFile": "audio hô hát bình định ver 1.MP3",
+      "sourceSha256": "53a73cb8651a455fa73d473930ffc8ff4f8ff78eef739e74833ef8be2e38b1f8",
+      "verification": "Đối chiếu nhãn quân con do người dùng cung cấp với nhận dạng tiếng Việt trên đoạn gọi tên. Bản chép tự động không dùng làm lời thai. Cần nhóm tiếp tục nghe kiểm tra phương ngữ."
+    },
+    {
+      "key": "call-6",
+      "title": "Bát Bồng · bản 2",
+      "cardName": "Bát Bồng",
+      "file": "call-06.mp3",
+      "version": 2,
+      "start": 383.6,
+      "end": 428.0,
+      "status": "published",
+      "sourceFile": "audio hô hát bình định ver 2.MP3",
+      "sourceSha256": "250b50d8c38cff50c05546cc9b2b9a79eddadc1a417e0579300770cf608c6910",
+      "verification": "Đối chiếu nhãn quân con do người dùng cung cấp với nhận dạng tiếng Việt trên đoạn gọi tên. Bản chép tự động không dùng làm lời thai. Cần nhóm tiếp tục nghe kiểm tra phương ngữ."
+    },
+    {
+      "key": "call-7",
+      "title": "Tám Miểng · bản 2",
+      "cardName": "Tám Miểng",
+      "file": "call-07.mp3",
+      "version": 2,
+      "start": 484.5,
+      "end": 521.0,
+      "status": "published",
+      "sourceFile": "audio hô hát bình định ver 2.MP3",
+      "sourceSha256": "250b50d8c38cff50c05546cc9b2b9a79eddadc1a417e0579300770cf608c6910",
+      "verification": "Đối chiếu nhãn quân con do người dùng cung cấp với nhận dạng tiếng Việt trên đoạn gọi tên. Bản chép tự động không dùng làm lời thai. Cần nhóm tiếp tục nghe kiểm tra phương ngữ."
+    },
+    {
+      "key": "call-8",
+      "title": "Chín Gối · bản 2",
+      "cardName": "Chín Gối",
+      "file": "call-08.mp3",
+      "version": 2,
+      "start": 542.0,
+      "end": 639.0,
+      "status": "published",
+      "sourceFile": "audio hô hát bình định ver 2.MP3",
+      "sourceSha256": "250b50d8c38cff50c05546cc9b2b9a79eddadc1a417e0579300770cf608c6910",
+      "verification": "Đối chiếu nhãn quân con do người dùng cung cấp với nhận dạng tiếng Việt trên đoạn gọi tên. Bản chép tự động không dùng làm lời thai. Cần nhóm tiếp tục nghe kiểm tra phương ngữ."
+    },
+    {
+      "key": "call-9",
+      "title": "Chín Cu · bản 2",
+      "cardName": "Chín Cu",
+      "file": "call-09.mp3",
+      "version": 2,
+      "start": 716.5,
+      "end": 784.0,
+      "status": "published",
+      "sourceFile": "audio hô hát bình định ver 2.MP3",
+      "sourceSha256": "250b50d8c38cff50c05546cc9b2b9a79eddadc1a417e0579300770cf608c6910",
+      "verification": "Đối chiếu nhãn quân con do người dùng cung cấp với nhận dạng tiếng Việt trên đoạn gọi tên. Bản chép tự động không dùng làm lời thai. Cần nhóm tiếp tục nghe kiểm tra phương ngữ."
+    },
+    {
+      "key": "call-10",
+      "title": "Nhứt Nọc · bản 2",
+      "cardName": "Nhứt Nọc",
+      "file": "call-10.mp3",
+      "version": 2,
+      "start": 657.0,
+      "end": 715.5,
+      "status": "review",
+      "sourceFile": "audio hô hát bình định ver 2.MP3",
+      "sourceSha256": "250b50d8c38cff50c05546cc9b2b9a79eddadc1a417e0579300770cf608c6910",
+      "verification": "Nhận dạng tên quân chưa chắc chắn; chưa đưa vào game."
+    }
+  ]
+}

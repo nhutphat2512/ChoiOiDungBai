@@ -1,0 +1,22 @@
+[
+  {
+    "platform": "facebook",
+    "trigger": "webhook",
+    "status": "success",
+    "message": "Nhận Webhook Meta: phát hiện 1 nội dung mới.",
+    "items_fetched": 1,
+    "items_added": 1,
+    "id": "log-1792846939030-s379",
+    "timestamp": "2026-10-24T13:02:19.030Z"
+  },
+  {
+    "id": "log-1792846921839",
+    "timestamp": "2026-10-24T13:02:01.839Z",
+    "platform": "all",
+    "trigger": "scheduler",
+    "status": "success",
+    "message": "Khởi tạo hệ thống đồng bộ tự động CHÒI OI ĐÚNG BÀI thành công.",
+    "items_fetched": 5,
+    "items_added": 5
+  }
+]

@@ -1,0 +1,199 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized project administrator record mapped by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Verified administrator email."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Access role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "SiteContentSection": {
+      "title": "SiteContentSection",
+      "description": "Modular editable CMS section for the website (Hero, Heritage & Rules, Project, Team Gallery, Merchandise, Game, Publications, Characters, Contact).",
+      "type": "object",
+      "properties": {
+        "sectionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Section identifier key."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Human-readable section title."
+        },
+        "fields": {
+          "type": "object",
+          "description": "Native map of section text and image fields."
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded native list of section cards, rules, gallery photos, merch items, publications, or characters."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether this section is publicly readable on the website."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who last saved this section."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": ["sectionId", "title", "fields", "items", "isPublic", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "SocialPostDoc": {
+      "title": "SocialPostDoc",
+      "description": "Persisted Facebook or TikTok post displayed in the media section.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique post document ID."
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["facebook", "tiktok"],
+          "description": "Source social platform."
+        },
+        "external_post_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Platform-native post/video identifier."
+        },
+        "permalink": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Original post permalink URL."
+        },
+        "content_text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000,
+          "description": "Post caption or title."
+        },
+        "media_type": {
+          "type": "string",
+          "enum": ["image", "video", "album", "status", "reel"],
+          "description": "Media type."
+        },
+        "thumbnail_url": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Cached thumbnail path or URL."
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Author or page handle."
+        },
+        "published_at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "ISO publication timestamp."
+        },
+        "is_featured": {
+          "type": "boolean",
+          "description": "Pinned/featured status."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Public visibility flag."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who saved the post."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "platform",
+        "external_post_id",
+        "permalink",
+        "content_text",
+        "media_type",
+        "thumbnail_url",
+        "author",
+        "published_at",
+        "is_featured",
+        "isPublic",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Verified project administrator identities."
+    },
+    "/site_content/{sectionId}": {
+      "schema": { "$ref": "#/entities/SiteContentSection" },
+      "description": "Persistent modular CMS sections rendered across the public website."
+    },
+    "/social_posts/{postId}": {
+      "schema": { "$ref": "#/entities/SocialPostDoc" },
+      "description": "Persistent social media posts synced from Facebook and TikTok."
+    }
+  }
+}

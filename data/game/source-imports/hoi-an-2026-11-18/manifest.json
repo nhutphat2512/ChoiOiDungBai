@@ -1,0 +1,500 @@
+{
+  "cards": [
+    {
+      "key": "card-Liễu",
+      "title": "Liễu",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Voi",
+      "title": "Voi",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Gà",
+      "title": "Gà",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Dọn",
+      "title": "Dọn",
+      "file": "card-3.png",
+      "status": "published",
+      "sourceFile": "QUÂN BÀI/quân bài con/dọn.png",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Thầy",
+      "title": "Thầy",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Tuyết",
+      "title": "Tuyết",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-8 Tiền",
+      "title": "8 Tiền",
+      "file": "card-6.png",
+      "status": "published",
+      "sourceFile": "QUÂN BÀI/quân bài con/8 tiền.png",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Mỏ",
+      "title": "Mỏ",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Giày",
+      "title": "Giày",
+      "file": "card-8.png",
+      "status": "published",
+      "sourceFile": "QUÂN BÀI/quân bài con/giày.png",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Rún",
+      "title": "Rún",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Sứa",
+      "title": "Sứa",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Suốt",
+      "title": "Suốt",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-6 Tiền",
+      "title": "6 Tiền",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Hai",
+      "title": "Hai",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Gối",
+      "title": "Gối",
+      "file": "card-14.png",
+      "status": "published",
+      "sourceFile": "QUÂN BÀI/quân bài con/gối.png",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Tứ",
+      "title": "Tứ",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Đấu",
+      "title": "Đấu",
+      "file": "card-16.png",
+      "status": "published",
+      "sourceFile": "QUÂN BÀI/quân bài con/đấu.png",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Ngũ",
+      "title": "Ngũ",
+      "file": "card-17.png",
+      "status": "published",
+      "sourceFile": "QUÂN BÀI/quân bài con/ngũ.png",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Ba",
+      "title": "Ba",
+      "file": "card-18.png",
+      "status": "published",
+      "sourceFile": "QUÂN BÀI/quân bài con/ba.png",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Giống",
+      "title": "Giống",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Nghèo",
+      "title": "Nghèo",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Hương",
+      "title": "Hương",
+      "file": "card-21.png",
+      "status": "published",
+      "sourceFile": "QUÂN BÀI/quân bài con/hương.png",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Bồng",
+      "title": "Bồng",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Xơ",
+      "title": "Xơ",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Ầm",
+      "title": "Ầm",
+      "file": "card-24.png",
+      "status": "published",
+      "sourceFile": "QUÂN BÀI/quân bài con/ầm.png",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Quân",
+      "title": "Quân",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Trò",
+      "title": "Trò",
+      "file": "card-26.png",
+      "status": "published",
+      "sourceFile": "QUÂN BÀI/quân bài con/trò.png",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Đường",
+      "title": "Đường",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-Xe",
+      "title": "Xe",
+      "file": "card-28.png",
+      "status": "published",
+      "sourceFile": "QUÂN BÀI/quân bài con/xe.png",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    },
+    {
+      "key": "card-8 Giày",
+      "title": "8 Giày",
+      "file": null,
+      "status": "review",
+      "sourceFile": "Tên in trên thẻ lớn",
+      "verification": "Ảnh/tên từ bộ Hội An người dùng cung cấp. Không trộn với bộ Bình Định."
+    }
+  ],
+  "plaques": [
+    {
+      "key": "plaque-11",
+      "title": "Thẻ Hội An 11",
+      "members": [
+        "Liễu",
+        "Voi",
+        "Gà"
+      ],
+      "file": "plaque-11.png",
+      "status": "review",
+      "sourceFile": "QUÂN BÀI/11.png"
+    },
+    {
+      "key": "plaque-12",
+      "title": "Thẻ Hội An 12",
+      "members": [
+        "Dọn",
+        "Thầy",
+        "Tuyết"
+      ],
+      "file": "plaque-12.png",
+      "status": "review",
+      "sourceFile": "QUÂN BÀI/12.png"
+    },
+    {
+      "key": "plaque-13",
+      "title": "Thẻ Hội An 13",
+      "members": [
+        "8 Tiền",
+        "Mỏ",
+        "Giày"
+      ],
+      "file": "plaque-13.png",
+      "status": "review",
+      "sourceFile": "QUÂN BÀI/13.png"
+    },
+    {
+      "key": "plaque-14",
+      "title": "Thẻ Hội An 14",
+      "members": [
+        "Rún",
+        "Sứa",
+        "Suốt"
+      ],
+      "file": "plaque-14.png",
+      "status": "review",
+      "sourceFile": "QUÂN BÀI/14.png"
+    },
+    {
+      "key": "plaque-15",
+      "title": "Thẻ Hội An 15",
+      "members": [
+        "6 Tiền",
+        "Hai",
+        "Gối"
+      ],
+      "file": "plaque-15.png",
+      "status": "review",
+      "sourceFile": "QUÂN BÀI/15.png"
+    },
+    {
+      "key": "plaque-16",
+      "title": "Thẻ Hội An 16",
+      "members": [
+        "Tứ",
+        "Đấu",
+        "Ngũ"
+      ],
+      "file": "plaque-16.png",
+      "status": "review",
+      "sourceFile": "QUÂN BÀI/16.png"
+    },
+    {
+      "key": "plaque-17",
+      "title": "Thẻ Hội An 17",
+      "members": [
+        "Ba",
+        "Giống",
+        "Nghèo"
+      ],
+      "file": "plaque-17.png",
+      "status": "review",
+      "sourceFile": "QUÂN BÀI/17.png"
+    },
+    {
+      "key": "plaque-18",
+      "title": "Thẻ Hội An 18",
+      "members": [
+        "Hương",
+        "Bồng",
+        "Xơ"
+      ],
+      "file": "plaque-18.png",
+      "status": "review",
+      "sourceFile": "QUÂN BÀI/18.png"
+    },
+    {
+      "key": "plaque-19",
+      "title": "Thẻ Hội An 19",
+      "members": [
+        "Ầm",
+        "Quân",
+        "Trò"
+      ],
+      "file": "plaque-19.png",
+      "status": "review",
+      "sourceFile": "QUÂN BÀI/19.png"
+    },
+    {
+      "key": "plaque-20",
+      "title": "Thẻ Hội An 20",
+      "members": [
+        "Đường",
+        "Xe",
+        "8 Giày"
+      ],
+      "file": "plaque-20.png",
+      "status": "review",
+      "sourceFile": "QUÂN BÀI/20.png"
+    }
+  ],
+  "calls": [
+    {
+      "key": "call-01",
+      "title": "Câu thai Hội An · Hương",
+      "cardName": "Hương",
+      "file": "call-01.mp3",
+      "status": "published",
+      "start": 0,
+      "end": 48,
+      "sourceFile": "AUDIO CÂU THAI/audio hội an.MP3",
+      "sourceSha256": "983bf4016765c2872c7d344a9ccf10d176f38d5aad486c8000ace8bec3394671",
+      "verification": "Ghép tên quân được xướng trong bản ghi với nhãn trên ảnh cung cấp, hỗ trợ đối chiếu bằng Whisper. Chưa có biên bản kiểm chứng của nghệ nhân; không dùng bản chép máy làm lời thai chính thức."
+    },
+    {
+      "key": "call-02",
+      "title": "Câu thai Hội An · Ba",
+      "cardName": "Ba",
+      "file": "call-02.mp3",
+      "status": "published",
+      "start": 52,
+      "end": 82,
+      "sourceFile": "AUDIO CÂU THAI/audio hội an.MP3",
+      "sourceSha256": "983bf4016765c2872c7d344a9ccf10d176f38d5aad486c8000ace8bec3394671",
+      "verification": "Ghép tên quân được xướng trong bản ghi với nhãn trên ảnh cung cấp, hỗ trợ đối chiếu bằng Whisper. Chưa có biên bản kiểm chứng của nghệ nhân; không dùng bản chép máy làm lời thai chính thức."
+    },
+    {
+      "key": "call-03",
+      "title": "Câu thai Hội An · Xe",
+      "cardName": "Xe",
+      "file": "call-03.mp3",
+      "status": "published",
+      "start": 86,
+      "end": 113,
+      "sourceFile": "AUDIO CÂU THAI/audio hội an.MP3",
+      "sourceSha256": "983bf4016765c2872c7d344a9ccf10d176f38d5aad486c8000ace8bec3394671",
+      "verification": "Ghép tên quân được xướng trong bản ghi với nhãn trên ảnh cung cấp, hỗ trợ đối chiếu bằng Whisper. Chưa có biên bản kiểm chứng của nghệ nhân; không dùng bản chép máy làm lời thai chính thức."
+    },
+    {
+      "key": "call-04",
+      "title": "Câu thai Hội An · Gối",
+      "cardName": "Gối",
+      "file": "call-04.mp3",
+      "status": "published",
+      "start": 117.8,
+      "end": 150.6,
+      "sourceFile": "AUDIO CÂU THAI/audio hội an.MP3",
+      "sourceSha256": "983bf4016765c2872c7d344a9ccf10d176f38d5aad486c8000ace8bec3394671",
+      "verification": "Ghép tên quân được xướng trong bản ghi với nhãn trên ảnh cung cấp, hỗ trợ đối chiếu bằng Whisper. Chưa có biên bản kiểm chứng của nghệ nhân; không dùng bản chép máy làm lời thai chính thức."
+    },
+    {
+      "key": "call-05",
+      "title": "Câu thai Hội An · Đấu",
+      "cardName": "Đấu",
+      "file": "call-05.mp3",
+      "status": "published",
+      "start": 154.6,
+      "end": 177,
+      "sourceFile": "AUDIO CÂU THAI/audio hội an.MP3",
+      "sourceSha256": "983bf4016765c2872c7d344a9ccf10d176f38d5aad486c8000ace8bec3394671",
+      "verification": "Ghép tên quân được xướng trong bản ghi với nhãn trên ảnh cung cấp, hỗ trợ đối chiếu bằng Whisper. Chưa có biên bản kiểm chứng của nghệ nhân; không dùng bản chép máy làm lời thai chính thức."
+    },
+    {
+      "key": "call-06",
+      "title": "Câu thai Hội An · Dọn",
+      "cardName": "Dọn",
+      "file": "call-06.mp3",
+      "status": "published",
+      "start": 184.2,
+      "end": 208.2,
+      "sourceFile": "AUDIO CÂU THAI/audio hội an.MP3",
+      "sourceSha256": "983bf4016765c2872c7d344a9ccf10d176f38d5aad486c8000ace8bec3394671",
+      "verification": "Ghép tên quân được xướng trong bản ghi với nhãn trên ảnh cung cấp, hỗ trợ đối chiếu bằng Whisper. Chưa có biên bản kiểm chứng của nghệ nhân; không dùng bản chép máy làm lời thai chính thức."
+    },
+    {
+      "key": "call-07",
+      "title": "Câu thai Hội An · 8 Tiền",
+      "cardName": "8 Tiền",
+      "file": "call-07.mp3",
+      "status": "published",
+      "start": 211,
+      "end": 262,
+      "sourceFile": "AUDIO CÂU THAI/audio hội an.MP3",
+      "sourceSha256": "983bf4016765c2872c7d344a9ccf10d176f38d5aad486c8000ace8bec3394671",
+      "verification": "Ghép tên quân được xướng trong bản ghi với nhãn trên ảnh cung cấp, hỗ trợ đối chiếu bằng Whisper. Chưa có biên bản kiểm chứng của nghệ nhân; không dùng bản chép máy làm lời thai chính thức."
+    },
+    {
+      "key": "call-08",
+      "title": "Câu thai Hội An · Ngũ",
+      "cardName": "Ngũ",
+      "file": "call-08.mp3",
+      "status": "published",
+      "start": 266.3,
+      "end": 310.6,
+      "sourceFile": "AUDIO CÂU THAI/audio hội an.MP3",
+      "sourceSha256": "983bf4016765c2872c7d344a9ccf10d176f38d5aad486c8000ace8bec3394671",
+      "verification": "Ghép tên quân được xướng trong bản ghi với nhãn trên ảnh cung cấp, hỗ trợ đối chiếu bằng Whisper. Chưa có biên bản kiểm chứng của nghệ nhân; không dùng bản chép máy làm lời thai chính thức."
+    },
+    {
+      "key": "call-09",
+      "title": "Câu thai Hội An · Trò",
+      "cardName": "Trò",
+      "file": "call-09.mp3",
+      "status": "published",
+      "start": 319.2,
+      "end": 355.5,
+      "sourceFile": "AUDIO CÂU THAI/audio hội an.MP3",
+      "sourceSha256": "983bf4016765c2872c7d344a9ccf10d176f38d5aad486c8000ace8bec3394671",
+      "verification": "Ghép tên quân được xướng trong bản ghi với nhãn trên ảnh cung cấp, hỗ trợ đối chiếu bằng Whisper. Chưa có biên bản kiểm chứng của nghệ nhân; không dùng bản chép máy làm lời thai chính thức."
+    },
+    {
+      "key": "call-10",
+      "title": "Câu thai Hội An · Giày",
+      "cardName": "Giày",
+      "file": "call-10.mp3",
+      "status": "published",
+      "start": 360.1,
+      "end": 403,
+      "sourceFile": "AUDIO CÂU THAI/audio hội an.MP3",
+      "sourceSha256": "983bf4016765c2872c7d344a9ccf10d176f38d5aad486c8000ace8bec3394671",
+      "verification": "Ghép tên quân được xướng trong bản ghi với nhãn trên ảnh cung cấp, hỗ trợ đối chiếu bằng Whisper. Chưa có biên bản kiểm chứng của nghệ nhân; không dùng bản chép máy làm lời thai chính thức."
+    },
+    {
+      "key": "call-11",
+      "title": "Câu thai Hội An · Ầm",
+      "cardName": "Ầm",
+      "file": "call-11.mp3",
+      "status": "published",
+      "start": 408.3,
+      "end": 437,
+      "sourceFile": "AUDIO CÂU THAI/audio hội an.MP3",
+      "sourceSha256": "983bf4016765c2872c7d344a9ccf10d176f38d5aad486c8000ace8bec3394671",
+      "verification": "Ghép tên quân được xướng trong bản ghi với nhãn trên ảnh cung cấp, hỗ trợ đối chiếu bằng Whisper. Chưa có biên bản kiểm chứng của nghệ nhân; không dùng bản chép máy làm lời thai chính thức."
+    }
+  ]
+}

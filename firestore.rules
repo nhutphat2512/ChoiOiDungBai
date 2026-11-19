@@ -1,0 +1,152 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'nhutphat2512@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprint: SiteContentSection
+    function isValidSiteContent(data, sectionId) {
+      return data.keys().hasAll([
+          'sectionId', 'title', 'fields', 'items', 'isPublic', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'sectionId', 'title', 'fields', 'items', 'isPublic', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.sectionId is string && data.sectionId == sectionId &&
+        data.sectionId.size() >= 1 && data.sectionId.size() <= 64 &&
+        data.sectionId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 500 &&
+        data.fields is map &&
+        data.items is list && data.items.size() <= 100 &&
+        (data.items.size() == 0 || data.items[0] is map) &&
+        data.isPublic is bool &&
+        data.updatedBy is string && data.updatedBy == request.auth.uid &&
+        data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SocialPostDoc
+    function isValidSocialPost(data, postId) {
+      return data.keys().hasAll([
+          'id', 'platform', 'external_post_id', 'permalink', 'content_text',
+          'media_type', 'thumbnail_url', 'author', 'published_at',
+          'is_featured', 'isPublic', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'platform', 'external_post_id', 'permalink', 'content_text',
+          'media_type', 'thumbnail_url', 'author', 'published_at',
+          'is_featured', 'isPublic', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == postId &&
+        data.id.size() >= 1 && data.id.size() <= 128 &&
+        data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.platform in ['facebook', 'tiktok'] &&
+        data.external_post_id is string && data.external_post_id.size() >= 1 && data.external_post_id.size() <= 256 &&
+        data.permalink is string && data.permalink.size() >= 1 && data.permalink.size() <= 1000 &&
+        data.content_text is string && data.content_text.size() >= 1 && data.content_text.size() <= 5000 &&
+        data.media_type in ['image', 'video', 'album', 'status', 'reel'] &&
+        data.thumbnail_url is string && data.thumbnail_url.size() <= 2000 &&
+        data.author is string && data.author.size() >= 1 && data.author.size() <= 200 &&
+        data.published_at is string && data.published_at.size() >= 1 && data.published_at.size() <= 64 &&
+        data.is_featured is bool &&
+        data.isPublic is bool &&
+        data.updatedBy is string && data.updatedBy == request.auth.uid &&
+        data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Connection probe path (only accessible to admins)
+    match /test/connection {
+      allow get: if isAdmin();
+      allow list, write: if false;
+    }
+
+    // Admin role directory (read own status only; managed server/console only)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Public CMS sections
+    match /site_content/{sectionId} {
+      allow get: if isValidId(sectionId) && existing().isPublic == true;
+      allow list: if resource.data.isPublic == true;
+
+      allow create: if isAdmin() &&
+        isValidId(sectionId) &&
+        isValidSiteContent(incoming(), sectionId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(sectionId) &&
+        isValidSiteContent(incoming(), sectionId) &&
+        incoming().sectionId == existing().sectionId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'fields', 'items', 'isPublic', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(sectionId);
+    }
+
+    // Social Posts Collection
+    match /social_posts/{postId} {
+      allow get: if isValidId(postId) && existing().isPublic == true;
+      allow list: if resource.data.isPublic == true;
+
+      allow create: if isAdmin() &&
+        isValidId(postId) &&
+        isValidSocialPost(incoming(), postId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(postId) &&
+        isValidSocialPost(incoming(), postId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'platform', 'external_post_id', 'permalink', 'content_text',
+          'media_type', 'thumbnail_url', 'author', 'published_at',
+          'is_featured', 'isPublic', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(postId);
+    }
+  }
+}

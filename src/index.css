@@ -1,0 +1,204 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+    --font-serif: 'Fraunces', Georgia, serif;
+    --color-chòi-orange: #F57200;
+    --color-chòi-yellow: #F3B200;
+    --color-chòi-turquoise: #00BFA5;
+    --color-chòi-green: #0F5B47;
+    --color-chòi-cream: #FFF9F0;
+    --color-chòi-dark: #241C16;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #FFFDF9;
+    color: #241C16;
+    overflow-x: hidden;
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  html.dark body {
+    background-color: #14100C;
+    color: #FAF3E8;
+  }
+
+  h1, h2, h3, h4, .font-folk {
+    font-family: var(--font-serif);
+    letter-spacing: 0.025em;
+    line-height: 1.5;
+    text-wrap: balance;
+  }
+}
+
+/* Woven Mat Texture Background Pattern */
+.bg-woven-texture {
+  background-color: #FFF9F0;
+  background-image: 
+    linear-gradient(45deg, rgba(245, 114, 0, 0.03) 25%, transparent 25%), 
+    linear-gradient(-45deg, rgba(245, 114, 0, 0.03) 25%, transparent 25%), 
+    linear-gradient(45deg, transparent 75%, rgba(245, 114, 0, 0.03) 75%), 
+    linear-gradient(-45deg, transparent 75%, rgba(245, 114, 0, 0.03) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+}
+
+html.dark .bg-woven-texture {
+  background-color: #19130E;
+  background-image: 
+    linear-gradient(45deg, rgba(245, 114, 0, 0.06) 25%, transparent 25%), 
+    linear-gradient(-45deg, rgba(245, 114, 0, 0.06) 25%, transparent 25%), 
+    linear-gradient(45deg, transparent 75%, rgba(245, 114, 0, 0.06) 75%), 
+    linear-gradient(-45deg, transparent 75%, rgba(245, 114, 0, 0.06) 75%);
+}
+
+/* Folk border trim simulation inspired by 9_923bb599.png */
+.folk-border-wave {
+  background: repeating-linear-gradient(
+    90deg,
+    #F57200 0px,
+    #F57200 14px,
+    #F3B200 14px,
+    #F3B200 28px,
+    #00BFA5 28px,
+    #00BFA5 42px,
+    #0F5B47 42px,
+    #0F5B47 56px
+  );
+  height: 6px;
+}
+
+/* Subtle festival light float */
+@keyframes festivalSway {
+  0%, 100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  50% {
+    transform: rotate(1.5deg) translateY(-4px);
+  }
+}
+
+.animate-festival-sway {
+  animation: festivalSway 6s ease-in-out infinite;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FFF9F0;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #14100C;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #E5A866;
+  border-radius: 5px;
+  border: 2px solid #FFF9F0;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #6E533C;
+  border: 2px solid #14100C;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #F57200;
+}
+
+.baichoi-viewport {container-type:inline-size;color:#fff6df;}
+.baichoi-viewport button {touch-action:manipulation;min-height:44px;min-width:44px;}
+.baichoi-viewport[data-playing="true"] .explore-controls {display:none;}
+.game-toolbar {position:absolute;z-index:35;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;gap:8px;font-size:12px;}
+.game-toolbar>button,.game-toolbar>div,.game-start {background:#10291ff2;border:1px solid #547661;border-radius:12px;padding:0 10px;}
+.game-toolbar>div {display:flex;gap:8px;}
+.game-start {position:absolute;z-index:25;top:64px;right:10px;background:#e6c978;color:#122d22;font-weight:bold;}
+.game-help {position:absolute;z-index:40;top:65px;right:10px;width:min(380px,calc(100% - 20px));padding:16px;background:#112b23;border:1px solid #76977b;border-radius:14px;font-size:13px;max-height:65%;overflow:auto;}
+.festival-call {position:absolute;z-index:30;top:65px;left:50%;transform:translateX(-50%);width:min(350px,calc(100% - 20px));padding:10px 14px;border-radius:14px;background:#10251ef5;border:1px solid #799778;}
+.festival-call button {padding:4px 8px;}
+.festival-hand {position:absolute;z-index:30;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(740px,calc(100% - 20px));padding:10px;border-radius:14px;background:#10251ef5;border:1px solid #799778;}
+.festival-hand-row {display:flex;gap:10px;align-items:center;}
+.festival-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;flex:1;min-width:0;}
+.festival-card {display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #71856a;border-radius:9px;padding:5px;font-size:12px;}
+.festival-card img {height:55px;width:27px;object-fit:contain;}
+.festival-card.is-matched {background:#275637;border-color:#7ff1a0;}
+.festival-actions {display:flex;gap:6px;}
+.festival-actions button {padding:6px 12px;border:1px solid #6a8269;border-radius:10px;font-weight:bold;font-size:13px;}
+.festival-actions .signal {background:#edd186;color:#16291c;}
+@container(max-width:600px){.festival-hand-row{flex-direction:column;align-items:stretch}.festival-actions{justify-content:center}.festival-actions button{flex:1}.game-toolbar{font-size:10px;gap:3px}.game-toolbar>div{gap:3px;padding:0 4px}.festival-call details{display:none}.festival-card img{height:40px;width:20px}.festival-call{font-size:13px}.festival-call p{max-height:42px;overflow:auto}}
+@media(max-height:500px) and (orientation:landscape){.festival-call{left:10px;transform:none;width:32%}.festival-hand{left:auto;right:10px;transform:none;width:58%}.festival-hand-row{flex-direction:column;align-items:stretch}}
+
+.site-content, footer, .admin-content { overflow-wrap:anywhere; }
+.site-content .grid > *, .admin-content .grid > * { min-width:0; }
+.admin-content :is(input,textarea,select,video,audio) { max-width:100%; }
+.game-tools-toggle { display:none; }
+.game-toolbar { z-index:36; }
+.game-status { max-width:calc(100% - 10.5rem); }
+.game-dialogue { bottom:1rem; max-height:calc(100% - 5rem); overflow:auto; overscroll-behavior:contain; }
+.game-prompt { width:max-content; max-width:calc(100% - 1rem); }
+.game-prompt button { max-width:100%; }
+.ride-exit { top:64px; }
+.festival-call { max-height:calc(50% - 35px); overflow:auto; overscroll-behavior:contain; }
+.festival-hand { max-height:46%; overflow:auto; overscroll-behavior:contain; bottom:max(18px,env(safe-area-inset-bottom)); }
+.baichoi-viewport .fixed.inset-0 { position:absolute; }
+.baichoi-viewport .fixed.inset-0 > div { max-height:100%; overflow-y:auto; }
+.baichoi-viewport :is(input,select,textarea) { min-width:0; max-width:100%; }
+@container (max-width:680px) {
+  .game-toolbar > .game-tools-toggle { display:block; margin-left:auto; }
+  .game-toolbar > .game-tools { display:none; position:absolute; top:calc(100% + 4px); right:0; padding:4px; max-width:100%; flex-wrap:wrap; }
+  .game-toolbar[data-open="true"] > .game-tools { display:flex; }
+  .game-tools button { padding-inline:8px; }
+  .game-status { font-size:11px; }
+  .explore-controls { bottom:max(20px, env(safe-area-inset-bottom)); }
+  .explore-controls.right-2\.5 { max-width:calc(100% - 112px); }
+  .game-prompt { bottom:128px; }
+  .festival-call details { display:block; }
+  .festival-call p { max-height:none; }
+  .festival-card { overflow-wrap:anywhere; }
+  .game-dialogue { z-index:38; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .baichoi-viewport { height:94dvh; }
+  .baichoi-viewport:fullscreen { height:100dvh; }
+  .festival-call,.festival-hand { max-height:calc(100% - 84px); }
+}
+@media (max-width:640px) {
+  header.sticky button { min-height:44px; }
+  header.sticky img { max-width:14vw; }
+  .admin-content input,.admin-content select,.admin-content textarea { font-size:16px; }
+  .admin-content .flex.justify-between { flex-wrap:wrap; gap:.5rem; }
+  #simulator { padding-block:2rem; }
+  #simulator > div { padding-inline:.5rem; }
+}
+
+@container (max-width:420px) {
+  .settings-fields > .flex { flex-wrap:wrap; }
+  .settings-fields > .flex > div:first-child { flex:1 1 145px; }
+  .settings-fields select { max-width:100%; min-height:44px; }
+  .festival-card { padding-inline:3px; gap:3px; }
+}
+.baichoi-viewport:fullscreen .game-toolbar {
+  top:max(8px,env(safe-area-inset-top));
+  left:max(8px,env(safe-area-inset-left));
+  right:max(8px,env(safe-area-inset-right));
+}
+.baichoi-viewport:fullscreen .explore-controls {
+  bottom:max(20px,env(safe-area-inset-bottom));
+}

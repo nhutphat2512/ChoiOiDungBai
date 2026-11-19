@@ -1,0 +1,6 @@
+{
+  "name": "CHÒI OI ĐÚNG BÀI — Dự Án Truyền Thông Văn Hóa Bài Chòi",
+  "description": "Website chính thức của CHÒI OI ĐÚNG BÀI — dự án truyền thông giới thiệu nghệ thuật dân gian Bài Chòi Trung Bộ, bộ nhận diện, tư liệu luật chơi và không gian mô phỏng 3D.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
