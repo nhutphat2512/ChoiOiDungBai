@@ -20,7 +20,7 @@ export function inspectFile(bytes: Buffer, name: string, kind: string) {
 export class GameResourceStore {
   readonly directory: string;
   private records: GameResource[];
-  constructor(directory = process.env.GAME_DATA_DIR || fileURLToPath(new URL('../data/game',import.meta.url))) {
+  constructor(directory = process.env.GAME_DATA_DIR || (process.env.PERSISTENT_DATA_DIR ? path.join(process.env.PERSISTENT_DATA_DIR, 'game') : '') || fileURLToPath(new URL('../data/game',import.meta.url))) {
     this.directory = path.resolve(directory);
     fs.mkdirSync(path.join(this.directory, 'files'), { recursive: true });
     this.records = fs.existsSync(this.dbFile) ? JSON.parse(fs.readFileSync(this.dbFile, 'utf8')) : [];
