@@ -202,3 +202,13 @@ html.dark ::-webkit-scrollbar-thumb {
 .baichoi-viewport:fullscreen .explore-controls {
   bottom:max(20px,env(safe-area-inset-bottom));
 }
+
+/* Prevent iOS form-focus zoom and undersized auth targets without changing desktop. */
+@media (max-width:640px) {
+  .admin-auth input,.admin-auth select,.admin-auth textarea { font-size:16px; min-width:0; }
+  .admin-auth button { min-height:44px; }
+}
+
+.festival-seat-options{position:absolute;right:10px;top:65px;z-index:39}.festival-seat-options summary{cursor:pointer;list-style:none;background:#10251ef5;border:1px solid #799778;border-radius:10px;padding:4px 12px}.festival-seat-options details[open]{background:#10251ef5;border-radius:10px;padding:4px}.festival-seat-options button{padding:10px}
+.audio-resume{position:absolute;left:50%;top:115px;transform:translateX(-50%);z-index:42;max-width:calc(100% - 24px);padding:12px 16px;border-radius:12px;background:#edd186;color:#14271e;font-weight:bold}
+@media(pointer:coarse){.baichoi-viewport{touch-action:none;overscroll-behavior:contain}.baichoi-viewport .explore-controls button{min-height:44px;min-width:44px}}
