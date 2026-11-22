@@ -214,10 +214,10 @@ html.dark ::-webkit-scrollbar-thumb {
 
 .festival-seat-options{position:absolute;right:10px;top:65px;z-index:39}.festival-seat-options>button{padding:8px 12px;min-height:44px;border:1px solid #799778;border-radius:10px;background:#10251ef5;color:#fff;font-size:13px;cursor:pointer}
 .called-card-reveal{position:absolute;left:50%;top:42%;height:36%;max-width:45%;transform:translate(-50%,-50%);z-index:35;pointer-events:none}
-.called-card-reveal-content{height:100%;display:flex;flex-direction:column;align-items:center;gap:6px;color:#fff;text-shadow:0 2px 4px #000;animation:called-card-fade 2.6s ease both}
+.called-card-reveal-content{height:100%;display:flex;flex-direction:column;align-items:center;gap:6px;color:#fff;text-shadow:0 2px 4px #000;animation:called-card-fade .18s ease-out both}
 .called-card-reveal img{height:calc(100% - 2rem);max-width:100%;object-fit:contain;filter:drop-shadow(0 3px 10px #0009)}
 .called-card-reveal strong{font-size:clamp(13px,2vw,20px);text-align:center}
-@keyframes called-card-fade{0%{opacity:0;transform:scale(.94)}8%,88%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.98)}}
+@keyframes called-card-fade{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.called-card-reveal-content{animation:none}}
 @container(max-width:680px){.called-card-reveal{top:34%;height:26%;max-width:40%}}
 @media(max-height:500px) and (orientation:landscape){.called-card-reveal{top:34%;height:26%}}
