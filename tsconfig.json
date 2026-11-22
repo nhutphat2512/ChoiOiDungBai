@@ -12,6 +12,7 @@
     ],
     "skipLibCheck": true,
     "moduleResolution": "bundler",
+    "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
     "moduleDetection": "force",
