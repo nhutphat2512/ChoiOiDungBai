@@ -76,9 +76,9 @@ export class PlayerController {
 
   public setFirstPersonMode(enabled: boolean, cameraYaw?: number) {
     this.isFirstPerson = enabled;
-    // Seated close cameras can intersect the local portrait even in third person.
-    // This controller owns only the player rig; NPC portraits remain untouched.
-    this.rig.setFirstPersonVisibility(enabled || this.isSitting);
+    // Hide only the local portrait in first person, including while seated.
+    // Third person must restore the complete model.
+    this.rig.setFirstPersonVisibility(enabled);
     if (enabled && cameraYaw !== undefined) {
       this.yaw = cameraYaw;
       this.targetYaw = cameraYaw;

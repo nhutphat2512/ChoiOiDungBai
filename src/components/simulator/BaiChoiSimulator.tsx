@@ -626,7 +626,12 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
         _camDesiredPos.set(_camTargetPos.x-Math.sin(orbit.yaw)*distance*Math.cos(Math.max(.08,orbit.pitch)),_camTargetPos.y+distance*Math.sin(Math.max(.08,orbit.pitch)),_camTargetPos.z-Math.cos(orbit.yaw)*distance*Math.cos(Math.max(.08,orbit.pitch)));
         camera.position.lerp(_camDesiredPos,1-Math.exp(-delta*7));camera.lookAt(_camTargetPos);
       } else if (curSettings.cameraMode === '1st') {
-        _camTargetPos.y += player.isSitting ? .83 : 1.62;
+        if(player.isSitting){
+          // Use the actual seated portrait transform, not the standing/root height.
+          player.group.updateWorldMatrix(true,true);
+          _camTargetPos.set(0,.019,.105);
+          player.rig.headGroup.localToWorld(_camTargetPos);
+        }else _camTargetPos.y += 1.62;
         if (curSettings.headBob && (player.currentAction === 'walk' || player.currentAction === 'sprint')) {
           _camTargetPos.y += Math.sin(currentTime * 0.01) * 0.04;
         }

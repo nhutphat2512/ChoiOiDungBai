@@ -476,6 +476,19 @@ function getShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** Solid support for the existing three original hand-card images (no texture rewriting). */
+export function createHandPlaqueBacking():THREE.Mesh {
+  const outline=new THREE.Shape();
+  outline.moveTo(-.125,.275);outline.lineTo(.125,.275);outline.lineTo(.125,-.035);
+  outline.quadraticCurveTo(.045,-.045,.022,-.075);
+  outline.lineTo(.022,-.135);outline.quadraticCurveTo(0,-.155,-.022,-.135);
+  outline.lineTo(-.022,-.075);outline.quadraticCurveTo(-.045,-.045,-.125,-.035);
+  outline.closePath();
+  const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(outline,{depth:.008,bevelEnabled:true,bevelSize:.002,bevelThickness:.001,bevelSegments:2,steps:1}),new THREE.MeshStandardMaterial({color:0xd6b67c,roughness:.78}));
+  mesh.name='introductory-hand-backing';mesh.castShadow=true;mesh.receiveShadow=true;
+  return mesh;
+}
+
 export class HumanoidRig {
   private heldPlaque:THREE.Group|null=null;
   private plaqueVersion=0;
@@ -492,13 +505,7 @@ export class HumanoidRig {
     this.leftForearm.add(grip);this.heldPlaque=grip;
     const isComposite = !faceAudience && urls.length === 3;
     if (isComposite) {
-      const backing = new THREE.Mesh(
-        new THREE.PlaneGeometry(.25, .31),
-        new THREE.MeshBasicMaterial({color:0xf4ead0, side:THREE.DoubleSide})
-      );
-      backing.name = 'introductory-hand-backing';
-      backing.position.set(0, .12, 0);
-      grip.add(backing);
+      grip.add(createHandPlaqueBacking());
     }
     urls.forEach((url,index) => new THREE.TextureLoader().load(url,texture => {
       if (version !== this.plaqueVersion) { texture.dispose(); return; }
@@ -513,7 +520,7 @@ export class HumanoidRig {
       );
       plate.rotation.set(0,faceAudience ? 0 : Math.PI,isComposite ? 0 : (index-(urls.length-1)/2)*.12);
       // The printed side faces the seated player. Its normal points along -Z.
-      plate.position.set((index-(urls.length-1)/2)*(isComposite ? .078 : .10),.12,isComposite ? -.003 : .015+index*.005);
+      plate.position.set((index-(urls.length-1)/2)*(isComposite ? .078 : .10),.12,isComposite ? -.004 : .015+index*.005);
       grip.add(plate);
     }));
   }
