@@ -57,6 +57,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
   const touchLook=useRef(new TouchLook());
   const lastTouchAt=useRef(0);
   const [audioBlocked,setAudioBlocked]=useState(false);
+  const preparedFirstDraw=useRef<{id:string}|null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const miniMapDotRef = useRef<HTMLDivElement>(null);
   const miniMapBeaconRef = useRef<HTMLDivElement>(null);
@@ -285,6 +286,8 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
       const openingResource=resources.find((r:any)=>r.kind==='audio' && r.status==='published' && r.file && /mở hội|dạo hát|opening/i.test(r.title));
       openingAudioRef.current=openingResource ? '/api/game-resources/files/'+openingResource.id : heritageMode==='binh_dinh' ? '/assets/festival-openings/binh-dinh.mp3' : '/assets/festival-openings/hoi-an.mp3';
       if (cancelled) return;
+      void audioMgr.preloadPublishedCall(openingAudioRef.current);
+      void audioMgr.preloadPublishedCall('/assets/festival-openings/drum-cue.wav');
       const all = deckFromResources(resources, heritageMode);
       const official = all.filter(card => !card.isDemo);
       const demo = all.filter(card => card.isDemo);
@@ -1131,17 +1134,20 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     setAudioBlocked(false);
     const result = gameEngineRef.current?.drawNextCard();
     if (!result) return;
-    audioManagerRef.current?.playFestivalDrum();
+    const prepared=preparedFirstDraw.current?.id===result.card.id;preparedFirstDraw.current=null;
+    if(!prepared)audioManagerRef.current?.playFestivalDrum();
+    if(result.card.imageUrl){const image=new Image();image.src=result.card.imageUrl;}
+    void audioManagerRef.current?.preloadPublishedCall(gameEngineRef.current?.peekNextCard()?.audioUrl);
     setGameMessage(result.card.isDemo ? 'DEMO — đối chiếu mã trên thẻ và chủ động báo hiệu.' : 'Lắng nghe câu thai đã xuất bản và đối chiếu thẻ.');
-    const epoch=++callEpochRef.current;const reveal=(failed=false)=>{if(epoch===callEpochRef.current){if(failed)setGameMessage('Audio bị lỗi giữa chừng. Hiện quân để bạn tiếp tục đối chiếu.');gameEngineRef.current?.finishChant();}};
-    worldRef.current?.beginStageCall(result.card.imageUrl);
+    const epoch=++callEpochRef.current;const reveal=(failed=false)=>{if(epoch===callEpochRef.current){if(failed){setAudioBlocked(true);setGameMessage('Audio chưa phát xong. Chạm thử lại để nghe đúng câu hiện tại.');return;}gameEngineRef.current?.finishChant();}};
+    if(!prepared)worldRef.current?.beginStageCall(result.card.imageUrl);
     setGameMessage('Người Hiệu đang rút thẻ mới từ ống…');
     revealTimerRef.current=window.setTimeout(()=>{
       if(epoch!==callEpochRef.current)return;
       setGameMessage(result.card.isDemo?'DEMO · Đối chiếu mã kiểm thử.':'Người Hiệu cầm thẻ vừa rút và hô câu thai.');
       if(!result.card.audioUrl)revealTimerRef.current=window.setTimeout(reveal,1800);
-      else void audioManagerRef.current?.playPublishedCall(result.card.audioUrl,reveal).then(played=>{if(!played&&epoch===callEpochRef.current){if(audioManagerRef.current?.needsGesture){setAudioBlocked(true);return;}setGameMessage('Không phát được audio. Bạn có thể tiếp tục đối chiếu.');reveal();}});
-    },CARD_DRAW_SECONDS*1000);
+      else void audioManagerRef.current?.playPublishedCall(result.card.audioUrl,reveal).then(played=>{if(!played&&epoch===callEpochRef.current){setAudioBlocked(true);setGameMessage('Chạm thử lại để phát câu thai hiện tại.');}});
+    },prepared?0:CARD_DRAW_SECONDS*1000);
   };
 
   const respondToCall = (raiseSignal: boolean) => {
@@ -1200,25 +1206,33 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     cameraOrbit.current.yaw=Number(seat.data?.rotY||0);cameraOrbit.current.pitch=.15;
     settingsMgr.updateSetting('cameraMode','1st');
     gameEngineRef.current.startNewGame(seat.name);
+    preparedFirstDraw.current=null;
+    const firstCall=gameEngineRef.current.peekNextCard();
+    void audioManagerRef.current?.preloadPublishedCall(firstCall?.audioUrl);
     openingRef.current=true;setOpening(true);
     worldRef.current?.setFestivalState('opening');
     const epoch=++callEpochRef.current;
 
     let finished=false;
-    const complete=()=>{
+    const complete=(failed=false)=>{
+      if(failed){if(epoch===callEpochRef.current)setAudioBlocked(true);return;}
       if(finished || epoch!==callEpochRef.current)return;
       finished=true;openingRef.current=false;setOpening(false);handleDrawCard();
     };
     let openingStarted=false;
-    const playOpening=()=>{
+    const playOpening=(failed=false)=>{
+      if(failed){if(epoch===callEpochRef.current)setAudioBlocked(true);return;}
       if(openingStarted || epoch!==callEpochRef.current)return;
       openingStarted=true;
       const url=openingAudioRef.current;
       if(!url){complete();return;}
-      void audioManagerRef.current?.playPublishedCall(url,complete).then(played=>{if(!played&&epoch===callEpochRef.current){if(audioManagerRef.current?.needsGesture)setAudioBlocked(true);else complete();}});
+      void audioManagerRef.current?.playPublishedCall(url,complete,remaining=>{
+        if(epoch!==callEpochRef.current||preparedFirstDraw.current||!firstCall||remaining<=0||remaining>CARD_DRAW_SECONDS)return;
+        preparedFirstDraw.current={id:firstCall.id};worldRef.current?.beginStageCall(firstCall.imageUrl);
+      }).then(played=>{if(!played&&epoch===callEpochRef.current)setAudioBlocked(true);});
     };
     void audioManagerRef.current?.playPublishedCall('/assets/festival-openings/drum-cue.wav',playOpening)
-      .then(played=>{if(!played&&epoch===callEpochRef.current){if(audioManagerRef.current?.needsGesture)setAudioBlocked(true);else playOpening();}});
+      .then(played=>{if(!played&&epoch===callEpochRef.current)setAudioBlocked(true);});
     questMgr.completeCurrentQuest();
   };
   joinSeatRef.current=joinSeat;
@@ -1320,7 +1334,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
         <div className="absolute inset-0 z-50 bg-white pointer-events-none animate-out fade-out duration-300" />
       )}
 
-      {audioBlocked&&isGameActive&&<button className="audio-resume" onClick={()=>{const epoch=callEpochRef.current;void audioManagerRef.current?.resumePublishedCall().then(ok=>{if(epoch===callEpochRef.current)setAudioBlocked(!ok);});}}>{label('Chạm để tiếp tục nghe câu thai','Tap to resume audio')}</button>}
+      {audioBlocked&&isGameActive&&<button className="audio-resume" onClick={()=>{const epoch=callEpochRef.current;void audioManagerRef.current?.retryPublishedCall().then(ok=>{if(epoch===callEpochRef.current)setAudioBlocked(!ok);});}}>{label('Tiếp tục / thử lại âm thanh','Resume / retry audio')}</button>}
       {/* WebGL Error fallback */}
       {webGLError && (
         <div className="absolute inset-0 z-40 bg-black/90 flex items-center justify-center p-6 text-center text-white">

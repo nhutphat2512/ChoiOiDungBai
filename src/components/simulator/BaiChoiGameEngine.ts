@@ -58,6 +58,7 @@ function shuffle<T>(items: T[]): T[] {
 export class BaiChoiGameEngine {
   private state: GameState;
   private availableDeck: BaiChoiCard[] = [];
+  private preparedCall:BaiChoiCard|null=null;
   private npcHands: string[][] = [];
   constructor(private onStateChange: (state: GameState) => void, private deck = BAI_CHOI_DECK, private mode: GameMode = 'hoi_an', private plaques:FestivalPlaque[] = []) {
     if (deck.length < 3 || new Set(deck.map(c=>c.id)).size !== deck.length) throw new Error('Cần ít nhất 3 quân khác nhau.');
@@ -67,6 +68,7 @@ export class BaiChoiGameEngine {
     return { mode:this.mode,totalCalls:this.deck.length,status:'idle', currentChant:'Nhận thẻ và chọn vị trí tham dự. Quy trình hiện tại là bản thử nghiệm nhập môn.', currentCard:null, drawnCardsHistory:[], playerPlaque:{ chòiName: this.mode === 'hoi_an' ? 'Vị trí Hội An' : 'Chòi Bình Định', cards:shuffle(this.deck).slice(0,3).map(card=>({card,matched:false})) }, npcChòiPlaques:['Bác Ba','Chị Tư','Cụ Cửu','Anh Bảy','Chị Mười','Bác Tám','Chị Năm','Chú Hai'].map(name=>({name,matchedCount:0,total:3})), winnerName:null, pendingClaim:false, feedback:'', rewardCollected:false };
   }
   public startNewGame(seatName?: string) {
+    this.preparedCall=null;
     this.state = this.initial();
     const dealt = shuffle(this.deck);
     this.availableDeck = shuffle(this.deck);
@@ -95,12 +97,18 @@ export class BaiChoiGameEngine {
     this.state.currentChant = 'Đã nhận thẻ gồm 3 quân cho lượt nhập môn. Chờ người Hiệu gọi rồi chủ động báo hiệu.';
     this.onStateChange(this.state);
   }
+  public peekNextCard():BaiChoiCard|null {
+    if(!['in_progress','round_drawn'].includes(this.state.status))return null;
+    const original=this.availableDeck[this.availableDeck.length-1];if(!original)return null;
+    if(this.preparedCall?.id===original.id)return this.preparedCall;
+    const call=original.calls?.[Math.floor(Math.random()*original.calls.length)];
+    return this.preparedCall={...original,verse:call?.text||original.verse,audioUrl:call?.audioUrl||original.audioUrl};
+  }
   public drawNextCard(): {card:BaiChoiCard;playerCanMatch:boolean} | null {
     if (this.state.status !== 'in_progress') return null;
-    const original = this.availableDeck.pop();
-    if (!original) { this.state = {...this.state,status:'exhausted',feedback:'Đã hết lượt gọi. Kết thúc lượt trải nghiệm.'}; this.onStateChange(this.state); return null; }
-    const call = original.calls?.[Math.floor(Math.random()*original.calls.length)];
-    const card = {...original, verse:call?.text || original.verse, audioUrl:call?.audioUrl || original.audioUrl};
+    const card=this.peekNextCard();
+    if (!card) { this.state = {...this.state,status:'exhausted',feedback:'Đã hết lượt gọi. Kết thúc lượt trải nghiệm.'}; this.onStateChange(this.state); return null; }
+    this.availableDeck.pop();this.preparedCall=null;
     const playerCanMatch = this.state.playerPlaque.cards.some(c=>c.card.id===card.id && !c.matched);
     this.state = {...this.state,status:'round_drawn',currentCard:card,currentChant:card.verse,drawnCardsHistory:[card,...this.state.drawnCardsHistory],pendingClaim:false,feedback:'Nghe câu thai và đối chiếu thẻ của mình.'};
     this.onStateChange(this.state); return {card,playerCanMatch};

@@ -1,3 +1,4 @@
+import {PublishedAudioCache} from './PublishedAudioCache.ts';
 /** Spatial playback for published recordings; procedural effects are DEMO only. */
 import * as THREE from 'three';
 
@@ -56,6 +57,14 @@ export class SimulatorAudioManager {
     }
   }
 
+  private readonly audioCache=new PublishedAudioCache();
+  private retryRequest:{url:string;onEnded?: (failed?:boolean)=>void;onProgress?: (remaining:number)=>void}|null=null;
+  public preloadPublishedCall(url?:string){return this.audioCache.prepare(url);}
+  public async retryPublishedCall(){
+    if(this.needsGesture)return this.resumePublishedCall();
+    const saved=this.retryRequest;
+    return saved?this.playPublishedCall(saved.url,saved.onEnded,saved.onProgress):false;
+  }
   private playbackEpoch=0;
   private gestureRequired=false;
   public get needsGesture(){return this.gestureRequired;}
@@ -66,10 +75,11 @@ export class SimulatorAudioManager {
   }
 
 
-  public async playPublishedCall(url?: string, onEnded?:(failed?:boolean)=>void): Promise<boolean> {
+  public async playPublishedCall(url?: string, onEnded?:(failed?:boolean)=>void, onProgress?:(remaining:number)=>void): Promise<boolean> {
     this.pauseLiveChant();
     const epoch=this.playbackEpoch;
     if (!url || !this.liveAudio) return false;
+    this.retryRequest={url,onEnded,onProgress};
     let completed=false;
     const finish=(failed=false)=>{
       if(completed || epoch!==this.playbackEpoch || this.disposed)return;
@@ -77,8 +87,10 @@ export class SimulatorAudioManager {
       onEnded?.(failed);
     };
     this.liveAudio.onended = () => finish();
-    this.liveAudio.onerror = () => finish(true);
-    this.liveAudio.src = url;
+    this.liveAudio.onerror = () => {this.audioCache.invalidate(url);finish(true);};
+    this.liveAudio.ontimeupdate=()=>{if(epoch!==this.playbackEpoch||!this.liveAudio)return;const remaining=this.liveAudio!.duration-this.liveAudio!.currentTime;if(Number.isFinite(remaining))onProgress?.(remaining);};
+    this.liveAudio.src = this.audioCache.source(url);
+    this.audioCache.setActive(this.liveAudio.src);
     this.initContext();
     // Tiny edge ramps suppress clicks without crossfading or shortening a verse.
     const envelope=()=>{
@@ -213,12 +225,14 @@ export class SimulatorAudioManager {
   }
 
   public pauseLiveChant() {
+    this.retryRequest=null;
     this.gestureRequired=false;
     this.playbackEpoch++;
     if(this.liveAudio){
       this.liveAudio.pause();
       this.liveAudio.onended=null;
       this.liveAudio.onerror=null;
+      this.liveAudio.ontimeupdate=null;
       this.liveAudio.onplaying=null;
       this.liveAudio.onwaiting=null;
       if(this.ctx&&this.clipEnvelope){this.clipEnvelope.gain.cancelScheduledValues(this.ctx.currentTime);this.clipEnvelope.gain.setValueAtTime(1,this.ctx.currentTime);}
@@ -536,8 +550,9 @@ export class SimulatorAudioManager {
       this.liveAudio.src = '';
       this.liveAudio = null;
     }
+    this.audioCache.dispose();
     if (this.ctx) {
-      this.ctx.close();
+      void this.ctx.close().catch(()=>{});
       this.ctx = null;
     }
   }
