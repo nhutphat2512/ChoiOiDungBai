@@ -44,6 +44,9 @@ export class SimulatorAudioManager {
     if (typeof window === 'undefined') return;
     try {
       this.liveAudio = new Audio();
+      // Published media redirects to cross-origin signed Supabase URLs.
+      // WebAudio otherwise receives silence even when HTML media can play.
+      this.liveAudio.crossOrigin = 'anonymous';
       this.liveAudio.preload = 'auto';
       this.liveAudio.loop = false;
       this.liveAudio.onended = () => { this.isLivePlaying = false; };
@@ -54,6 +57,14 @@ export class SimulatorAudioManager {
   }
 
   private playbackEpoch=0;
+  private gestureRequired=false;
+  public get needsGesture(){return this.gestureRequired;}
+  public async resumePublishedCall(){
+    if(!this.liveAudio||!this.gestureRequired)return false;
+    this.initContext();const epoch=this.playbackEpoch;
+    try{const resume=this.ctx?.state==='suspended'?this.ctx.resume():Promise.resolve();await Promise.all([resume,this.liveAudio.play()]);if(epoch!==this.playbackEpoch)return false;this.gestureRequired=false;this.isLivePlaying=true;return true;}catch{return false;}
+  }
+
 
   public async playPublishedCall(url?: string, onEnded?:(failed?:boolean)=>void): Promise<boolean> {
     this.pauseLiveChant();
@@ -82,9 +93,10 @@ export class SimulatorAudioManager {
     try {
       await this.liveAudio.play();
       if(epoch!==this.playbackEpoch)return false;
+      if(this.ctx?.state==='suspended'){this.liveAudio.pause();this.gestureRequired=true;return false;}
       this.isLivePlaying=true;
       return true;
-    } catch { return false; }
+    } catch(error) { this.gestureRequired=(error as {name?:string})?.name==='NotAllowedError'; return false; }
   }
 
   private initContext() {
@@ -137,7 +149,7 @@ export class SimulatorAudioManager {
     }
 
     if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume();
+      void this.ctx.resume().catch(()=>{});
     }
   }
 
@@ -201,6 +213,7 @@ export class SimulatorAudioManager {
   }
 
   public pauseLiveChant() {
+    this.gestureRequired=false;
     this.playbackEpoch++;
     if(this.liveAudio){
       this.liveAudio.pause();

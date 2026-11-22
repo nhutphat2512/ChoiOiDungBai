@@ -1,3 +1,5 @@
+import {TouchLook,canStartTouchLook} from './TouchLook.ts';
+import {useApp} from '../../context/AppContext.tsx';
 import {lightingHour,PresentationLighting} from './PresentationLighting.ts';
 import {VehicleController} from './VehicleController.ts';
 import {ShopActivities} from './ShopActivities.tsx';
@@ -44,12 +46,17 @@ const _camDesiredPos = new THREE.Vector3();
 export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
   isFullscreenDefault = false,
 }) => {
+  const {lang}=useApp();
+  const label=(vi:string,en:string)=>lang==='en'?en:vi;
   const containerRef = useRef<HTMLDivElement>(null);
   const [avatarGender,setAvatarGender]=useState<'male'|'female'>('male');
   const [showHelp,setShowHelp]=useState(false);
   const callEpochRef=useRef(0);
   const revealTimerRef=useRef<number|null>(null);
   const joinSeatRef=useRef<(seat:InteractiveSpot)=>void>(()=>{});
+  const touchLook=useRef(new TouchLook());
+  const lastTouchAt=useRef(0);
+  const [audioBlocked,setAudioBlocked]=useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const miniMapDotRef = useRef<HTMLDivElement>(null);
   const miniMapBeaconRef = useRef<HTMLDivElement>(null);
@@ -168,6 +175,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
   // Touch joystick tracking
   const touchState = useRef({
     active: false,
+    pointerId: null as number|null,
     startX: 0,
     startY: 0,
     currX: 0,
@@ -331,13 +339,17 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     const isTablet = (winW >= 768 && winW <= 1024) || (isTouch && winW >= 768 && winW <= 1024);
 
     // 3. Renderer with PBR Tonemapping & Software GL Detection
-    const renderer = new THREE.WebGLRenderer({
+    let renderer: THREE.WebGLRenderer;
+    try { renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: !isMobile,
       powerPreference: 'high-performance',
       alpha: false,
       preserveDrawingBuffer: false, // Capture explicitly renders immediately before export.
     });
+    } catch { setWebGLError('Không thể tạo bộ dựng 3D. Hãy thử tải lại hoặc dùng trình duyệt hỗ trợ WebGL 2.'); return; }
+    const handleContextLost=(event:Event)=>{event.preventDefault();setWebGLError('Thiết bị đã mất kết nối đồ họa 3D. Hãy tải lại trang hoặc đóng bớt ứng dụng để thử lại.');};
+    canvas.addEventListener('webglcontextlost',handleContextLost);
     renderer.setSize(width, height, false);
 
     const glCtx = renderer.getContext();
@@ -454,7 +466,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     renderer.shadowMap.autoUpdate=false;
 
     const scheduleNextFrame = () => {
-      if (disposed) return;
+      if (disposed || renderer.getContext().isContextLost()) return;
       if (!isViewportVisible) {
         softwareTimerId = window.setTimeout(() => {
           if (!disposed) {
@@ -689,7 +701,9 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
       textures.forEach(texture => texture.dispose());
       materials.forEach(material => material.dispose());
       scene.clear();
+      canvas.removeEventListener('webglcontextlost',handleContextLost);
       renderer.dispose();
+      if(rendererRef.current===renderer)rendererRef.current=null;
     };
   }, [heritageMode, avatarGender]);
 
@@ -960,6 +974,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
 
   // Mouse Orbit Camera Drag Handlers
   const handleMouseDown = (e: React.MouseEvent) => {
+    if(Date.now()-lastTouchAt.current<800)return;
     if ((blockedInput.current && !playerRef.current?.isSitting) || e.target !== canvasRef.current) return;
     // Both Left or Right click can drag camera
     cameraOrbit.current.isDragging = true;
@@ -968,6 +983,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
+    if(Date.now()-lastTouchAt.current<800)return;
     if (!cameraOrbit.current.isDragging && !(settingsRef.current.cameraMode==='1st' && e.target===canvasRef.current && !blockedInput.current)) return;
     const dx = e.clientX - cameraOrbit.current.lastMouseX;
     const dy = e.clientY - cameraOrbit.current.lastMouseY;
@@ -1045,8 +1061,11 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
   };
 
   // Touch Virtual Joystick Handlers
-  const handleTouchStart = (e: React.TouchEvent) => {
-    const touch = e.touches[0];
+  const handleTouchStart = (e: React.PointerEvent) => {
+    if(e.pointerType==='mouse'||touchState.current.pointerId!==null||playerRef.current?.isSitting)return;
+    e.preventDefault();e.stopPropagation();lastTouchAt.current=Date.now();
+    e.currentTarget.setPointerCapture(e.pointerId);touchState.current.pointerId=e.pointerId;
+    const touch = e;
     touchState.current.active = true;
     touchState.current.startX = touch.clientX;
     touchState.current.startY = touch.clientY;
@@ -1054,9 +1073,10 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     touchState.current.currY = touch.clientY;
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!touchState.current.active) return;
-    const touch = e.touches[0];
+  const handleTouchMove = (e: React.PointerEvent) => {
+    if (!touchState.current.active||e.pointerId!==touchState.current.pointerId) return;
+    e.preventDefault();e.stopPropagation();lastTouchAt.current=Date.now();
+    const touch = e;
     const dx = touch.clientX - touchState.current.startX;
     const dy = touch.clientY - touchState.current.startY;
     const dist = Math.hypot(dx, dy);
@@ -1075,7 +1095,10 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     inputRef.current.sprint = dist > 28;
   };
 
-  const handleTouchEnd = () => {
+  const handleTouchEnd = (e?: React.PointerEvent) => {
+    if(e&&e.pointerId!==touchState.current.pointerId)return;
+    if(e){e.preventDefault();e.stopPropagation();lastTouchAt.current=Date.now();}
+    touchState.current.pointerId=null;
     touchState.current.active = false;
     setTouchPos({ x: 0, y: 0 });
     inputRef.current.forward = false;
@@ -1085,9 +1108,27 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     inputRef.current.sprint = false;
   };
 
+  const handleLookStart=(e:React.PointerEvent<HTMLCanvasElement>)=>{
+    if(e.pointerType==='mouse')return;lastTouchAt.current=Date.now();
+    if(settingsRef.current.controlDevice!=='touch'||blockedInput.current||playerRef.current?.isSitting)return;
+    const rect=e.currentTarget.getBoundingClientRect();if(!canStartTouchLook(e.clientX-rect.left,rect.width))return;
+    e.preventDefault();if(touchLook.current.start(e.pointerId,e.clientX,e.clientY))e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const handleLookMove=(e:React.PointerEvent<HTMLCanvasElement>)=>{
+    if(e.pointerType==='mouse')return;lastTouchAt.current=Date.now();
+    if(blockedInput.current||playerRef.current?.isSitting){touchLook.current.end();return;}
+    const delta=touchLook.current.move(e.pointerId,e.clientX,e.clientY);if(!delta)return;e.preventDefault();
+    const clamp=(v:number)=>Math.max(.5,Math.min(1.25,v));
+    cameraOrbit.current.yaw-=delta.dx*.0025*clamp(settingsMgr.getSensitivityMultiplier(settingsRef.current.cameraSensitivityX));
+    const first=settingsRef.current.cameraMode==='1st';const invert=settingsRef.current.invertY?-1:1;
+    cameraOrbit.current.pitch=Math.max(first?-.85:.08,Math.min(.85,cameraOrbit.current.pitch+delta.dy*.002*clamp(settingsMgr.getSensitivityMultiplier(settingsRef.current.cameraSensitivityY))*invert*(first?-1:1)));
+  };
+  const handleLookEnd=(e:React.PointerEvent)=>{if(e.pointerType!=='mouse'){lastTouchAt.current=Date.now();touchLook.current.end(e.pointerId);}};
+
   // Game interaction: a call must be heard before the player raises a signal.
   const handleDrawCard = () => {
     if(openingRef.current || worldRef.current?.deliveringMarks)return;
+    setAudioBlocked(false);
     const result = gameEngineRef.current?.drawNextCard();
     if (!result) return;
     audioManagerRef.current?.playFestivalDrum();
@@ -1099,7 +1140,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
       if(epoch!==callEpochRef.current)return;
       setGameMessage(result.card.isDemo?'DEMO · Đối chiếu mã kiểm thử.':'Người Hiệu cầm thẻ vừa rút và hô câu thai.');
       if(!result.card.audioUrl)revealTimerRef.current=window.setTimeout(reveal,1800);
-      else void audioManagerRef.current?.playPublishedCall(result.card.audioUrl,reveal).then(played=>{if(!played&&epoch===callEpochRef.current){setGameMessage('Không phát được audio. Bạn có thể tiếp tục đối chiếu.');reveal();}});
+      else void audioManagerRef.current?.playPublishedCall(result.card.audioUrl,reveal).then(played=>{if(!played&&epoch===callEpochRef.current){if(audioManagerRef.current?.needsGesture){setAudioBlocked(true);return;}setGameMessage('Không phát được audio. Bạn có thể tiếp tục đối chiếu.');reveal();}});
     },CARD_DRAW_SECONDS*1000);
   };
 
@@ -1151,6 +1192,8 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     if (player.isSitting) player.toggleSitting();
     player.toggleSitting(seat.position, Number(seat.data?.rotY || 0));
     worldRef.current?.occupySeat(seat.position);
+    if(settingsRef.current.controlDevice==='touch'){touchLook.current.end();handleTouchEnd();}
+    setAudioBlocked(false);
     setEnrolling(false);
     setIsGameActive(true);
     setGameMessage('Đã nhận thẻ và ngồi vào vị trí. Nhấn nghe lượt tiếp theo để bắt đầu.');
@@ -1172,10 +1215,10 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
       openingStarted=true;
       const url=openingAudioRef.current;
       if(!url){complete();return;}
-      void audioManagerRef.current?.playPublishedCall(url,complete).then(played=>{if(!played)complete();});
+      void audioManagerRef.current?.playPublishedCall(url,complete).then(played=>{if(!played&&epoch===callEpochRef.current){if(audioManagerRef.current?.needsGesture)setAudioBlocked(true);else complete();}});
     };
     void audioManagerRef.current?.playPublishedCall('/assets/festival-openings/drum-cue.wav',playOpening)
-      .then(played=>{if(!played)playOpening();});
+      .then(played=>{if(!played&&epoch===callEpochRef.current){if(audioManagerRef.current?.needsGesture)setAudioBlocked(true);else playOpening();}});
     questMgr.completeCurrentQuest();
   };
   joinSeatRef.current=joinSeat;
@@ -1205,6 +1248,8 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
       }`}
       onContextMenu={(e) => e.preventDefault()}
       onMouseEnter={e=>{cameraOrbit.current.lastMouseX=e.clientX;cameraOrbit.current.lastMouseY=e.clientY;}}
+      onTouchStartCapture={()=>{lastTouchAt.current=Date.now();}}
+      onTouchMoveCapture={()=>{lastTouchAt.current=Date.now();}}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}
@@ -1219,10 +1264,10 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
       </div></div>}
       <div className="game-toolbar" data-open={toolsOpen}><button onClick={()=>{leaveGame();setShowModeChooser(true);}}>Hội Bài Chòi {HERITAGE_MODES[heritageMode].title} ▾</button>
         <button className="game-tools-toggle" aria-expanded={toolsOpen} aria-label="Công cụ trò chơi" onClick={()=>setToolsOpen(v=>!v)}>Công cụ ▾</button>
-        <div className="game-tools" onClick={()=>setToolsOpen(false)}><button onClick={()=>settingsMgr.updateSetting('cameraMode',settings.cameraMode==='1st'?'3rd':'1st')}>{settings.cameraMode==='1st'?'Góc 1':'Góc 3'}</button><button onClick={()=>setShowHelp(v=>!v)}>Hướng dẫn</button><button onClick={toggleFullscreen} aria-label="Toàn màn hình" title="Toàn màn hình">⛶</button><button onClick={()=>setShowSettingsModal(true)}>Cài đặt</button></div></div>
+        <div className="game-tools" onClick={()=>setToolsOpen(false)}><button onClick={()=>settingsMgr.updateSetting('cameraMode',settings.cameraMode==='1st'?'3rd':'1st')}>{settings.cameraMode==='1st'?'Góc 1':'Góc 3'}</button><button onClick={()=>setShowHelp(v=>!v)}>{label('Hướng dẫn','Help')}</button><button onClick={toggleFullscreen} aria-label="Toàn màn hình" title="Toàn màn hình">⛶</button><button onClick={()=>setShowSettingsModal(true)}>{label('Cài đặt','Settings')}</button></div></div>
       {!showModeChooser && !isGameActive && !dialogueData && <output className="game-status absolute left-2 top-14 pointer-events-none rounded bg-black/60 px-2 text-xs text-white">{gameTimeStr} · {gameWeatherStr}{settings.showFPS && ` · ${fpsDisplay} FPS`}</output>}
       {showHelp&&<div className="game-help"><p>WASD hoặc cần chạm để di chuyển. Kéo trên cảnh để nhìn. Chòi Du Khách luôn chừa sẵn cho bạn; chọn chòi khác thì NPC nhường chỗ. Bắt đầu → tự xếp chỗ và nhận thẻ → nghe hết hô → xem quân con → báo trúng nếu có trong thẻ.</p><p className="text-xs my-2">{resourceNotice}</p><p className="text-xs">Phông phố phía sau dùng hình dạng đường và nhà từ OSM, thu gọn để dựng cảnh. Sân hội, cửa tiệm và quầy hàng là bố trí hư cấu; không phải bản sao thành phố. Chiều cao nhà không có dữ liệu được minh họa.</p><a className="text-xs underline" href={`/maps/${heritageMode}.json`} download>Tải dữ liệu phông phố · ODbL 1.0</a><div className="flex gap-2 flex-wrap"><button onClick={()=>{setShowInventoryModal(true);setShowHelp(false);}}>Túi đồ</button><button onClick={()=>{setShowComparison(true);setShowHelp(false);}}>Đối chiếu hai map</button>{heritageMode==='hoi_an'&&<button onClick={()=>{leaveGame();playerRef.current?.resetPosition(new THREE.Vector3(0,.14,18));setShowHelp(false);}}>Ra bến thả đèn</button>}</div></div>}
-      {!showModeChooser&&!isGameActive&&!enrolling&&!showHelp&&!riding&&!dialogueData&&<button className="game-start" disabled={!resourcesReady} onClick={startRandomGame}>Bắt đầu chơi</button>}
+      {!showModeChooser&&!isGameActive&&!enrolling&&!showHelp&&!riding&&!dialogueData&&<button className="game-start" disabled={!resourcesReady} onClick={startRandomGame}>{label('Bắt đầu chơi','Start playing')}</button>}
       {!showModeChooser&&<div className="absolute left-1 bottom-0 z-40 text-[9px] bg-black/65 text-white rounded px-1"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">ODbL 1.0</a></div>}
       {showModeChooser && (
         <div className="absolute inset-0 z-50 bg-[#0b1712]/95 flex items-center justify-center p-4 overflow-auto">
@@ -1262,11 +1307,11 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
       {/* 3D WebGL Canvas (Centered absolute inset-0) */}
       <canvas
         ref={canvasRef} tabIndex={-1}
-        onPointerEnter={e=>{cameraOrbit.current.lastMouseX=e.clientX;cameraOrbit.current.lastMouseY=e.clientY;}}
+        onPointerEnter={e=>{if(e.pointerType==='mouse'&&Date.now()-lastTouchAt.current>=800){cameraOrbit.current.lastMouseX=e.clientX;cameraOrbit.current.lastMouseY=e.clientY;}}}
         style={{touchAction:'none'}}
-        onPointerDown={e=>{if(e.pointerType==='mouse')return;e.currentTarget.setPointerCapture(e.pointerId);cameraOrbit.current.isDragging=true;cameraOrbit.current.lastMouseX=e.clientX;cameraOrbit.current.lastMouseY=e.clientY;}}
-        onPointerMove={e=>{if(e.pointerType!=='mouse')handleMouseMove(e as unknown as React.MouseEvent);}}
-        onPointerUp={()=>{cameraOrbit.current.isDragging=false;}} onPointerCancel={()=>{cameraOrbit.current.isDragging=false;}}
+        onPointerDown={handleLookStart}
+        onPointerMove={handleLookMove}
+        onPointerUp={handleLookEnd} onPointerCancel={handleLookEnd} onLostPointerCapture={handleLookEnd}
         className="absolute inset-0 w-full h-full block cursor-grab active:cursor-grabbing outline-none"
       />
 
@@ -1275,12 +1320,13 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
         <div className="absolute inset-0 z-50 bg-white pointer-events-none animate-out fade-out duration-300" />
       )}
 
+      {audioBlocked&&isGameActive&&<button className="audio-resume" onClick={()=>{const epoch=callEpochRef.current;void audioManagerRef.current?.resumePublishedCall().then(ok=>{if(epoch===callEpochRef.current)setAudioBlocked(!ok);});}}>{label('Chạm để tiếp tục nghe câu thai','Tap to resume audio')}</button>}
       {/* WebGL Error fallback */}
       {webGLError && (
         <div className="absolute inset-0 z-40 bg-black/90 flex items-center justify-center p-6 text-center text-white">
           <div className="max-w-md p-6 bg-red-950/80 border border-red-500 rounded-2xl">
-            <h3 className="font-bold text-lg mb-2 text-red-200">Lỗi Khởi Tạo 3D</h3>
-            <p className="text-sm text-red-300 mb-4">{webGLError}</p>
+            <h3 className="font-bold text-lg mb-2 text-red-200">{label('Không tải được 3D','3D unavailable')}</h3>
+            <p className="text-sm text-red-300 mb-4">{lang==='en'?'The device could not initialize or lost its graphics context. Close other applications and reload to try again.':webGLError}</p><button className="px-4 py-3 rounded-xl bg-emerald-700 text-white" onClick={()=>window.location.reload()}>{label('Tải lại trang','Reload page')}</button>
           </div>
         </div>
       )}
@@ -1363,9 +1409,9 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
         <div className={settings.controlDevice==="touch"?"pointer-events-auto":"hidden"}>
           <div
             className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[#0c1813]/92 border border-[#1d3d2a] relative flex items-center justify-center touch-none shadow-xl"
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd}
+            onPointerDown={handleTouchStart}
+            onPointerMove={handleTouchMove}
+            onPointerUp={handleTouchEnd} onPointerCancel={handleTouchEnd} onLostPointerCapture={handleTouchEnd}
           >
             <div
               className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#22c55e] shadow-lg pointer-events-none transition-transform duration-75"

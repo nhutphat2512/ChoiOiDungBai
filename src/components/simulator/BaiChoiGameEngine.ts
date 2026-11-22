@@ -100,7 +100,7 @@ export class BaiChoiGameEngine {
     const original = this.availableDeck.pop();
     if (!original) { this.state = {...this.state,status:'exhausted',feedback:'Đã hết lượt gọi. Kết thúc lượt trải nghiệm.'}; this.onStateChange(this.state); return null; }
     const call = original.calls?.[Math.floor(Math.random()*original.calls.length)];
-    const card = {...original, verse:call?.text || original.verse, audioUrl:call?.audioUrl};
+    const card = {...original, verse:call?.text || original.verse, audioUrl:call?.audioUrl || original.audioUrl};
     const playerCanMatch = this.state.playerPlaque.cards.some(c=>c.card.id===card.id && !c.matched);
     this.state = {...this.state,status:'round_drawn',currentCard:card,currentChant:card.verse,drawnCardsHistory:[card,...this.state.drawnCardsHistory],pendingClaim:false,feedback:'Nghe câu thai và đối chiếu thẻ của mình.'};
     this.onStateChange(this.state); return {card,playerCanMatch};
