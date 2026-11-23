@@ -652,7 +652,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const adminLogin = async (password: string, username?: string): Promise<boolean> => {
     setLoginError(null);
     const cleanUser = username?.trim().toLowerCase() || '';
-    const cleanPass = password.trim();
+    const cleanPass = password;
 
     try {
       const res = await fetch('/api/admin/login', {
@@ -661,9 +661,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         body: JSON.stringify({ username: cleanUser, password: cleanPass }),
       });
       const data = await res.json();
-      if (res.ok && data.success && data.token) {
+      if (res.ok && data.success) {
         setIsAdmin(true);
-        localStorage.setItem(STORAGE_KEYS.adminToken, data.token);
+        localStorage.removeItem(STORAGE_KEYS.adminToken);
         return true;
       } else {
         setLoginError(data.message || 'Tài khoản hoặc mật khẩu không chính xác.');
@@ -680,7 +680,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     newPassword?: string
   ): Promise<{ success: boolean; message: string }> => {
     const cleanUser = username?.trim().toLowerCase() || '';
-    const cleanPass = newPassword?.trim() || '';
+    const cleanPass = newPassword || '';
     if(cleanPass.length<8)return {success:false,message:'Mật khẩu cần ít nhất 8 ký tự.'};
 
     try {
@@ -748,7 +748,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const r=await fetch(`/api/posts/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)throw new Error('Không lưu được bài viết.');await refreshPostsFromBackend();
     }catch{window.alert('Chưa lưu được chỉnh sửa. Kiểm tra đăng nhập và thử lại.');}
   };
-  const deleteSocialPost=async(id:string)=>{try{const r=await fetch(`/api/posts/${id}`,{method:'DELETE'});if(!r.ok)throw new Error();await refreshPostsFromBackend();}catch{window.alert('Chưa xóa được bài viết trên máy chủ.');}};
+  const deleteSocialPost=async(id:string)=>{
+    try{
+      const response=await fetch(`/api/posts/${encodeURIComponent(id)}`,{method:'DELETE'});
+      const result=await response.json().catch(()=>null);
+      if(!response.ok||result?.success!==true){
+        const message=response.status===401?'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại rồi xóa bài.':response.status===403?'Yêu cầu xóa không được phép. Vui lòng tải lại trang và đăng nhập lại.':result?.message||'Chưa xóa được bài viết trên máy chủ. Vui lòng thử lại.';
+        throw new Error(message);
+      }
+      setPosts(previous=>previous.filter(post=>post.id!==id));
+      await refreshPostsFromBackend();
+    }catch(error){window.alert(error instanceof TypeError?'Không kết nối được máy chủ. Chưa xác nhận xóa bài; vui lòng tải lại danh sách trước khi thử lại.':error instanceof Error?error.message:'Chưa xác nhận xóa bài. Vui lòng tải lại danh sách.');}
+  };
   const togglePostFeatured=async(id:string)=>{try{const r=await fetch(`/api/posts/${id}/feature`,{method:'POST'});if(!r.ok)throw new Error();await refreshPostsFromBackend();}catch{window.alert('Chưa lưu được trạng thái nổi bật.');}};
 
   const syncSocialApis = async (): Promise<{ success: boolean; message: string }> => {
