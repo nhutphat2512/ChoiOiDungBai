@@ -60,6 +60,21 @@ export async function storePlatformThumbnail(db:CloudStore,url:string):Promise<s
 export function cloudSocial(db:CloudStore,auth:express.RequestHandler,analyze=analyzePublicLink){
  const router=express.Router();
  const route=(fn:any)=>(q:any,r:any,n:any)=>Promise.resolve(fn(q,r)).catch(n);
+ router.delete('/:id',auth,route(async(q:any,r:any)=>{
+  const id=q.params.id;
+  if(typeof id!=='string'||!id.trim()||id.length>200)return r.status(400).json({success:false,message:'Mã bài viết không hợp lệ.'});
+  try{
+   for(let attempt=0;attempt<5;attempt++){
+    const old=await db.get('posts');
+    if(old!==null&&!Array.isArray(old))throw Error('invalid posts document');
+    const posts=old||[];const index=posts.findIndex((post:any)=>post.id===id);
+    if(index<0)return r.status(404).json({success:false,message:'Không tìm thấy bài viết trên máy chủ. Hãy tải lại danh sách.'});
+    const next=posts.filter((post:any)=>post.id!==id);
+    if(await db.compareAndSet('posts',old,next))return r.json({success:true,deletedId:id});
+   }
+   return r.status(409).json({success:false,message:'Danh sách bài viết đang thay đổi. Bài chưa được xóa; vui lòng thử lại.'});
+  }catch{return r.status(503).json({success:false,message:'Chưa xác nhận xóa bài do lỗi kết nối hoặc quyền lưu trữ máy chủ. Vui lòng tải lại danh sách rồi thử lại.'});}
+ }));
  router.post('/preview-metadata',auth,route(async(q:any,r:any)=>{
   if(typeof q.body?.url!=='string'||q.body.url.length>2048)return r.status(400).json({success:false,message:'Vui lòng nhập link Facebook hoặc TikTok hợp lệ.'});
   try{const metadata=await analyze(q.body.url);r.json({success:true,metadata,message:metadata.message});}catch{r.status(400).json({success:false,message:'Link không hỗ trợ. Hãy dùng link bài viết Facebook hoặc TikTok và nhập nội dung thủ công nếu nền tảng chặn.'});}
