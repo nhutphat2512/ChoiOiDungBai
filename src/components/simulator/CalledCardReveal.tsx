@@ -17,5 +17,5 @@ export function CalledCardReveal({state,delivering=false}:{state:GameState;deliv
  const [snapshot,setSnapshot]=useState<RevealSnapshot|null>(null);
  useEffect(()=>{setSnapshot(previous=>advanceCalledCardReveal(previous,state,delivering));},[state,delivering]);
  if(!snapshot||snapshot.hidden||state.status==='idle'||(state.status==='round_drawn'&&!state.pendingClaim))return null;
- return <div className="called-card-reveal" role="status" aria-live="polite"><div className="called-card-reveal-content" key={snapshot.key}>{snapshot.card.imageUrl&&<img src={snapshot.card.imageUrl} alt={snapshot.card.name}/>}<strong>{snapshot.card.name}</strong></div></div>;
+ return <div className="called-card-reveal" role="status" aria-live="polite"><div className="called-card-reveal-content" key={snapshot.key}>{snapshot.card.imageUrl&&<img src={snapshot.card.imageUrl} alt={snapshot.card.name}/>}</div></div>;
 }
