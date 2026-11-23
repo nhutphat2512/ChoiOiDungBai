@@ -202,6 +202,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
         if (controller.signal.aborted) return;
         if (res.ok && data.success && data.metadata) {
           setExtractedPreview(data.metadata);
+          setPreviewError(data.metadata.message || null);
           setEditedTitle(data.metadata.caption || data.metadata.title);
           setEditedRatio(data.metadata.frameRatio || '1:1');
           setEditedThumbnail(data.metadata.thumbnailUrl);
@@ -224,7 +225,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
     setIsLoggingIn(true);
     try {
       const success = await adminLogin(passcodeInput, usernameInput);
-      if (success) setPasscodeInput('');
+      setPasscodeInput('');
     } finally {
       setIsLoggingIn(false);
     }
@@ -287,7 +288,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
     }
 
     try {
-      const res = await adminResetPassword('admin2512', newPassChange.trim());
+      const res = await adminResetPassword(usernameInput, newPassChange);
       if (res.success) {
         setPassChangeFeedback({ success: true, msg: 'Đổi mật khẩu thành công! Mật khẩu mới có hiệu lực ngay.' });
         setNewPassChange('');
@@ -443,7 +444,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
   // ==========================================
   if (!isAdmin) {
     return (
-      <div className="max-w-md mx-auto px-4 py-4 sm:py-6">
+      <div className="admin-auth max-w-md mx-auto px-4 py-4 sm:py-6">
         <div className="rounded-3xl bg-white dark:bg-[#10241B] border border-[#E2CCA2] dark:border-[#1E4233] p-6 sm:p-8 shadow-xl space-y-6">
           <div className="text-center space-y-2">
             <div className="w-12 h-12 rounded-2xl bg-[#FFF3CE] dark:bg-[#0A1812] border border-[#E2CCA2] dark:border-[#1E4233] flex items-center justify-center mx-auto mb-2 shadow-2xs">
@@ -471,7 +472,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
                       setIsForgotPassword(false);
                       setForgotSubmitted(false);
                       setUsernameInput(forgotAccountInput.trim() || 'admin2512');
-                      if (newPasswordInput.trim()) setPasscodeInput(newPasswordInput.trim());
+                      if (newPasswordInput.trim()) setPasscodeInput('');
                     }}
                     className="w-full mt-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer"
                   >
@@ -483,7 +484,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
                   onSubmit={async (e) => {
                     e.preventDefault();
                     const targetUser = forgotAccountInput.trim() || 'admin2512';
-                    const targetPass = newPasswordInput.trim() || 'admin2512';
+                    const targetPass = newPasswordInput;
                     setIsResettingPass(true);
                     setForgotError(null);
                     try {
@@ -491,7 +492,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
                       if (res.success) {
                         setForgotSubmitted(true);
                         setUsernameInput(targetUser);
-                        setPasscodeInput(targetPass);
+                        setPasscodeInput('');setNewPasswordInput('');
                       } else {
                         setForgotError(res.message);
                       }
@@ -1523,7 +1524,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
                   </div>
                 )}
 
-                {previewError && !extractedPreview && (
+                {previewError && (
                   <div className="p-3 rounded-xl bg-stone-100 dark:bg-stone-900 border text-xs">
                     {previewError}
                   </div>
