@@ -1,3 +1,4 @@
+import {ConceptPlayerRig} from './ConceptPlayerRig.ts';
 import * as THREE from 'three';
 import {
   CALF_LEN,
@@ -53,21 +54,7 @@ export class PlayerController {
   private sprintSpeed: number = 8.4;
 
   constructor(gender:'male'|'female'='male') {
-    this.rig = new HumanoidRig({
-      gender,
-      skinHex: 0xd89b72,
-      shirtHex: gender==='female'?0x89b6a4:0xd5ded6,
-      pantsHex: 0x242830,
-      hairHex: 0x181310,
-      shoeHex: 0x422b18,
-      hairStyle: gender==='female'?'low_bun':'short_part',
-      outfitStyle: 'linen_shirt',
-      hasLinenShirtTexture: true,
-      heightScale: 1.0,
-      shoulderScale: 1.0,
-      prop: 'none',
-      seed: 0,
-    });
+    this.rig = new ConceptPlayerRig(gender);
     this.group = this.rig.group;
     this.position = this.group.position;
     this.group.rotation.y = this.yaw;
