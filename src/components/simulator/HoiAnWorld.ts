@@ -1,3 +1,4 @@
+import {LanternGlow} from './LanternGlow.ts';
 import {FestivalPresentation} from './FestivalPresentation.ts';
 import type {GameState} from './BaiChoiGameEngine.ts';
 import {StageCardRoutine} from './StageCardRoutine.ts';
@@ -88,6 +89,14 @@ export class HoiAnWorld {
     this.rewardPresentation?.removeFromParent();this.rewardPresentation=null;
   }
   public presentReward(position:THREE.Vector3,yaw:number){this.clearRewardPresentation();this.rewardPresentation=createRewardPresentation(this.mode,position,yaw);this.scene.add(this.rewardPresentation);}
+  public presentFestivalReward(state:GameState,position:THREE.Vector3,yaw:number){
+    if(state.status==='player_won')this.presentReward(position,yaw);
+    else if(state.status==='npc_won'){
+      const index=state.npcChòiPlaques.findIndex(n=>n.name===state.winnerName);
+      const recipient=this.realisticCrowd.filter(n=>n.role==='seated'&&n.group.visible)[index];
+      if(recipient)this.presentReward(recipient.basePos,recipient.yaw);
+    }
+  }
   public setFestivalState(status: string) { this.festivalState = status;if(status==='idle'){this.clearRewardPresentation();this.occupySeat();this.stageCards?.reset();this.festivalPresentation?.clear();} }
   private removeStreetProp(name:string){const old=this.scene.getObjectByName(name);old?.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});old?.removeFromParent();}
   public setDeliveryMarker(position?:THREE.Vector3){
@@ -123,6 +132,7 @@ export class HoiAnWorld {
   public realisticCrowd: ArticulatedCrowdNPC[] = [];
   public keyLights: THREE.PointLight[] = [];
 
+  private lanternGlow=new LanternGlow();
   private lanternMaterials: THREE.MeshStandardMaterial[] = [];
   private windowGlowMaterials: THREE.MeshStandardMaterial[] = [];
   private floatingLanterns: FloatingLantern[] = [];
@@ -577,7 +587,9 @@ export class HoiAnWorld {
     const clamped = Math.max(0, Math.min(1, nightFactor));
     this.waterUniforms.uNight.value = clamped;
 
-    const lanternEmissive = 0.55 + clamped * 1.35;
+    if(!this.lanternGlow.points.parent)this.scene.add(this.lanternGlow.points);
+    this.lanternGlow.update(clamped);
+    const lanternEmissive = 0.55 + clamped * 2.1;
     for (let i = 0; i < this.lanternMaterials.length; i++) {
       this.lanternMaterials[i].emissiveIntensity = lanternEmissive;
     }
@@ -587,7 +599,7 @@ export class HoiAnWorld {
       this.windowGlowMaterials[i].emissiveIntensity = winEmissive;
     }
 
-    const pointLightIntensity = 0.35 + clamped * 1.9;
+    const pointLightIntensity = 0.35 + clamped * 9;
     for (let i = 0; i < this.keyLights.length; i++) {
       this.keyLights[i].intensity = pointLightIntensity;
     }
@@ -909,6 +921,7 @@ export class HoiAnWorld {
       roughness: 0.45,
     });
     this.lanternMaterials.push(mat);
+    this.lanternGlow.add(parent,new THREE.Vector3(x,y,z),colorHex,radius);
 
     const body = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 10), mat);
     body.scale.set(1.0, 1.28, 1.0);

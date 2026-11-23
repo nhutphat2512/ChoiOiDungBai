@@ -93,6 +93,12 @@ export class BaiChoiGameEngine {
     const positions=choices.length?choices[Math.floor(Math.random()*choices.length)]:[0,1,2];
     const order=Array.from({length:count},(_,i)=>positions.includes(i)?hits.shift()!:misses.shift()!);
     this.availableDeck=order.reverse();
+    // Hội An: original Hương recording contains the opening and its first verse.
+    // Play it once, continuously; keep the remaining randomized deck order.
+    if(this.mode==='hoi_an'){
+      const index=this.availableDeck.findIndex(c=>c.name.normalize('NFC')==='Hương'&&!c.isDemo&&(c.audioUrl||c.calls?.some(call=>call.audioUrl)));
+      if(index>=0)this.availableDeck.push(...this.availableDeck.splice(index,1));
+    }
     this.state.status = 'in_progress';
     this.state.currentChant = 'Đã nhận thẻ gồm 3 quân cho lượt nhập môn. Chờ người Hiệu gọi rồi chủ động báo hiệu.';
     this.onStateChange(this.state);
@@ -133,7 +139,7 @@ export class BaiChoiGameEngine {
     }));
     const playerWon = cards.every(c=>c.matched);
     const npcWinner = npcs.find(n=>n.matchedCount===n.total);
-    const status = this.availableDeck.length ? 'in_progress' : playerWon ? 'player_won' : npcWinner ? 'npc_won' : 'exhausted';
+    const status = playerWon ? 'player_won' : npcWinner ? 'npc_won' : this.availableDeck.length ? 'in_progress' : 'exhausted';
     const feedback = raiseSignal && hasCard ? `Người Hiệu ghi nhận ${this.state.currentCard.name}.` : raiseSignal ? 'Người Hiệu kiểm tra: quân vừa gọi không có trên thẻ của bạn.' : hasCard ? 'Bạn đã bỏ qua lượt có quân trên thẻ. Tiếp tục quan sát hội.' : 'Bạn tiếp tục lắng nghe; người dự hội đối chiếu thẻ.';
     this.state = {...this.state,status,playerPlaque:{...this.state.playerPlaque,cards},npcChòiPlaques:npcs,pendingClaim:false,winnerName:playerWon?this.state.playerPlaque.chòiName:npcWinner?.name || null,feedback};
     this.onStateChange(this.state); return {correct:raiseSignal===hasCard,finished:status!=='in_progress',feedback};

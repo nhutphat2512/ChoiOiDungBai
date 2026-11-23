@@ -267,8 +267,12 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
         deliveryBusyRef.current=!!worldRef.current?.deliveringMarks;setDeliveringMarks(deliveryBusyRef.current);
         if(newState.status==='in_progress' && !newState.drawnCardsHistory.length){if(newState.playerPlaque.imageUrl)playerRef.current?.rig.setHeldPlaque(newState.playerPlaque.imageUrl);else playerRef.current?.rig.setHeldCards(newState.playerPlaque.cards.map(c=>c.card.handImageUrl).filter((url):url is string=>!!url));}
         worldRef.current?.setFestivalState(newState.status);
+        if(['player_won','npc_won','exhausted'].includes(newState.status)){
+          callEpochRef.current++;audioMgr.pauseLiveChant();
+          if(revealTimerRef.current!==null)window.clearTimeout(revealTimerRef.current);
+        }
         if (newState.status === 'player_won') {
-          audioMgr.playVictoryFanfare();
+          if(!newState.rewardCollected)audioMgr.playVictoryFanfare();
           setGameMessage('Bạn đã đủ thẻ. Xác nhận nhận thưởng minh họa để kết thúc lượt.');
         } else if (newState.status === 'npc_won') {
           setGameMessage(`${newState.winnerName} đã đủ thẻ. Tham dự phần trao thưởng minh họa.`);
@@ -1214,6 +1218,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     gameEngineRef.current.startNewGame(seat.name);
     preparedFirstDraw.current=null;
     const firstCall=gameEngineRef.current.peekNextCard();
+    const continuousOpening=heritageMode==='hoi_an'&&firstCall?.name.normalize('NFC')==='Hương'&&!!firstCall.audioUrl;
     void audioManagerRef.current?.preloadPublishedCall(firstCall?.audioUrl);
     openingRef.current=true;setOpening(true);
     worldRef.current?.setFestivalState('opening');
@@ -1223,13 +1228,23 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     const complete=(failed=false)=>{
       if(failed){if(epoch===callEpochRef.current)setAudioBlocked(true);return;}
       if(finished || epoch!==callEpochRef.current)return;
-      finished=true;openingRef.current=false;setOpening(false);handleDrawCard();
+      finished=true;openingRef.current=false;setOpening(false);
+      if(continuousOpening)gameEngineRef.current?.finishChant();else handleDrawCard();
     };
     let openingStarted=false;
     const playOpening=(failed=false)=>{
       if(failed){if(epoch===callEpochRef.current)setAudioBlocked(true);return;}
       if(openingStarted || epoch!==callEpochRef.current)return;
       openingStarted=true;
+      if(continuousOpening){
+        const drawn=gameEngineRef.current?.drawNextCard();
+        if(!drawn||drawn.card.id!==firstCall!.id){setAudioBlocked(true);return;}
+        worldRef.current?.beginStageCall(drawn.card.imageUrl);
+        void audioManagerRef.current?.playPublishedCall(drawn.card.audioUrl,complete)
+          .then(played=>{if(!played&&epoch===callEpochRef.current)setAudioBlocked(true);});
+        void audioManagerRef.current?.preloadPublishedCall(gameEngineRef.current?.peekNextCard()?.audioUrl);
+        return;
+      }
       const url=openingAudioRef.current;
       if(!url){complete();return;}
       void audioManagerRef.current?.playPublishedCall(url,complete,remaining=>{
@@ -1563,7 +1578,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
         </div>
       )}
 
-      {isGameActive&&gameState&&<FestivalHUD opening={opening} delivering={deliveringMarks} state={gameState} message={gameMessage} notice={resourceNotice} onDraw={handleDrawCard} onSignal={()=>respondToCall(true)} onNext={()=>{const result=gameEngineRef.current?.respondToCall(false);if(result&&!result.finished)handleDrawCard();}} onLeave={leaveGame} onAward={()=>{if(gameEngineRef.current?.collectReward()&&gameState.status==='player_won'&&playerRef.current)worldRef.current?.presentReward(playerRef.current.position,playerRef.current.group.rotation.y);}} onReplay={()=>{leaveGame();setEnrolling(true);}}/>}
+      {isGameActive&&gameState&&<FestivalHUD opening={opening} delivering={deliveringMarks} state={gameState} message={gameMessage} notice={resourceNotice} onDraw={handleDrawCard} onSignal={()=>respondToCall(true)} onNext={()=>{const result=gameEngineRef.current?.respondToCall(false);if(result&&!result.finished)handleDrawCard();}} onLeave={leaveGame} onAward={()=>{if(worldRef.current?.deliveringMarks)return;if(gameEngineRef.current?.collectReward()&&playerRef.current)worldRef.current?.presentFestivalReward(gameState,playerRef.current.position,playerRef.current.group.rotation.y);}} onReplay={()=>{leaveGame();setEnrolling(true);}}/>}
       {/* Settings Modal (15 real settings matching Driver World screenshot) */}
       <SettingsModal
         isOpen={showSettingsModal}
