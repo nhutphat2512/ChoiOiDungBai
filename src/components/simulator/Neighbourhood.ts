@@ -1,7 +1,7 @@
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {streetVehicle} from './StreetVehicles.ts';
 import * as THREE from 'three';
-import {HumanoidRig} from './HumanoidRig.ts';
+import {ConceptNpcRig} from './ConceptNpcRig.ts';
 import type {ArticulatedCrowdNPC,InteractiveSpot} from './HoiAnWorld.ts';
 export function signTexture(title:string,subtitle='',bg='#8c362d') {
  const c=document.createElement('canvas');c.width=1024;c.height=384;const x=c.getContext('2d')!;
@@ -39,7 +39,7 @@ export function addNeighbourhood(scene:THREE.Scene,mode:'hoi_an'|'binh_dinh',col
   house.updateMatrixWorld(true);collisions.push(new THREE.Box3().setFromObject(house));
   if(i%3===1){
    const door=house.localToWorld(new THREE.Vector3(0,0,4.8));
-   const rig=new HumanoidRig({gender:i%2?'female':'male',hairStyle:i%2?'low_bun':'short_part',shirtHex:0xc8a173,outfitStyle:'ao_ba_ba',prop:'none'});rig.group.position.copy(door);rig.group.rotation.y=yaw;root.add(rig.group);
+   const rig=new ConceptNpcRig({gender:i%2?'female':'male',hairStyle:i%2?'low_bun':'short_part',shirtHex:0xc8a173,outfitStyle:'ao_ba_ba',prop:'none'});rig.group.position.copy(door);rig.group.rotation.y=yaw;root.add(rig.group);
    crowd.push({rig,group:rig.group,basePos:door.clone(),targetPos:door.clone(),walkSpeed:0,animTime:i,yaw,name:'Chủ cửa hàng',role:'static_vendor',idleAction:'idle',pauseTimer:0});
    spots.push({id:`shop-${i}`,type:'tea_stall',name:names[i%6],position:door.clone().add(new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw))),radius:2,prompt:'[E] Ghé cửa hàng',data:{service:'refreshment'}});
   }
@@ -53,7 +53,7 @@ export function addNeighbourhood(scene:THREE.Scene,mode:'hoi_an'|'binh_dinh',col
   for(let j=0;j<8;j++){const fruit=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),mat(j%2?0xe3b24e:0x619246));fruit.position.set(-.8+(j%4)*.4,.87,Math.floor(j/4)*.25-.1);stall.add(fruit);}
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.2,.6),new THREE.MeshBasicMaterial({map:signTexture(i===0?'NƯỚC MÁT':i===1?'TRÁI CÂY':'BÁNH MÌ')}));sign.position.set(0,1.7,.1);stall.add(sign);
   stall.updateMatrixWorld(true);collisions.push(new THREE.Box3().setFromObject(stall));
-  const rig=new HumanoidRig({gender:i%2?'female':'male',hairStyle:i%2?'low_bun':'short_part',shirtHex:[0xc68c70,0x84ad99,0xc1b083][i],outfitStyle:'ao_ba_ba',prop:'none',seed:200+i});rig.group.position.set(x,0,z-.9);root.add(rig.group);
+  const rig=new ConceptNpcRig({gender:i%2?'female':'male',hairStyle:i%2?'low_bun':'short_part',shirtHex:[0xc68c70,0x84ad99,0xc1b083][i],outfitStyle:'ao_ba_ba',prop:'none',seed:200+i});rig.group.position.set(x,0,z-.9);root.add(rig.group);
   crowd.push({rig,group:rig.group,basePos:rig.group.position.clone(),targetPos:rig.group.position.clone(),walkSpeed:0,animTime:i,yaw:0,name:'Người bán hàng',role:'static_vendor',idleAction:'idle',pauseTimer:0});
   spots.push({id:`street-stall-${i}`,type:'tea_stall',name:i===0?'Quán nước ven đường':'Gian hàng địa phương',position:new THREE.Vector3(x,0,z+1.5),prompt:'[E] Ghé hàng trò chuyện',radius:2});
  });
@@ -81,7 +81,7 @@ export function addNeighbourhood(scene:THREE.Scene,mode:'hoi_an'|'binh_dinh',col
  const lights=[0xe84e48,0xebbe4c,0x50bf79].map((c,i)=>{const m=new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.1});const light=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),m);light.position.set(roadX-3.8,3.72-i*.3,5.18);root.add(light);return m;});
  for(let i=0;i<8;i++){
   const x=bd?-12+i*4:-28+i*7,z=bd?16:11;
-  const rig=new HumanoidRig({gender:i%2?'female':'male',shirtHex:[0xb58067,0x8ea998,0xd1c8ad][i%3],hairStyle:i%2?'low_bun':'short_part',outfitStyle:'polo_casual',prop:'none',seed:250+i});rig.group.position.set(x,0,z);root.add(rig.group);
+  const rig=new ConceptNpcRig({gender:i%2?'female':'male',shirtHex:[0xb58067,0x8ea998,0xd1c8ad][i%3],hairStyle:i%2?'low_bun':'short_part',outfitStyle:'polo_casual',prop:'none',seed:250+i});rig.group.position.set(x,0,z);root.add(rig.group);
   crowd.push({rig,group:rig.group,basePos:new THREE.Vector3(x,0,z),targetPos:new THREE.Vector3(x+2,0,z),walkSpeed:.45,animTime:i,yaw:0,name:'Người đi phố',role:'walker',idleAction:'idle',pauseTimer:i%3});
  }
  // Bake only stationary boxes. Vehicle and character hierarchies remain articulated.

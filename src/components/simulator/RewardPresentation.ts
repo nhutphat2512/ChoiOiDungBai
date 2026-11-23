@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import {HumanoidRig} from './HumanoidRig.ts';
+import {ConceptNpcRig} from './ConceptNpcRig.ts';
 import type {GameMode} from '../../types/gameResources.ts';
 /** Illustrative offering tableau, not a reconstruction of a complete ritual. */
 export function createRewardPresentation(mode:GameMode,position:THREE.Vector3,yaw:number){
  const root=new THREE.Group();root.name=`reward-${mode}`;
  root.position.copy(position).add(new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)));
  root.rotation.y=yaw+Math.PI;
- const host=new HumanoidRig({gender:'female',hairStyle:'low_bun',outfitStyle:'ao_ba_ba',shirtHex:0xa34532,prop:'none'});
+ const host=new ConceptNpcRig({gender:'female'},'chi_hieu');
  host.applyPose('sit_floor',0);host.leftUpperArm.rotation.set(-.7,0,.1);host.rightUpperArm.rotation.set(-.7,0,-.1);host.leftForearm.rotation.set(-.9,0,0);host.rightForearm.rotation.set(-.9,0,0);root.add(host.group);
  const gold=new THREE.MeshStandardMaterial({color:0xc59b4e,metalness:.25,roughness:.5});
  const tray=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.04,24),gold);tray.position.set(0,.43,.43);root.add(tray);

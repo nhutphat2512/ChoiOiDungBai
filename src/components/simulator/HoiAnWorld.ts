@@ -1,3 +1,4 @@
+import {ConceptNpcRig} from './ConceptNpcRig.ts';
 import {LanternGlow} from './LanternGlow.ts';
 import {FestivalPresentation} from './FestivalPresentation.ts';
 import type {GameState} from './BaiChoiGameEngine.ts';
@@ -542,7 +543,7 @@ export class HoiAnWorld {
       [-4, 13, 'Du khách'], [4, 13, 'Người dự hội'],
     ] as const;
     visitors.forEach(([x, z, name], i) => {
-      const rig = new HumanoidRig({
+      const rig = new ConceptNpcRig({
         skinHex: i % 2 ? 0xd8a078 : 0xe0b18c,
         shirtHex: [0x96502d, 0x3e7167, 0x9c3b32][i % 3],
         pantsHex: 0x38322e,
@@ -1333,7 +1334,7 @@ export class HoiAnWorld {
     this.scene.add(arenaGroup);
 
     for(const [index,x] of [-2.5,2.5].entries()){
-      const rig=new HumanoidRig({gender:index?'female':'male',shirtHex:index?0x37695b:0x806344,outfitStyle:'ao_ba_ba',hairStyle:index?'low_bun':'short_part',prop:'none'});
+      const rig=new ConceptNpcRig({gender:index?'female':'male',shirtHex:index?0x37695b:0x806344,outfitStyle:'ao_ba_ba',hairStyle:index?'low_bun':'short_part',prop:'none'},'musician');
       rig.group.position.set(x,.6,-5.4);
       rig.group.rotation.y=0;
       this.scene.add(rig.group);
@@ -1380,7 +1381,7 @@ export class HoiAnWorld {
       },
     ];
     stagePerformers.forEach((sp, idx) => {
-      const rig = new HumanoidRig({
+      const rig = new ConceptNpcRig({
         skinHex: 0xe0a580,
         shirtHex: sp.shirtHex,
         pantsHex: sp.pantsHex,
@@ -1391,7 +1392,7 @@ export class HoiAnWorld {
         heightScale: idx === 0 ? 1.03 : 0.96,
         shoulderScale: idx === 0 ? 1.04 : 0.92,
         seed: idx + 1,
-      });
+      },idx===0?'anh_hieu':'chi_hieu');
       rig.group.position.set(sp.x, 0.6, sp.z);
       rig.group.rotation.y = 0;
       rig.applyPose('perform', idx * 1.4, true);
@@ -1475,7 +1476,7 @@ export class HoiAnWorld {
     seatedVillagers.forEach(sv=>{sv.x*=1.2;sv.z*=1.2;});
     for(const hut of hutLayouts)if(!seatedVillagers.some(n=>Math.hypot(n.x-hut.x,n.z-hut.z)<.1))seatedVillagers.push({x:hut.x,z:hut.z,rotY:hut.rotY,name:hut.name,shirtHex:0x849f90,pantsHex:0x303a39,hairHex:0x211a14,hairStyle:'short_part',outfitStyle:'ao_ba_ba'});
     seatedVillagers.forEach((sv, idx) => {
-      const rig = new HumanoidRig({
+      const rig = new ConceptNpcRig({
         skinHex: idx % 2 === 0 ? 0xd99c74 : 0xe2a882,
         shirtHex: sv.shirtHex,
         pantsHex: sv.pantsHex,
@@ -1485,7 +1486,7 @@ export class HoiAnWorld {
         heightScale: 0.96 + (idx % 3) * 0.03,
         shoulderScale: idx % 2 === 0 ? 1.03 : 0.94,
         seed: idx + 10,
-      });
+      },idx===0?'elder':'seated');
       rig.group.position.set(sv.x, 1.46, sv.z);
       rig.group.rotation.y = sv.rotY;
       rig.applyPose('sit_floor', idx * 1.1, true);
@@ -1512,7 +1513,7 @@ export class HoiAnWorld {
       mat.position.set(0,.025,1.2+row*1.6);mat.receiveShadow=true;this.scene.add(mat);
     }
     for(let i=0;i<10;i++){
-      const rig=new HumanoidRig({gender:i%2?'female':'male',hairStyle:i%2?'low_bun':'short_part',shirtHex:[0xb67952,0x739c8a,0xd4b987][i%3],prop:'none'});
+      const rig=new ConceptNpcRig({gender:i%2?'female':'male',hairStyle:i%2?'low_bun':'short_part',shirtHex:[0xb67952,0x739c8a,0xd4b987][i%3],prop:'none'},'seated');
       rig.group.position.set(-3+(i%5)*1.5,.04,1.2+Math.floor(i/5)*1.6);rig.group.rotation.y=Math.PI;rig.applyPose('sit_floor',i,true);this.scene.add(rig.group);
       this.realisticCrowd.push({rig,group:rig.group,basePos:rig.group.position.clone(),targetPos:rig.group.position.clone(),walkSpeed:0,animTime:i,yaw:Math.PI,name:'Người dự hội trên chiếu',role:'seated',idleAction:'sit_floor',pauseTimer:0});
     }
@@ -1944,7 +1945,7 @@ export class HoiAnWorld {
     ];
 
     crowdConfigs.forEach((cfg, idx) => {
-      const rig = new HumanoidRig({
+      const rig = new ConceptNpcRig({
         skinHex: cfg.skin,
         shirtHex: cfg.shirt,
         pantsHex: cfg.pants,
@@ -1957,7 +1958,7 @@ export class HoiAnWorld {
         heightScale: cfg.scale,
         shoulderScale: cfg.shoulder,
         seed: idx + 20,
-      });
+      },cfg.prop==='camera'?'tourist':cfg.hairStyle==='elder_neat'?'elder':idx===2?'child':idx===3?'helper':cfg.role==='static_vendor'?'vendor':'spectator');
       rig.group.position.set(cfg.x, 0, cfg.z);
       const startYaw = cfg.role === 'static_vendor' ? 0 : idx % 2 === 0 ? Math.PI / 2 : -Math.PI / 2;
       rig.group.rotation.y = startYaw;
