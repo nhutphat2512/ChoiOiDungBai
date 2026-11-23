@@ -1,3 +1,4 @@
+import {AvatarGenderSelector} from './AvatarGenderSelector.tsx';
 import {TouchLook,canStartTouchLook} from './TouchLook.ts';
 import {useApp} from '../../context/AppContext.tsx';
 import {lightingHour,PresentationLighting} from './PresentationLighting.ts';
@@ -1292,7 +1293,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
         <div className="absolute inset-0 z-50 bg-[#0b1712]/95 flex items-center justify-center p-4 overflow-auto">
           <div className="max-w-2xl w-full max-h-full overflow-y-auto overscroll-contain text-white space-y-4">
             <p className="text-amber-300 uppercase tracking-[.25em] text-xs font-semibold">Trải nghiệm nhập môn Bài Chòi</p>
-            <h2 className="text-2xl sm:text-4xl font-black">Chọn bối cảnh trải nghiệm</h2><div className="flex gap-3">Nhân vật:{(['male','female'] as const).map(g=><button key={g} className="px-4 py-2 border rounded-lg" aria-pressed={avatarGender===g} onClick={()=>setAvatarGender(g)}>{g==='male'?'Nam':'Nữ'}</button>)}</div>
+            <h2 className="text-2xl sm:text-4xl font-black">Chọn bối cảnh trải nghiệm</h2><AvatarGenderSelector value={avatarGender} onChange={setAvatarGender}/>
             <p className="text-stone-300 text-sm">Hai không gian được thiết kế theo các bối cảnh nhóm nghiên cứu. Đây chưa phải bản tái hiện đầy đủ mọi phong cách thực hành ở địa phương.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {(['hoi_an', 'binh_dinh'] as const).map(mode => (
