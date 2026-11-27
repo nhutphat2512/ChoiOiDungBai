@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
-import { SocialPost } from '../types/index.ts';
-import { formatDateVietnamese, generateSocialEmbedUrl } from '../utils/social.ts';
-import { useApp } from '../context/AppContext.tsx';
+import React, { useState } from "react";
+import { SocialPost } from "../types/index.ts";
+import {
+  formatDateVietnamese,
+  generateSocialEmbedUrl,
+} from "../utils/social.ts";
+import { useApp } from "../context/AppContext.tsx";
 
 interface SocialPostCardProps {
   post: SocialPost;
@@ -13,27 +16,40 @@ export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
   const [useProxy, setUseProxy] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
 
-  const isTikTok = post.platform === 'tiktok';
-  const isVideo = post.mediaType === 'video' || post.mediaType === 'reel' || isTikTok;
-  const isAlbum = post.mediaType === 'album' || (post.subAttachments && post.subAttachments.length > 1);
-  const isPortrait = isTikTok || post.mediaType === 'reel';
+  const isTikTok = post.platform === "tiktok";
+  const isVideo =
+    post.mediaType === "video" || post.mediaType === "reel" || isTikTok;
+  const isAlbum =
+    post.mediaType === "album" ||
+    (post.subAttachments && post.subAttachments.length > 1);
+  const isPortrait = isTikTok || post.mediaType === "reel";
   const embedUrl = generateSocialEmbedUrl(post.url, post.platform);
 
   // Check if thumbnail is a generic brand logo rather than real content media
   const isGenericLogo =
     !post.thumbnailUrl ||
-    post.thumbnailUrl === '/Logo.png' ||
-    post.thumbnailUrl.includes('poster-square.png') ||
-    post.thumbnailUrl.includes('tiktok-logo');
+    post.thumbnailUrl === "/Logo.png" ||
+    post.thumbnailUrl.includes("poster-square.png") ||
+    post.thumbnailUrl.includes("tiktok-logo");
 
   // Compute final image source with server proxy fallback for CDN hotlink protection
   let activeSrc = post.thumbnailUrl;
-  if (useProxy && post.thumbnailUrl && (post.thumbnailUrl.startsWith('http://') || post.thumbnailUrl.startsWith('https://'))) {
+  if (
+    useProxy &&
+    post.thumbnailUrl &&
+    (post.thumbnailUrl.startsWith("http://") ||
+      post.thumbnailUrl.startsWith("https://"))
+  ) {
     activeSrc = `/api/proxy-image?url=${encodeURIComponent(post.thumbnailUrl)}`;
   }
 
   const handleImageError = () => {
-    if (!useProxy && post.thumbnailUrl && (post.thumbnailUrl.startsWith('http://') || post.thumbnailUrl.startsWith('https://'))) {
+    if (
+      !useProxy &&
+      post.thumbnailUrl &&
+      (post.thumbnailUrl.startsWith("http://") ||
+        post.thumbnailUrl.startsWith("https://"))
+    ) {
       // Try server proxy once to bypass cross-origin/referrer CDN blocks
       setUseProxy(true);
     } else {
@@ -49,7 +65,9 @@ export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
         {/* Adaptive Uncropped Media Frame (Auto-detects Portrait 4:5 for TikTok / Landscape for Facebook) */}
         <div
           className={`relative w-full ${
-            isPortrait ? 'aspect-[4/5] sm:aspect-[3/4]' : 'aspect-video sm:aspect-[16/10]'
+            isPortrait
+              ? "aspect-[4/5] sm:aspect-[3/4]"
+              : "aspect-video sm:aspect-[16/10]"
           } bg-stone-950 overflow-hidden flex items-center justify-center`}
         >
           {showEmbed ? (
@@ -98,10 +116,12 @@ export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
                   <div className="flex items-center justify-between z-1">
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider text-white ${
-                        isTikTok ? 'bg-black/80 border border-white/20' : 'bg-[#1877F2]'
+                        isTikTok
+                          ? "bg-black/80 border border-white/20"
+                          : "bg-[#1877F2]"
                       }`}
                     >
-                      {isTikTok ? 'TikTok Video' : 'Facebook Post'}
+                      {isTikTok ? "TikTok Video" : "Facebook Post"}
                     </span>
                     <span className="text-[10px] font-mono text-white/70">
                       {formatDateVietnamese(post.publishedAt)}
@@ -110,7 +130,7 @@ export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
 
                   <div className="flex flex-col items-center justify-center my-auto z-1 py-3">
                     <div className="px-4 py-2 rounded-full bg-[#F57200] text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
-                      {isVideo ? 'Xem Video' : 'Xem Bài'}
+                      {isVideo ? "Xem Video" : "Xem Bài"}
                     </div>
                     <span className="mt-2.5 text-xs font-bold text-white/95 text-center line-clamp-2 px-3">
                       {post.title}
@@ -119,7 +139,9 @@ export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
 
                   <div className="z-1 flex items-center justify-between text-[11px] text-white/70">
                     <span className="truncate">{post.author}</span>
-                    <span className="font-semibold text-[#00BFA5]">Khung hình trọn vẹn</span>
+                    <span className="font-semibold text-[#00BFA5]">
+                      Khung hình trọn vẹn
+                    </span>
                   </div>
                 </div>
               )}
@@ -144,11 +166,14 @@ export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
 
                   {isAlbum ? (
                     <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#0F5B47]/90 text-white shadow-xs backdrop-blur-xs">
-                      Album {post.subAttachments?.length ? `(${post.subAttachments.length} ảnh)` : ''}
+                      Album{" "}
+                      {post.subAttachments?.length
+                        ? `(${post.subAttachments.length} ảnh)`
+                        : ""}
                     </span>
                   ) : isVideo ? (
                     <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#F57200]/90 text-white shadow-xs flex items-center gap-1 backdrop-blur-xs">
-                      {isPortrait ? 'Video Dọc 9:16' : 'Video'}
+                      {isPortrait ? "Video Dọc 9:16" : "Video"}
                     </span>
                   ) : (
                     <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-stone-800/90 text-white shadow-xs backdrop-blur-xs">
@@ -177,7 +202,9 @@ export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
               {!showFallbackCover && (
                 <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] text-white/90 z-3 pointer-events-none">
                   <span className="font-semibold truncate">{post.author}</span>
-                  <span className="font-mono text-white/80">{formatDateVietnamese(post.publishedAt)}</span>
+                  <span className="font-mono text-white/80">
+                    {formatDateVietnamese(post.publishedAt)}
+                  </span>
                 </div>
               )}
             </div>
@@ -200,8 +227,15 @@ export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
           {post.subAttachments && post.subAttachments.length > 1 && (
             <div className="flex items-center gap-1.5 pt-1 overflow-x-auto">
               {post.subAttachments.slice(0, 4).map((sub, i) => (
-                <div key={i} className="w-12 h-10 rounded-md overflow-hidden bg-stone-100 dark:bg-stone-900 border border-[#E9D9C3] dark:border-[#382A1E] shrink-0">
-                  <img src={sub} alt={`Album preview ${i + 1}`} className="w-full h-full object-cover" />
+                <div
+                  key={i}
+                  className="w-12 h-10 rounded-md overflow-hidden bg-stone-100 dark:bg-stone-900 border border-[#E9D9C3] dark:border-[#382A1E] shrink-0"
+                >
+                  <img
+                    src={sub}
+                    alt={`Album preview ${i + 1}`}
+                    className="w-full h-full object-cover"
+                  />
                 </div>
               ))}
               {post.subAttachments.length > 4 && (
@@ -213,16 +247,32 @@ export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
           )}
 
           {/* Social metrics if available */}
-          {(post.likesCount !== undefined || post.commentsCount !== undefined) && (
+          {(post.likesCount !== undefined ||
+            post.commentsCount !== undefined) && (
             <div className="pt-2 flex items-center gap-4 text-xs font-mono text-[#7E6A58] dark:text-[#A89482]">
               {post.likesCount !== undefined && (
-                <span>Thích: <strong className="text-[#241C16] dark:text-[#FAF3E8]">{post.likesCount.toLocaleString('vi-VN')}</strong></span>
+                <span>
+                  Thích:{" "}
+                  <strong className="text-[#241C16] dark:text-[#FAF3E8]">
+                    {post.likesCount.toLocaleString("vi-VN")}
+                  </strong>
+                </span>
               )}
               {post.commentsCount !== undefined && (
-                <span>Bình luận: <strong className="text-[#241C16] dark:text-[#FAF3E8]">{post.commentsCount.toLocaleString('vi-VN')}</strong></span>
+                <span>
+                  Bình luận:{" "}
+                  <strong className="text-[#241C16] dark:text-[#FAF3E8]">
+                    {post.commentsCount.toLocaleString("vi-VN")}
+                  </strong>
+                </span>
               )}
               {post.sharesCount !== undefined && (
-                <span>Chia sẻ: <strong className="text-[#241C16] dark:text-[#FAF3E8]">{post.sharesCount.toLocaleString('vi-VN')}</strong></span>
+                <span>
+                  Chia sẻ:{" "}
+                  <strong className="text-[#241C16] dark:text-[#FAF3E8]">
+                    {post.sharesCount.toLocaleString("vi-VN")}
+                  </strong>
+                </span>
               )}
             </div>
           )}
@@ -237,7 +287,7 @@ export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
           rel="noopener noreferrer"
           className="text-xs font-bold text-[#F57200] hover:text-[#D96100] transition-colors flex items-center gap-1"
         >
-          <span>{isVideo ? 'Xem video gốc' : 'Xem bài gốc'}</span>
+          <span>{isVideo ? "Xem video gốc" : "Xem bài gốc"}</span>
         </a>
 
         {/* Embed quick toggle */}
@@ -245,26 +295,32 @@ export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
           onClick={() => setShowEmbed(!showEmbed)}
           className="text-xs font-semibold text-[#5C4A3C] dark:text-[#C7B39F] hover:text-[#241C16] dark:hover:text-white transition-colors cursor-pointer"
         >
-          {showEmbed ? 'Thu gọn' : 'Xem trực tiếp'}
+          {showEmbed ? "Thu gọn" : "Xem trực tiếp"}
         </button>
 
         {/* Admin tools */}
         {isAdmin && (
           <div className="flex items-center gap-1.5">
             <button
-              onClick={() => togglePostFeatured(post.id)}
+              onClick={() =>
+                void togglePostFeatured(post.id).catch((e) =>
+                  window.alert((e as Error).message),
+                )
+              }
               className={`px-2 py-1 rounded text-[11px] font-bold transition-colors cursor-pointer ${
                 post.isFeatured
-                  ? 'text-amber-800 bg-amber-100 dark:text-amber-300 dark:bg-amber-950'
-                  : 'text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-800'
+                  ? "text-amber-800 bg-amber-100 dark:text-amber-300 dark:bg-amber-950"
+                  : "text-stone-600 dark:text-stone-300 hover:bg-stone-200 dark:hover:bg-stone-800"
               }`}
             >
-              {post.isFeatured ? 'Nổi bật' : 'Đặt nổi bật'}
+              {post.isFeatured ? "Nổi bật" : "Đặt nổi bật"}
             </button>
             <button
               onClick={() => {
-                if (window.confirm('Bạn có chắc muốn xóa bài đăng này?')) {
-                  deleteSocialPost(post.id);
+                if (window.confirm("Bạn có chắc muốn xóa bài đăng này?")) {
+                  void deleteSocialPost(post.id).catch((e) =>
+                    window.alert((e as Error).message),
+                  );
                 }
               }}
               className="px-2 py-1 rounded text-[11px] font-bold text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-950/60 transition-colors cursor-pointer"
