@@ -42,6 +42,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
     adminLogin,
     adminResetPassword,
     adminLogout,
+    restoreAdminSession,
     posts,
     deleteSocialPost,
     updateSocialPost,
@@ -72,6 +73,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
 
   const t = translations[lang];
 
+  useEffect(()=>{void restoreAdminSession();},[restoreAdminSession]);
   const { confirm, dialog } = useConfirmation();
   const [apiLabel, setApiLabel] = useState("Đang kiểm tra kênh API…");
   useEffect(() => {
