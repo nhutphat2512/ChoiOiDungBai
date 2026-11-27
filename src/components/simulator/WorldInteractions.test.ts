@@ -1,3 +1,4 @@
+import {outerRoadCurve} from './OuterTraffic.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import * as THREE from 'three';
 import {HoiAnWorld} from './HoiAnWorld.ts';import {HumanoidRig} from './HumanoidRig.ts';
 const grad={addColorStop(){}};const ctx=new Proxy({createRadialGradient:()=>grad,createLinearGradient:()=>grad},{get:(o,k)=>k in o?(o as any)[k]:()=>{},set:()=>true});
@@ -14,7 +15,7 @@ test('Hoi An has visible water, passable bridge and real lantern spawn; Binh Din
  const water:any[]=[];scene.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry instanceof THREE.PlaneGeometry&&o.position.x===-42)water.push(o);});
  assert.ok(water.some(m=>m.position.y>0));assert.equal(world.getGroundHeight(-42,2),.825);assert.equal(world.isColliding(new THREE.Vector3(-42,.825,2)),false);
  const count=scene.children.length;assert.equal(world.releaseFestivalLantern(new THREE.Vector3(0,0,3)),false);assert.equal(world.releaseFestivalLantern(new THREE.Vector3(0,.14,18)),true);assert.equal(scene.children.length,count+1);assert.equal(world.releaseFestivalLantern(new THREE.Vector3(0,.14,18)),false);
- const bd=new HoiAnWorld(new THREE.Scene(),'binh_dinh');assert.equal(bd.releaseFestivalLantern(new THREE.Vector3(0,0,18)),false);assert.ok(bd.scene.getObjectByName('modern-neighbourhood'));assert.ok(bd.interactiveSpots.some(s=>s.type==='tea_stall'));
+ const bd=new HoiAnWorld(new THREE.Scene(),'binh_dinh');assert.equal(bd.releaseFestivalLantern(new THREE.Vector3(0,0,18)),false);assert.ok(bd.scene.getObjectByName('modern-neighbourhood'));assert.ok(bd.scene.getObjectByName('walkable-extension-binh_dinh'));
 });
 
 test('both maps leave walkable corridors between neighbouring huts',()=>{
@@ -109,15 +110,15 @@ test('every parked vehicle can leave its starting spot on both maps', async () =
   }
 });
 
-test('both stages keep ground spectators on mats and two dedicated musicians',()=>{
+test('only Hoi An uses clustered floor spectators; both stages retain musicians',()=>{
  for(const mode of ['hoi_an','binh_dinh'] as const){
   const world=new HoiAnWorld(new THREE.Scene(),mode);
   const mats:THREE.Mesh[]=[];
   world.scene.traverse(object=>{if(object.name==='audience-reed-mat')mats.push(object as THREE.Mesh);});
-  assert.equal(mats.length,2);
+  assert.equal(mats.length,mode==='hoi_an'?3:0);
   const seated=world.realisticCrowd.filter(npc=>npc.role==='seated'&&npc.basePos.y<.1);
-  assert.equal(seated.length,10);
-  for(const npc of seated)assert.ok(mats.some(mat=>Math.abs(npc.basePos.x-mat.position.x)<=4 && Math.abs(npc.basePos.z-mat.position.z)<=.75));
+  assert.equal(seated.length,mode==='hoi_an'?9:0);
+  for(const npc of seated)assert.ok(mats.some(mat=>Math.abs(npc.basePos.x-mat.position.x)<=1.7 && Math.abs(npc.basePos.z-mat.position.z)<=1.2));
   assert.equal(world.realisticCrowd.filter(npc=>npc.role==='musician').length,2);
   assert.equal(world.realisticCrowd.filter(npc=>npc.role==='performer').length,2);
   world.setBannerCards(['/test.png']);
@@ -137,5 +138,32 @@ test('festival title is unobstructed from the front in both maps',()=>{
    const hits=ray.intersectObjects(w.scene.children,true);
    assert.equal(hits[0]?.object,banner,`${mode}: blocked title at ${x}`);
   }
+ }
+});
+
+
+test('outer roads are driveable and moving traffic avoids the player in both maps',()=>{
+ for(const mode of ['hoi_an','binh_dinh'] as const){
+  const w=new HoiAnWorld(new THREE.Scene(),mode),cars:THREE.Object3D[]=[];
+  w.scene.traverse(o=>{if(o.name==='perimeter-traffic-car')cars.push(o);});assert.equal(cars.length,2);
+  const start=cars.map(c=>c.position.clone());
+  const curve=outerRoadCurve(),staticBoxes=w.collisionBoxes.filter(b=>!cars.some(c=>c.userData.collider===b));
+  for(let i=0;i<600;i++){
+    const p=curve.getPointAt(i/600),footprint=new THREE.Box3().setFromCenterAndSize(p.clone().add(new THREE.Vector3(0,.8,0)),new THREE.Vector3(4.8,1.6,4.8));
+    assert.ok(!staticBoxes.some(b=>b.intersectsBox(footprint)),`${mode}: blocked loop at ${p.toArray()}`);
+  }
+  for(let i=0;i<200;i++)w.updateWorld(.1,new THREE.Vector3(0,0,0));
+  cars.forEach((car,i)=>assert.ok(car.position.distanceTo(start[i])>10,'traffic must actually move'));
+  for(const x of [-68,0,68])for(const z of [-35,-44])assert.equal(w.isColliding(new THREE.Vector3(x,0,z)),false,`${mode} ${x},${z}`);
+  const car=cars[0],before=car.position.clone();w.updateWorld(.1,before.clone());assert.ok(car.position.equals(before),'yield to nearby player');
+ }
+});
+test('audience details and instrumental gestures follow their mode and activity',()=>{
+ for(const mode of ['hoi_an','binh_dinh'] as const){
+  const w=new HoiAnWorld(new THREE.Scene(),mode),sandals:THREE.Object3D[]=[];w.scene.traverse(o=>{if(o.name==='audience-sandals')sandals.push(o);});assert.equal(sandals.length,mode==='hoi_an'?6:0);
+  const musicians=w.realisticCrowd.filter(n=>n.role==='musician');
+  w.setFestivalState('opening');w.updateWorld(.1,new THREE.Vector3(0,0,-4));const arms=musicians.map(n=>n.rig.rightUpperArm.rotation.x);
+  let moved=false;for(let i=0;i<8;i++){w.updateWorld(.1,new THREE.Vector3(0,0,-4));moved ||= musicians.some((n,j)=>Math.abs(n.rig.rightUpperArm.rotation.x-arms[j])>.01);}assert.ok(moved);
+  assert.ok(w.scene.getObjectByName('festival-drum'));assert.ok(w.scene.getObjectByName('festival-gong'));
  }
 });
