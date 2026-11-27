@@ -1,3 +1,4 @@
+import {outerRoadCurve,advanceTraffic} from './OuterTraffic.ts';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {streetVehicle} from './StreetVehicles.ts';
 import * as THREE from 'three';
@@ -20,6 +21,12 @@ export function addNeighbourhood(scene:THREE.Scene,mode:'hoi_an'|'binh_dinh',col
  if(bd){box(root,60,.08,6,0,.025,21,0x4d585d);box(root,60,.12,2,0,.08,17,0xd4cdbd);for(let x=-28;x<30;x+=5)box(root,2,.01,.12,x,.072,21,0xf6df9b);}
  for(let z=bd?-25:-11;z<14;z+=5)box(root,.12,.01,2,roadX,.072,z,0xf6df9b);
  for(let i=0;i<6;i++)box(root,5,.015,.4,roadX,.08,3+i*.8,0xf0eee5);
+ // Wider northern approach with a closed loop; modern traffic stays outside the hội.
+ box(root,152,.04,20,0,-.04,-40,0xbcb395);
+ for(const z of [-35,-44])box(root,138,.08,5,0,.025,z,0x4d585d);
+ for(const x of [-69,69])box(root,5,.08,9,x,.025,-39.5,0x4d585d);
+ for(const x of [-56,49])box(root,5,.08,15,x,.025,-30,0x4d585d);
+ for(let x=-62;x<65;x+=7)for(const z of [-35,-44])box(root,2,.01,.1,x,.072,z,0xdacda9);
  const names=['TẠP HÓA','CÀ PHÊ','BÁNH MÌ','QUÁN NƯỚC','SỬA XE','TRÁI CÂY'];
  const places=bd?[[-22,-25,0],[-14,-25,0],[-6,-25,0],[2,-25,0],[10,-25,0],[28,-19,-Math.PI/2],[28,-9,-Math.PI/2],[28,2,-Math.PI/2],[28,12,-Math.PI/2]]:[[43,-5,-Math.PI/2],[43,5,-Math.PI/2],[43,15,-Math.PI/2]];
  // More frontage outside the festival lanes; all shop names are fictional.
@@ -75,6 +82,12 @@ export function addNeighbourhood(scene:THREE.Scene,mode:'hoi_an'|'binh_dinh',col
  const car=streetVehicle('car');car.position.set(49,0,-15);root.add(car);car.updateMatrixWorld(true);const carCollider=new THREE.Box3().setFromObject(car);collisions.push(carCollider);registerVehicle(car,'car',carCollider);
  for(let i=0;i<6;i++){const bike=streetVehicle('bicycle');bike.position.set(i<3?-57:48,0,-3+(i%3)*6);bike.rotation.y=0;root.add(bike);bike.updateMatrixWorld(true);const collider=new THREE.Box3().setFromObject(bike);collisions.push(collider);registerVehicle(bike,bike.name==='street-bicycle'?'bicycle':'motorcycle',collider);}
  const outerCar=streetVehicle('car',0x335a77);outerCar.position.set(-56,0,-12);root.add(outerCar);outerCar.updateMatrixWorld(true);const outerCollider=new THREE.Box3().setFromObject(outerCar);collisions.push(outerCollider);registerVehicle(outerCar,'car',outerCollider);
+ const curve=outerRoadCurve(),traffic: Array<{car:THREE.Object3D,distance:number}>=[];
+ for(let i=0;i<2;i++){
+  const car=streetVehicle('car',i?0x516c73:0xe1ded1);car.userData.kind='car';car.name='perimeter-traffic-car';root.add(car);
+  car.position.copy(curve.getPointAt(i*.5));car.updateMatrixWorld(true);const collider=new THREE.Box3().setFromObject(car);car.userData.collider=collider;collisions.push(collider);
+  traffic.push({car,distance:curve.getLength()*i*.5});
+ }
  // Street lamps and a timed signal at the marked crossing.
  for(let i=0;i<5;i++){const z=-10+i*5;box(root,.1,4.5,.1,roadX-4.5,2.25,z,0x4e605b);box(root,.9,.12,.4,roadX-4.1,4.5,z,0xf5dfa1);}
  box(root,.12,3.7,.12,roadX-3.8,1.85,5,0x4c5b56);box(root,.45,1.1,.3,roadX-3.8,3.4,5,0x202c28);
@@ -105,5 +118,13 @@ export function addNeighbourhood(scene:THREE.Scene,mode:'hoi_an'|'binh_dinh',col
   scene.add(merged);
   meshes.forEach(mesh=>{mesh.removeFromParent();mesh.geometry.dispose();});
  }
- return (time:number)=>{const cycle=time%18;const active=cycle<8?0:cycle<16?2:1;lights.forEach((m,i)=>m.emissiveIntensity=i===active?1.7:.08);};
+ let lastTime:number|undefined;
+ return (time:number,player?:THREE.Vector3)=>{
+  const dt=lastTime===undefined?0:Math.min(.1,Math.max(0,time-lastTime));lastTime=time;
+  const people=crowd.filter(n=>n.group.visible).map(n=>n.group.position);if(player)people.push(player);
+  // Registered vehicle positions are kept current; player-controlled cars remain independent.
+  for(const entry of traffic){const next=entry.distance+dt*3.2;if(advanceTraffic(entry.car,curve,next,collisions,people)){
+    entry.distance=next;entry.car.traverse(o=>{if(o.userData.rollingAxis==='y')o.rotateY(dt*3.2/.34);});
+  }}
+  const cycle=time%18;const active=cycle<8?0:cycle<16?2:1;lights.forEach((m,i)=>m.emissiveIntensity=i===active?1.7:.08);};
 }

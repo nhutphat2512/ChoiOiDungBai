@@ -1555,7 +1555,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
         </div>
       )}
 
-      {streetProgress.delivery&&!isGameActive&&!dialogueData&&<div className="absolute top-28 left-3 z-20 bg-emerald-950/90 text-white rounded-xl p-3 text-xs max-w-[240px]">Giao hàng → {streetProgress.delivery.name}<br/>Còn {Math.round(playerRef.current?.position.distanceTo(new THREE.Vector3(...streetProgress.delivery.position))||0)} m · Theo dấu xanh</div>}
+
       {riding&&<button className="ride-exit absolute right-3 top-20 z-30 bg-amber-200 text-black rounded-xl p-3" onClick={()=>{if(vehicleRef.current?.dismount())setRiding(false);}}>Xuống xe · E</button>}
       {/* NPC Dialogue Modal */}
       {dialogueData && (

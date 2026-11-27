@@ -75,7 +75,7 @@ export class HoiAnWorld {
   public syncFestival(state:GameState,player:THREE.Vector3){this.festivalPresentation?.sync(state,player);}
   private stageCards:StageCardRoutine|null=null;
   public beginStageCall(imageUrl?:string){this.stageCards?.begin(imageUrl);}
-  private updateNeighbourhood:((time:number)=>void)|null=null;
+  private updateNeighbourhood:((time:number,player?:THREE.Vector3)=>void)|null=null;
   private hutRoofs:{roof:THREE.Object3D;center:THREE.Vector3}[]=[];
   private lastLanternTime=-10;
   public updateSeatedView(_position:THREE.Vector3,_seated:boolean){for(const h of this.hutRoofs)h.roof.visible=true;}
@@ -1291,31 +1291,36 @@ export class HoiAnWorld {
     drumStand.position.set(-2.5, 0.88, 1.2);
     arenaGroup.add(drumStand);
     const drumBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.38, 0.38, 0.62, 14),
+      new THREE.CylinderGeometry(0.46, 0.46, 0.62, 16),
       new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.48 })
     );
-    drumBody.rotation.z = Math.PI / 2;
+    drumBody.rotation.x = Math.PI / 2;
+    drumBody.name='festival-drum';
     drumBody.position.set(-2.5, 1.28, 1.2);
     arenaGroup.add(drumBody);
     const drumHead = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.36, 0.64, 14),
+      new THREE.CylinderGeometry(0.43, 0.43, 0.64, 16),
       new THREE.MeshStandardMaterial({ color: 0xf4e3c1, roughness: 0.8 })
     );
-    drumHead.rotation.z = Math.PI / 2;
+    drumHead.rotation.x = Math.PI / 2;
     drumHead.position.set(-2.5, 1.28, 1.2);
     arenaGroup.add(drumHead);
 
     // Bronze Gong Stand on Right of Stage
-    const gongFrame = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.45, 0.14), this.matDarkWood);
-    gongFrame.position.set(2.5, 1.32, 1.2);
+    const gongFrame = new THREE.Mesh(new THREE.BoxGeometry(1.2, .1, 0.14), this.matDarkWood);
+    gongFrame.position.set(2.5, 2.05, 1.2);
     arenaGroup.add(gongFrame);
+    for(const x of [1.96,3.04]){const post=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,1.45,8),this.matDarkWood);post.position.set(x,1.32,1.2);arenaGroup.add(post);}
     const gongDisc = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.36, 0.06, 16),
+      new THREE.CylinderGeometry(0.48, 0.48, 0.06, 20),
       new THREE.MeshStandardMaterial({ color: 0xd4a020, roughness: 0.24, metalness: 0.88 })
     );
+    gongDisc.name='festival-gong';
     gongDisc.rotation.x = Math.PI / 2;
     gongDisc.position.set(2.5, 1.35, 1.26);
     arenaGroup.add(gongDisc);
+    for(const x of [2.34,2.66]){const cord=new THREE.Mesh(new THREE.CylinderGeometry(.008,.008,.3,5),this.matDarkWood);cord.position.set(x,1.88,1.26);arenaGroup.add(cord);}
+    const boss=new THREE.Mesh(new THREE.SphereGeometry(.13,12,8),gongDisc.material);boss.scale.z=.45;boss.position.set(2.5,1.35,1.31);arenaGroup.add(boss);
 
     // Woven Reed Mats (Chiếu Cói) in Front of Stage for Spectators (like real photo 4.jpeg)
     const matTex = this.createCanvasTexture('reed_mat');
@@ -1324,12 +1329,7 @@ export class HoiAnWorld {
       color: 0xffffff,
       roughness: 0.92,
     });
-    (this.mode === 'hoi_an' ? [-2.4, 2.4] : []).forEach((mx) => {
-      const reedMat = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.03, 2.2), reedMatMaterial);
-      reedMat.position.set(mx, 0.025, 4.8);
-      reedMat.receiveShadow = true;
-      arenaGroup.add(reedMat);
-    });
+
 
     this.scene.add(arenaGroup);
 
@@ -1338,9 +1338,10 @@ export class HoiAnWorld {
       rig.group.position.set(x,.6,-5.4);
       rig.group.rotation.y=0;
       this.scene.add(rig.group);
-      for(const arm of [rig.leftForearm,rig.rightForearm]){
+      for(const arm of index?[rig.rightForearm]:[rig.leftForearm,rig.rightForearm]){
         const stick=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.36,8),this.matWarmWood);
         stick.rotation.x=Math.PI/2;stick.position.set(0,-.27,.12);arm.add(stick);
+        if(index){const pad=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),new THREE.MeshStandardMaterial({color:0x655747,roughness:.95}));pad.position.set(0,-.27,.3);arm.add(pad);}
       }
       this.realisticCrowd.push({rig,group:rig.group,basePos:rig.group.position.clone(),targetPos:rig.group.position.clone(),walkSpeed:0,animTime:index,yaw:0,name:index?'Người đánh chiêng':'Người đánh trống',role:'musician',idleAction:'idle',pauseTimer:0});
     }
@@ -1507,15 +1508,31 @@ export class HoiAnWorld {
       });
     });
 
-    for(let row=0;row<2;row++){
-      const mat=new THREE.Mesh(new THREE.BoxGeometry(8,.03,1.5),reedMatMaterial);
-      mat.name='audience-reed-mat';
-      mat.position.set(0,.025,1.2+row*1.6);mat.receiveShadow=true;this.scene.add(mat);
-    }
-    for(let i=0;i<10;i++){
-      const rig=new ConceptNpcRig({gender:i%2?'female':'male',hairStyle:i%2?'low_bun':'short_part',shirtHex:[0xb67952,0x739c8a,0xd4b987][i%3],prop:'none'},'seated');
-      rig.group.position.set(-3+(i%5)*1.5,.04,1.2+Math.floor(i/5)*1.6);rig.group.rotation.y=Math.PI;rig.applyPose('sit_floor',i,true);this.scene.add(rig.group);
-      this.realisticCrowd.push({rig,group:rig.group,basePos:rig.group.position.clone(),targetPos:rig.group.position.clone(),walkSpeed:0,animTime:i,yaw:Math.PI,name:'Người dự hội trên chiếu',role:'seated',idleAction:'sit_floor',pauseTimer:0});
+    // Floor audience belongs only to the Hội An interpretation, never Bình Định.
+    if(this.mode==='hoi_an'){
+      const clusters=[{x:-2.7,z:1.2,yaw:.08},{x:2.5,z:1.8,yaw:-.12},{x:-.2,z:4.5,yaw:.04}];
+      const offsets=[[-.8,-.35,.12],[.65,-.2,-.1],[-.15,.65,.05]];
+      const soleGeo=new THREE.CapsuleGeometry(.1,.17,2,6);
+      const soleMat=new THREE.MeshStandardMaterial({color:0x694b34,roughness:.95});
+      const strapMat=new THREE.MeshStandardMaterial({color:0x343b33,roughness:.9});
+      clusters.forEach((c,ci)=>{
+        const mat=new THREE.Mesh(new THREE.BoxGeometry(3.5,.03,2.7),reedMatMaterial);
+        mat.name='audience-reed-mat';mat.position.set(c.x,.025,c.z);mat.rotation.y=c.yaw;mat.receiveShadow=true;this.scene.add(mat);
+        offsets.forEach(([dx,dz,angle],j)=>{
+          const i=ci*3+j,rig=new ConceptNpcRig({gender:i%2?'female':'male',hairStyle:i%2?'low_bun':'short_part',shirtHex:[0xb67952,0x739c8a,0xd4b987][i%3],prop:'none'},'seated');
+          const x=c.x+dx*Math.cos(c.yaw)+dz*Math.sin(c.yaw),z=c.z-dx*Math.sin(c.yaw)+dz*Math.cos(c.yaw);
+          const yaw=Math.PI+Math.atan2(x*.13,5)+angle;
+          rig.group.position.set(x,.04,z);rig.group.rotation.y=yaw;rig.applyPose('sit_floor',i,true);this.scene.add(rig.group);
+          this.realisticCrowd.push({rig,group:rig.group,basePos:rig.group.position.clone(),targetPos:rig.group.position.clone(),walkSpeed:0,animTime:i,yaw,name:'Người dự hội trên chiếu',role:'seated',idleAction:'sit_floor',pauseTimer:0});
+        });
+        for(let pair=0;pair<2;pair++){
+          const sandals=new THREE.Group();sandals.name='audience-sandals';sandals.position.set(c.x+(pair?1.95:-1.95),.075,c.z+.45-pair*.85);sandals.rotation.y=c.yaw+.3+pair*.7;
+          for(const side of [-1,1]){
+            const sole=new THREE.Mesh(soleGeo,soleMat);sole.rotation.x=Math.PI/2;sole.scale.z=.18;sole.position.x=side*.14;sandals.add(sole);
+            const strap=new THREE.Mesh(new THREE.BoxGeometry(.19,.04,.07),strapMat);strap.position.set(side*.14,.035,.02);strap.rotation.z=side*.1;sandals.add(strap);
+          }this.scene.add(sandals);
+        }
+      });
     }
     this.interactiveSpots.push({
       id: 'bai_choi_stage',
@@ -2099,7 +2116,7 @@ export class HoiAnWorld {
 
   public updateWorld(delta: number, playerPos: THREE.Vector3) {
     this.waterTime += delta;
-    this.updateNeighbourhood?.(this.waterTime);
+    this.updateNeighbourhood?.(this.waterTime,playerPos);
     this.waterUniforms.uTime.value = this.waterTime;
 
     for (let i = 0; i < this.mooredBoats.length; i++) {
@@ -2126,10 +2143,13 @@ export class HoiAnWorld {
         npc.animTime+=delta;
         npc.rig.applyPose('idle',npc.animTime,true);
         const playing=['opening','round_drawn'].includes(this.festivalState);
-        const beat=playing?Math.max(0,Math.sin(npc.animTime*12)):0;
+        const rhythm=npc.animTime*7.5;
+        const beat=playing?Math.max(0,Math.sin(rhythm)):0;
+        npc.rig.spine.rotation.z=Math.sin(npc.animTime*1.7)*.025;
+        npc.rig.headGroup.rotation.x=playing?Math.sin(rhythm)*.035:0;
         npc.rig.leftUpperArm.rotation.x=-.7-beat*.5;
-        npc.rig.rightUpperArm.rotation.x=-.7-Math.max(0,Math.sin(npc.animTime*12+Math.PI))*.5*Number(playing);
-        npc.rig.leftForearm.rotation.x=-.65;npc.rig.rightForearm.rotation.x=-.65;
+        npc.rig.rightUpperArm.rotation.x=-.7-Math.max(0,Math.sin(rhythm+Math.PI))*.5*Number(playing);
+        npc.rig.leftForearm.rotation.x=-.65+beat*.25;npc.rig.rightForearm.rotation.x=-.65+(playing?Math.max(0,Math.sin(rhythm+Math.PI))*.25:0);
         continue;
       }
       if (npc.role === 'static_vendor'&&npc.pauseTimer>0){npc.pauseTimer-=delta;if(npc.pauseTimer<=0)npc.idleAction='idle';}
@@ -2204,11 +2224,11 @@ export class HoiAnWorld {
   }
 
   public isColliding(pos: THREE.Vector3,ignoreBox?:THREE.Box3): boolean {
-    if (this.mode === 'binh_dinh' && (Math.abs(pos.x) > 58 || pos.z < -30 || pos.z > 45)) return true;
-    if(this.mode==='hoi_an'&&pos.x>-47&&pos.x<-37&&(pos.z<.4||pos.z>3.6)&&!(pos.z>-28.6&&pos.z<-25.4))return true;
+    if (this.mode === 'binh_dinh' && (Math.abs(pos.x) > 76 || pos.z < -50 || pos.z > 45)) return true;
+    if(this.mode==='hoi_an'&&pos.x>-47&&pos.x<-37&&pos.z>-31&&(pos.z<.4||pos.z>3.6)&&!(pos.z>-28.6&&pos.z<-25.4))return true;
     // Allow walking onto wooden boat pier up to z = 21.3 when |x| <= 2.4
     const onPier = Math.abs(pos.x) <= 2.35 && pos.z >= 15.8 && pos.z <= 21.1;
-    if (this.mode === 'hoi_an' && !onPier && (pos.x < -64 || pos.x > 64 || pos.z < -29 || pos.z > 16.1)) {
+    if (this.mode === 'hoi_an' && !onPier && (pos.x < -76 || pos.x > 76 || pos.z < -50 || pos.z > 16.1)) {
       return true;
     }
 
