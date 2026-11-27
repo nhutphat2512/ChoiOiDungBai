@@ -1,3 +1,4 @@
+import {boothPhoto,PHOTOBOOTH} from './photobooth.ts';
 import {AvatarGenderSelector} from './AvatarGenderSelector.tsx';
 import {TouchLook,canStartTouchLook} from './TouchLook.ts';
 import {useApp} from '../../context/AppContext.tsx';
@@ -1034,7 +1035,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
   };
 
   // Photo Mode Snapshot Capture
-  const triggerTakePhotoCapture = () => {
+  const triggerTakePhotoCapture = async () => {
     audioManagerRef.current?.playCameraShutter();
     playerRef.current?.triggerTakePhoto();
 
@@ -1048,7 +1049,9 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     try {
       const renderer=rendererRef.current,scene=sceneRef.current,camera=cameraRef.current;
       if(!renderer||!scene||!camera||renderer.getContext().isContextLost())throw new Error('WebGL chưa sẵn sàng');
-      const dataUrl = capturePhoto(renderer,scene,camera);
+      const booth=heritageMode==='hoi_an'&&playerRef.current&&!playerRef.current.isSitting&&playerRef.current.position.distanceTo(PHOTOBOOTH.position)<1.5;
+      let dataUrl:string;
+      if(booth){const config=await fetch('/api/site-operations',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);const result=await boothPhoto(renderer,scene,playerRef.current!.group,config?.photoboothFrameUrl||PHOTOBOOTH.frame,[playerRef.current!.rig.headGroup,playerRef.current!.rig.neckMesh]);dataUrl=result.url;if(result.warning)window.alert(result.warning);}else dataUrl=capturePhoto(renderer,scene,camera);
       setCapturedPhotoUrl(dataUrl);
       setShowPhotoModeModal(true);
       questMgr.completeCurrentQuest(); // Quest 5 complete
@@ -1303,6 +1306,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
       {!showModeChooser && !isGameActive && !dialogueData && <output className="game-status absolute left-2 top-14 pointer-events-none rounded bg-black/60 px-2 text-xs text-white">{gameTimeStr} · {gameWeatherStr}{settings.showFPS && ` · ${fpsDisplay} FPS`}</output>}
       {showHelp&&<div className="game-help"><p>WASD hoặc cần chạm để di chuyển. Kéo trên cảnh để nhìn. Chòi Du Khách luôn chừa sẵn cho bạn; chọn chòi khác thì NPC nhường chỗ. Bắt đầu → tự xếp chỗ và nhận thẻ → nghe hết hô → xem quân con → báo trúng nếu có trong thẻ.</p><p className="text-xs my-2">{resourceNotice}</p><p className="text-xs">Phông phố phía sau dùng hình dạng đường và nhà từ OSM, thu gọn để dựng cảnh. Sân hội, cửa tiệm và quầy hàng là bố trí hư cấu; không phải bản sao thành phố. Chiều cao nhà không có dữ liệu được minh họa.</p><a className="text-xs underline" href={`/maps/${heritageMode}.json`} download>Tải dữ liệu phông phố · ODbL 1.0</a><div className="flex gap-2 flex-wrap"><button onClick={()=>{setShowInventoryModal(true);setShowHelp(false);}}>Túi đồ</button><button onClick={()=>{setShowComparison(true);setShowHelp(false);}}>Đối chiếu hai map</button>{heritageMode==='hoi_an'&&<button onClick={()=>{leaveGame();playerRef.current?.resetPosition(new THREE.Vector3(0,.14,18));setShowHelp(false);}}>Ra bến thả đèn</button>}</div></div>}
       {!showModeChooser&&!isGameActive&&!enrolling&&!showHelp&&!riding&&!dialogueData&&<button className="game-start" disabled={!resourcesReady} onClick={startRandomGame}>{label('Bắt đầu chơi','Start playing')}</button>}
+      {heritageMode==='hoi_an'&&!isGameActive&&!showModeChooser&&<button className="absolute left-3 top-24 z-20 rounded bg-emerald-950 text-white p-3 text-xs max-w-[40vw]" onClick={()=>{playerRef.current?.resetPosition(PHOTOBOOTH.position.clone());}}>Đến photobooth</button>}
       {!showModeChooser&&<div className="absolute left-1 bottom-0 z-40 text-[9px] bg-black/65 text-white rounded px-1"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">ODbL 1.0</a></div>}
       {showModeChooser && (
         <div className="absolute inset-0 z-50 bg-[#0b1712]/95 flex items-center justify-center p-4 overflow-auto">
@@ -1603,7 +1607,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
         onUseItem={(itemId) => {
           if(itemId==='street-water'){handleStreetAction({type:'drink'});}
           else if(itemId==='crafted-lantern'){
-            if(streetProgress.lanterns&&playerRef.current&&worldRef.current?.releaseFestivalLantern(playerRef.current.position,Number.parseInt(streetProgress.lanternColors[0].slice(1),16))){setStreetProgress(s=>streetActivity(s,{type:'release'}));setShowInventoryModal(false);}
+            if(streetProgress.lanterns&&playerRef.current&&worldRef.current?.releaseFestivalLantern(playerRef.current.position,Number.parseInt(streetProgress.lanternColors[0].slice(1),16))){audioManagerRef.current?.playLanternRelease();setStreetProgress(s=>streetActivity(s,{type:'release'}));setShowInventoryModal(false);}
             else {setShowInventoryModal(false);setDialogueData({name:'Đèn bạn đã làm',text:'Hãy mang đèn tới bến sông Hội An. Có thể đi tới bến từ mục Hướng dẫn.'});}
           }
           else if (itemId === 'bai_choi_cards') {
@@ -1612,7 +1616,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
           } else if (itemId === 'vintage_camera') {
             triggerTakePhotoCapture();
           } else if (itemId === 'flower_lantern') {
-            setShowInventoryModal(false);const released=worldRef.current?.releaseFestivalLantern(playerRef.current!.position);setDialogueData({name:'Thả đèn',text:released?'Đèn đã được thả và đang trôi trên sông.':'Hãy đến bến sông Hội An. Trong Hướng dẫn có nút Ra bến thả đèn.'});
+            setShowInventoryModal(false);const released=worldRef.current?.releaseFestivalLantern(playerRef.current!.position);if(released)audioManagerRef.current?.playLanternRelease();setDialogueData({name:'Thả đèn',text:released?'Đèn đã được thả và đang trôi trên sông.':'Hãy đến bến sông Hội An. Trong Hướng dẫn có nút Ra bến thả đèn.'});
           }
         }}
       />

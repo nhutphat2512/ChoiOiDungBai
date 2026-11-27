@@ -286,6 +286,17 @@ export class SimulatorAudioManager {
     };
   }
 
+  private lanternSoundUntil=0;
+  /** Original synthesized non-musical water-like chime, no third-party recording. */
+  public playLanternRelease(){
+    if(this.isMuted||this.ambVolume<=0||performance.now()<this.lanternSoundUntil)return;
+    this.initContext();if(!this.ctx||!this.masterGain)return;this.lanternSoundUntil=performance.now()+1800;
+    const t=this.ctx.currentTime,osc=this.ctx.createOscillator(),gain=this.ctx.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime(523.25,t);osc.frequency.exponentialRampToValueAtTime(392,t+1.3);
+    gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.025*this.ambVolume,t+.12);gain.gain.exponentialRampToValueAtTime(.0001,t+1.5);
+    osc.connect(gain);gain.connect(this.masterGain);osc.onended=()=>{osc.disconnect();gain.disconnect();};osc.start(t);osc.stop(t+1.6);
+  }
+
   // Realistic footstep sound on stone/wood
   public playFootstep(surface: 'stone' | 'wood' = 'stone') {
     if (this.isMuted) return;

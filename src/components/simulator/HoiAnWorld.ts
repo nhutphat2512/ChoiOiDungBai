@@ -1,3 +1,4 @@
+import {OBB} from 'three/addons/math/OBB.js';
 import {ConceptNpcRig} from './ConceptNpcRig.ts';
 import {LanternGlow} from './LanternGlow.ts';
 import {FestivalPresentation} from './FestivalPresentation.ts';
@@ -122,8 +123,6 @@ export class HoiAnWorld {
   }
   public occupySeat(position?:THREE.Vector3){
     const reserved=this.interactiveSpots.find(s=>s.type==='seat'&&s.name.includes('Du Khách'));
-    const showSign=!position;
-    if(reserved){let sign=this.scene.getObjectByName('reserved-seat-marker');if(!sign){sign=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.45),new THREE.MeshBasicMaterial({map:signTexture('CHỖ CỦA BẠN','','#1d6950'),side:THREE.DoubleSide}));sign.name='reserved-seat-marker';sign.position.copy(reserved.position).add(new THREE.Vector3(0,.45,0));sign.rotation.y=Number(reserved.data?.rotY||0);this.scene.add(sign);}sign.visible=showSign;}
     position ??=reserved?.position;
     for(const npc of this.realisticCrowd)if(npc.role==='seated')npc.group.visible=!position||npc.basePos.distanceTo(position)>.4;
   }
@@ -481,7 +480,8 @@ export class HoiAnWorld {
       this.createBinhDinhFestivalCrowd();
       this.updateNeighbourhood=addNeighbourhood(this.scene,this.mode,this.collisionBoxes,this.realisticCrowd,this.interactiveSpots);
       this.occupySeat();
-      this.applyFrustumCullingOptimization();
+      this.installSolidColliders();
+    this.applyFrustumCullingOptimization();
       return;
     }
     this.createStreetsAndAlleys();
@@ -493,8 +493,10 @@ export class HoiAnWorld {
     this.createTreesAndBougainvillea();
     this.createDiverseCrowdSystem();
     this.createStreetPropsAndTeaStall();
+    this.createVisitorAreas();
     this.updateNeighbourhood=addNeighbourhood(this.scene,this.mode,this.collisionBoxes,this.realisticCrowd,this.interactiveSpots);
     this.occupySeat();
+    this.installSolidColliders();
     this.applyFrustumCullingOptimization();
   }
 
@@ -1270,7 +1272,7 @@ export class HoiAnWorld {
     arenaGroup.add(stageStep);
 
     // Festival Silk Backdrop Banner framed by Bamboo Columns
-    const bannerTex = signTexture(this.mode==='hoi_an'?'HỘI BÀI CHÒI HỘI AN':'HỘI BÀI CHÒI BÌNH ĐỊNH','');
+    const bannerTex = signTexture(this.mode==='hoi_an'?'HỘI BÀI CHÒI HỘI AN':'HỘI BÀI CHÒI BÌNH ĐỊNH','','#8c362d',2048);
     bannerTex.colorSpace = THREE.SRGBColorSpace;
     const banner = new THREE.Mesh(
       new THREE.PlaneGeometry(5.8, 2.5),
@@ -1279,6 +1281,7 @@ export class HoiAnWorld {
     banner.name='festival-title-banner';
     banner.position.set(0, 2.05, -2.35);
     arenaGroup.add(banner);
+    const backing=new THREE.Mesh(new THREE.BoxGeometry(5.8,2.5,.04),new THREE.MeshStandardMaterial({color:0x8c362d,roughness:.9}));backing.position.set(0,2.05,-2.39);arenaGroup.add(backing);
 
     [-3.1, 3.1].forEach((bx) => {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 3.6, 8), this.matBamboo);
@@ -1448,13 +1451,14 @@ export class HoiAnWorld {
         data: { rotY: hut.rotY, availableForPlayer: true },
       });
 
-      const hutExtent=1.275*(Math.abs(Math.sin(hut.rotY))+Math.abs(Math.cos(hut.rotY)));
-      this.collisionBoxes.push(
-        new THREE.Box3(
-          new THREE.Vector3(hut.x - hutExtent, 0, hut.z - hutExtent),
-          new THREE.Vector3(hut.x + hutExtent, 4, hut.z + hutExtent)
-        )
-      );
+      // Narrow wooden steps on the existing front approach; no solid invisible hut box.
+      for(let step=0;step<8;step++){
+        const h=(step+1)*1.46/8,z=1.3+(7-step)*.34;
+        const stair=new THREE.Mesh(new THREE.BoxGeometry(1.1,h,.34),this.matBamboo);
+        stair.userData.walkSurface=true;stair.name='hut-access-step';
+        stair.position.set(hut.x+Math.sin(hut.rotY)*z,h/2,hut.z+Math.cos(hut.rotY)*z);stair.rotation.y=hut.rotY;this.scene.add(stair);
+      }
+
     });
 
     // 4 Seated Villagers in Chòi Huts (ALL distinct, NO hats)
@@ -1587,14 +1591,14 @@ export class HoiAnWorld {
     hutObj.add(backRail);
 
     // Bamboo Entry Ladder (Thang tre) at front (+Z)
-    [-0.36, 0.36].forEach((lx) => {
+    [-0.6, 0.6].forEach((lx) => {
       const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 1.65, 6), this.matBamboo);
       rail.position.set(lx, 0.7, 1.48);
       rail.rotation.x = -0.34;
       hutObj.add(rail);
     });
     for (let r = 0; r < 4; r++) {
-      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.72, 6), this.matBamboo);
+      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.2, 6), this.matBamboo);
       rung.rotation.z = Math.PI / 2;
       rung.position.set(0, 0.25 + r * 0.33, 1.64 - r * 0.11);
       hutObj.add(rung);
@@ -1857,8 +1861,8 @@ export class HoiAnWorld {
         role: 'walker',
       },
       {
-        x: 11,
-        z: 4.5,
+        x: 16,
+        z: 7,
         name: 'Nhiếp ảnh gia phố cổ',
         skin: 0xd89e78,
         shirt: 0xe8d5b5,
@@ -2037,7 +2041,7 @@ export class HoiAnWorld {
 
     // Multi-part Hoi An Cyclo (Xích lô)
     const cyclo = new THREE.Group();
-    cyclo.position.set(-10.5, 0, 1.8);
+    cyclo.position.set(-21, 0, 8.5);
     cyclo.rotation.y = -Math.PI / 6;
     const metalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.35 });
     const wheelGeo = new THREE.TorusGeometry(0.4, 0.035, 8, 18);
@@ -2076,7 +2080,7 @@ export class HoiAnWorld {
     steleSlab.position.y = 1.22;
     steleSlab.castShadow = true;
     steleGroup.add(steleSlab);
-    const inscription = new THREE.MeshBasicMaterial({map:signTexture('NGHỆ THUẬT BÀI CHÒI','Trung Bộ Việt Nam · UNESCO 2017','#34403c')});
+    const inscription = new THREE.MeshBasicMaterial({map:signTexture('NGHỆ THUẬT BÀI CHÒI','Trung Bộ Việt Nam · UNESCO 2017','#34403c',2048)});
     for(const side of [-1,1]){
       const panel=new THREE.Mesh(new THREE.PlaneGeometry(1.18,.58),inscription);
       panel.position.set(0,1.4,side*.165);
@@ -2203,7 +2207,7 @@ export class HoiAnWorld {
         const nextX = npc.group.position.x + _npcDir.x * npc.walkSpeed * delta;
         const nextZ = npc.group.position.z + _npcDir.z * npc.walkSpeed * delta;
         const candidate=new THREE.Vector3(nextX,0,nextZ);
-        if(this.isColliding(candidate)){npc.pauseTimer=1;npc.targetPos.copy(npc.basePos);npc.rig.applyPose('idle',npc.animTime,true);continue;}
+        if(this.isColliding(candidate,undefined,npc.group)){npc.pauseTimer=1;npc.targetPos.copy(npc.basePos);npc.rig.applyPose('idle',npc.animTime,true);continue;}
         npc.group.position.copy(candidate);
 
         const targetYaw = Math.atan2(_npcDir.x, _npcDir.z);
@@ -2223,7 +2227,35 @@ export class HoiAnWorld {
     for(const spot of this.interactiveSpots)if(spot.type==='vehicle'){const vehicle=this.scene.getObjectByProperty('uuid',String(spot.data?.vehicleId));if(vehicle)spot.position.copy(vehicle.position);}
   }
 
-  public isColliding(pos: THREE.Vector3,ignoreBox?:THREE.Box3): boolean {
+  private createVisitorAreas(){
+    const wood=new THREE.MeshStandardMaterial({color:0x765b3d,roughness:.85}),green=new THREE.MeshStandardMaterial({color:0x315e4b,roughness:.9});
+    const booth=new THREE.Group();booth.name='hoi-an-photobooth';booth.position.set(19,0,5);
+    for(const x of [-1.5,1.5]){const post=new THREE.Mesh(new THREE.BoxGeometry(.12,2.7,.12),wood);post.position.set(x,1.35,-1.2);booth.add(post);}
+    const back=new THREE.Mesh(new THREE.BoxGeometry(3,2.3,.1),green);back.position.set(0,1.2,-1.25);booth.add(back);
+    const label=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.7),new THREE.MeshBasicMaterial({map:signTexture('GÓC ẢNH KỶ NIỆM','Đứng tại đây · Bấm máy ảnh / phím P','#315e4b')}));label.position.set(0,2.6,-1.15);booth.add(label);
+    const mark=new THREE.Mesh(new THREE.RingGeometry(.35,.4,24),wood);mark.rotation.x=-Math.PI/2;mark.position.y=.02;booth.add(mark);this.scene.add(booth);
+    this.interactiveSpots.push({id:'photobooth',type:'info_board',name:'Photobooth · nhấn P hoặc nút máy ảnh để chụp',position:new THREE.Vector3(19,0,5),radius:2,prompt:'[P] Chụp ảnh kỷ niệm với khung dự án'});
+    const ramp=new THREE.Mesh(new THREE.BoxGeometry(2,.08,1.6),wood);ramp.name='lantern-pier-access-ramp';ramp.userData.walkSurface=true;ramp.rotation.x=-Math.atan(.14/1.4);ramp.position.set(0,.07,15.7);this.scene.add(ramp);
+    const markerPost=new THREE.Mesh(new THREE.BoxGeometry(.08,1.1,.08),wood);markerPost.position.set(1.8,.55,15.2);this.scene.add(markerPost);
+    const markerBoard=new THREE.Mesh(new THREE.BoxGeometry(1.5,.5,.04),green);markerBoard.position.set(1.8,1.1,15.17);this.scene.add(markerBoard);
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.5),new THREE.MeshBasicMaterial({map:signTexture('BẾN THẢ HOA ĐĂNG','Theo lối gỗ phía trước','#315e4b'),side:THREE.DoubleSide}));sign.position.set(1.8,1.1,15.2);this.scene.add(sign);
+  }
+
+  private solidObbs:Array<{bounds:THREE.Box3;obb:OBB}>=[];
+  private installSolidColliders(){
+    this.scene.updateMatrixWorld(true);
+    const actors=new Set<THREE.Object3D>(this.realisticCrowd.map(n=>n.group));
+    this.scene.traverse(o=>{
+      if(o.userData.walkSurface||!(o instanceof THREE.Mesh)||!['BoxGeometry','CylinderGeometry','ConeGeometry','TorusGeometry','CapsuleGeometry','LatheGeometry'].includes(o.geometry.type))return;
+      for(let p:THREE.Object3D|null=o;p;p=p.parent)if(actors.has(p)||p.userData.kind||p.name==='osm-reference-neighbourhood')return;
+      const box=new THREE.Box3().setFromObject(o),size=box.getSize(new THREE.Vector3());
+      // Legs, poles, walls, trunks and props; horizontal ground/roof surfaces are not full-volume walls.
+      if(size.y<.25||box.min.y>2.4||box.max.y<.15||size.x>20||size.z>20)return;
+      o.geometry.computeBoundingBox();this.solidObbs.push({bounds:box,obb:new OBB().fromBox3(o.geometry.boundingBox!).applyMatrix4(o.matrixWorld)});
+    });
+  }
+
+  public isColliding(pos: THREE.Vector3,ignoreBox?:THREE.Box3,ignoreActor?:THREE.Object3D): boolean {
     if (this.mode === 'binh_dinh' && (Math.abs(pos.x) > 76 || pos.z < -50 || pos.z > 45)) return true;
     if(this.mode==='hoi_an'&&pos.x>-47&&pos.x<-37&&pos.z>-31&&(pos.z<.4||pos.z>3.6)&&!(pos.z>-28.6&&pos.z<-25.4))return true;
     // Allow walking onto wooden boat pier up to z = 21.3 when |x| <= 2.4
@@ -2232,10 +2264,15 @@ export class HoiAnWorld {
       return true;
     }
 
+    for(const npc of this.realisticCrowd){
+      if(npc.group===ignoreActor||!npc.group.visible)continue;
+      const p=npc.group.position;if(Math.abs(pos.y-p.y)<1.5&&Math.hypot(pos.x-p.x,pos.z-p.z)<.62)return true;
+    }
     _playerMin.set(pos.x - 0.35, pos.y + 0.1, pos.z - 0.35);
     _playerMax.set(pos.x + 0.35, pos.y + 1.8, pos.z + 0.35);
     _testBox.set(_playerMin, _playerMax);
 
+    if(this.solidObbs.some(({bounds,obb})=>bounds.intersectsBox(_testBox)&&obb.intersectsBox3(_testBox)))return true;
     for (let i = 0; i < this.collisionBoxes.length; i++) {
       if (this.collisionBoxes[i]!==ignoreBox && this.collisionBoxes[i].intersectsBox(_testBox)) {
         return true;
@@ -2245,11 +2282,16 @@ export class HoiAnWorld {
   }
 
   public getGroundHeight(x: number, z: number): number {
+    for(const seat of this.interactiveSpots){if(seat.type!=='seat')continue;const yaw=Number(seat.data?.rotY||0),dx=x-seat.position.x,dz=z-seat.position.z,lx=dx*Math.cos(yaw)-dz*Math.sin(yaw),lz=dx*Math.sin(yaw)+dz*Math.cos(yaw);
+      if(Math.abs(lx)<1.24&&Math.abs(lz)<1.24)return 1.46;
+      if(Math.abs(lx)<.55&&lz>=1.24&&lz<4.02)return (8-Math.max(0,Math.floor((lz-1.3)/.34)))*1.46/8;
+    }
     if(this.mode==='hoi_an'&&x>=-49&&x<=-35&&z>=-29&&z<=-25)return .375;
     if(this.mode==='hoi_an'&&x>=-48&&x<=-36&&z>=.3&&z<=3.7)return .825;
     if (Math.abs(x) < 3.5 && z < -3.4 && z > -8.6) {
       return 0.6;
     }
+    if(this.mode==='hoi_an'&&Math.abs(x)<1&&z>=15&&z<16.4)return .14*Math.min(1,(z-15)/1.4);
     if (this.mode === 'hoi_an' && Math.abs(x) <= 2.5 && z >= 16.2 && z <= 21.5) {
       return 0.14;
     }

@@ -4,10 +4,10 @@ import {streetVehicle} from './StreetVehicles.ts';
 import * as THREE from 'three';
 import {ConceptNpcRig} from './ConceptNpcRig.ts';
 import type {ArticulatedCrowdNPC,InteractiveSpot} from './HoiAnWorld.ts';
-export function signTexture(title:string,subtitle='',bg='#8c362d') {
- const c=document.createElement('canvas');c.width=1024;c.height=384;const x=c.getContext('2d')!;
+export function signTexture(title:string,subtitle='',bg='#8c362d',resolution=1024) {
+ const c=document.createElement('canvas');c.width=resolution;c.height=resolution*384/1024;const x=c.getContext('2d')!;x.scale(resolution/1024,resolution/1024);
  x.fillStyle=bg;x.fillRect(0,0,1024,384);x.strokeStyle='#e9c77f';x.lineWidth=8;x.strokeRect(18,18,988,348);x.fillStyle='#fff6d5';x.textAlign='center';x.textBaseline='middle';x.font='bold 64px Arial';x.fillText(title,512,150,940);x.font='28px Arial';x.fillText(subtitle,512,258,920);
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t;
 }
 /** Illustrative modern streets around the heritage area, not a surveyed location. */
 export function addNeighbourhood(scene:THREE.Scene,mode:'hoi_an'|'binh_dinh',collisions:THREE.Box3[],crowd:ArticulatedCrowdNPC[],spots:InteractiveSpot[]) {
@@ -27,6 +27,15 @@ export function addNeighbourhood(scene:THREE.Scene,mode:'hoi_an'|'binh_dinh',col
  for(const x of [-69,69])box(root,5,.08,9,x,.025,-39.5,0x4d585d);
  for(const x of [-56,49])box(root,5,.08,15,x,.025,-30,0x4d585d);
  for(let x=-62;x<65;x+=7)for(const z of [-35,-44])box(root,2,.01,.1,x,.072,z,0xdacda9);
+ // A planted pedestrian edge softens the approach instead of repeated building blocks.
+ box(root,140,.1,1.4,0,0,-48.5,0xd4cdbd);
+ const trunkGeometry=new THREE.CylinderGeometry(.12,.16,2.5,7),crownGeometry=new THREE.SphereGeometry(1,8,6);
+ for(const [i,x] of [-52,-30,-8,14,36,58].entries()){
+   const trunk=new THREE.Mesh(trunkGeometry,mat(0x72563b));trunk.position.set(x,1.25,-48.5);root.add(trunk);
+   const crown=new THREE.Mesh(crownGeometry,mat(i%2?0x577650:0x426b4a));crown.position.set(x,2.9+i%3*.15,-48.5);crown.scale.set(1.2,.9,1);root.add(crown);
+   box(root,1.8,.12,.5,x+3,.5,-48.5,0x79563c);
+   for(const dx of [-.65,.65])box(root,.1,.5,.4,x+3+dx,.25,-48.5,0x41534b);
+ }
  const names=['TẠP HÓA','CÀ PHÊ','BÁNH MÌ','QUÁN NƯỚC','SỬA XE','TRÁI CÂY'];
  const places=bd?[[-22,-25,0],[-14,-25,0],[-6,-25,0],[2,-25,0],[10,-25,0],[28,-19,-Math.PI/2],[28,-9,-Math.PI/2],[28,2,-Math.PI/2],[28,12,-Math.PI/2]]:[[43,-5,-Math.PI/2],[43,5,-Math.PI/2],[43,15,-Math.PI/2]];
  // More frontage outside the festival lanes; all shop names are fictional.
@@ -101,6 +110,13 @@ export function addNeighbourhood(scene:THREE.Scene,mode:'hoi_an'|'binh_dinh',col
  root.updateMatrixWorld(true);
  const protectedRoots=new Set<THREE.Object3D>(crowd.map(npc=>npc.group));
  root.children.forEach(child=>{if(child.userData.kind)protectedRoots.add(child);});
+ // Record each solid before static batching destroys its individual bounds.
+ root.traverse(o=>{
+  if(!(o instanceof THREE.Mesh)||!(o.geometry instanceof THREE.BoxGeometry))return;
+  for(let p:THREE.Object3D|null=o;p;p=p.parent)if(protectedRoots.has(p))return;
+  const b=new THREE.Box3().setFromObject(o),size=b.getSize(new THREE.Vector3());
+  if(size.y>=.25&&b.min.y<2.4&&b.max.y>.15&&size.x<20&&size.z<20&&!collisions.some(existing=>existing.containsBox(b)))collisions.push(b);
+ });
  const batches=new Map<THREE.Material,THREE.Mesh[]>();
  root.traverse(object=>{
   if(!(object instanceof THREE.Mesh) || !(object.geometry instanceof THREE.BoxGeometry) || Array.isArray(object.material))return;

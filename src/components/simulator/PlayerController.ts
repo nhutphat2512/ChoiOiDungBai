@@ -158,6 +158,8 @@ export class PlayerController {
     getGroundHeight: (x: number, z: number) => number,
     cameraRelative = true
   ) {
+    // Substeps prevent tunnelling at low FPS, for walking and vertical jumps alike.
+    if(delta>1/60){const steps=Math.min(60,Math.ceil(Math.min(delta,.5)*60));for(let i=0;i<steps;i++)this.update(Math.min(delta,.5)/steps,input,camera,checkCollision,getGroundHeight,cameraRelative);return;}
     if (this.celebrateTimer > 0) this.celebrateTimer -= delta;
     if (this.waveTimer > 0) this.waveTimer -= delta;
     if (this.photoTimer > 0) this.photoTimer -= delta;
@@ -231,18 +233,20 @@ export class PlayerController {
     }
     _nextPos.y += this.velocity.y * delta;
 
-    if (!checkCollision(_nextPos)) {
+    if (!checkCollision(_nextPos) && getGroundHeight(_nextPos.x,_nextPos.z)<=this.position.y+.2) {
       this.position.x = _nextPos.x;
       this.position.z = _nextPos.z;
     } else {
       // Slide along a wall instead of locking both movement axes at its corner.
       const desiredZ=_nextPos.z;
       _nextPos.z=this.position.z;
-      if(!checkCollision(_nextPos))this.position.x=_nextPos.x;
+      if(!checkCollision(_nextPos)&&getGroundHeight(_nextPos.x,_nextPos.z)<=this.position.y+.2)this.position.x=_nextPos.x;
       _nextPos.x=this.position.x;_nextPos.z=desiredZ;
-      if(!checkCollision(_nextPos))this.position.z=desiredZ;
+      if(!checkCollision(_nextPos)&&getGroundHeight(_nextPos.x,_nextPos.z)<=this.position.y+.2)this.position.z=desiredZ;
     }
 
+    const verticalProbe=this.position.clone();verticalProbe.y=_nextPos.y;
+    if(this.velocity.y>0&&checkCollision(verticalProbe)&&!checkCollision(this.position)){_nextPos.y=this.position.y;this.velocity.y=0;}
     const groundY = getGroundHeight(this.position.x, this.position.z);
     this.currentGroundY = groundY;
 
