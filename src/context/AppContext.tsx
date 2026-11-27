@@ -1,3 +1,4 @@
+import {hasAdminSessionHint,setAdminSessionHint,checkAdminSession} from '../utils/adminSession.ts';
 import { writeCmsContent } from "../utils/cmsWrite.ts";
 import { cmsQueue } from "../utils/cmsSaveQueue.ts";
 import React, {
@@ -119,6 +120,7 @@ interface AppContextType {
     newPassword?: string,
   ) => Promise<{ success: boolean; message: string }>;
   adminLogout: () => void;
+  restoreAdminSession: () => Promise<void>;
   addSocialPost: (
     post: Omit<SocialPost, "id" | "publishedAt" | "syncSource">,
   ) => Promise<SocialPost>;
@@ -199,11 +201,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const hasHydratedContentRef = useRef(false);
 
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
-  useEffect(() => {
-    fetch("/api/admin/session")
-      .then((r) => setIsAdmin(r.ok))
-      .catch(() => setIsAdmin(false));
-  }, []);
+  const sessionCheckRef=useRef<Promise<void>|null>(null);
+  const restoreAdminSession=useCallback(()=>{
+    if(sessionCheckRef.current)return sessionCheckRef.current;
+    sessionCheckRef.current=checkAdminSession().then(active=>{setIsAdmin(active);try{setAdminSessionHint(sessionStorage,active);}catch{}}).catch(()=>setIsAdmin(false)).finally(()=>{sessionCheckRef.current=null;});
+    return sessionCheckRef.current;
+  },[]);
+  useEffect(()=>{try{if(hasAdminSessionHint(sessionStorage))void restoreAdminSession();}catch{/* Storage unavailable: restore only on explicit CMS access. */}},[restoreAdminSession]);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [cloudSyncBusy, setCloudSyncBusy] = useState(false);
@@ -878,6 +882,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       const data = await res.json();
       if (res.ok && data.success) {
         setIsAdmin(true);
+        try{setAdminSessionHint(sessionStorage,true);}catch{}
         localStorage.removeItem(STORAGE_KEYS.adminToken);
         return true;
       } else {
@@ -912,6 +917,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       const data = await res.json();
       if (res.ok && data.success) {
         setIsAdmin(false);
+        try{setAdminSessionHint(sessionStorage,false);}catch{}
         return {
           success: true,
           message: data.message || "Đã đổi mật khẩu. Đăng nhập lại.",
@@ -930,6 +936,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const adminLogout = () => {
+    try{setAdminSessionHint(sessionStorage,false);}catch{}
     void fetch("/api/admin/logout", { method: "POST" });
     setIsAdmin(false);
     try {
@@ -1148,6 +1155,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         adminLogin,
         adminResetPassword,
         adminLogout,
+        restoreAdminSession,
         addSocialPost,
         updateSocialPost,
         deleteSocialPost,
