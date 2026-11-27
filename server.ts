@@ -1,3 +1,4 @@
+import {installSiteOperations} from './server/siteOperations.ts';
 import express, { Request, Response } from 'express';
 import dotenv from 'dotenv';
 import { installAdminAuth } from './server/adminAuth.ts';
@@ -18,23 +19,29 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const UPLOADS_DIR = path.resolve(process.cwd(), 'public', 'uploads');
+const persistentRoot = process.env.PERSISTENT_DATA_DIR;
+const UPLOADS_DIR = persistentRoot ? path.join(persistentRoot, 'uploads') : path.resolve(process.cwd(), 'public', 'uploads');
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
 
 const app = express();
+app.set('trust proxy', 1);
+app.get('/api/health', (_req, res) => res.json({success:true, version:'ChoiOiDungBai_V3'}));
+app.use('/uploads', express.static(UPLOADS_DIR));
 const PORT = Number(process.env.PORT || 3000);
 
 // Binary game uploads must reach their parser before the legacy JSON parser.
 const gameStore = new GameResourceStore();
-app.use('/api/admin', express.json({ limit: '16kb' }));
+app.use('/api/admin', express.json({ limit: '1mb' }));
 const adminAuth = installAdminAuth(app);
+const operationsFile=path.resolve(persistentRoot||'data','site-operations.json');
+const operationsStore={get:async(_key:string)=>fs.existsSync(operationsFile)?JSON.parse(fs.readFileSync(operationsFile,'utf8')):null,compareAndSet:async(_key:string,old:any,next:any)=>{const current=fs.existsSync(operationsFile)?JSON.parse(fs.readFileSync(operationsFile,'utf8')):null;if(JSON.stringify(old)!==JSON.stringify(current))return false;fs.writeFileSync(operationsFile+'.tmp',JSON.stringify(next));fs.renameSync(operationsFile+'.tmp',operationsFile);return true;}};
+app.use('/api/admin/site-operations',express.json({limit:'1mb'}));
+installSiteOperations(app,operationsStore,adminAuth.requireAdmin,adminAuth.authenticated);
+
 app.use('/api/game-resources', gameResourcesRouter(gameStore, adminAuth.requireAdmin, adminAuth.authenticated));
-app.use('/api', (req, res, next) => {
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.path.startsWith('/webhooks/')) return adminAuth.requireAdmin(req, res, next);
-  next();
-});
+
 
 // Capture raw body for webhook HMAC signature verification & support 20mb image uploads
 app.use(
@@ -46,6 +53,10 @@ app.use(
   })
 );
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
+app.use('/api', (req, res, next) => {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.path.startsWith('/webhooks/')) return adminAuth.requireAdmin(req, res, next);
+  next();
+});
 app.use('/uploads', express.static(UPLOADS_DIR));
 
 // ==========================================
@@ -509,7 +520,8 @@ app.delete('/api/posts/:id', (req: Request, res: Response) => {
  * POST /api/posts/:id/feature
  */
 app.post('/api/posts/:id/feature', (req: Request, res: Response) => {
-  const post = socialDb.toggleFeatured(req.params.id);
+  const existing=socialDb.getAllPosts().find((p:any)=>p.id===req.params.id);
+  const post=typeof req.body?.is_featured==='boolean'&&existing?socialDb.updatePost(req.params.id,{is_featured:req.body.is_featured}):socialDb.toggleFeatured(req.params.id);
   if (post) {
     const allPosts = socialDb.getAllPosts();
     realtimeHub.broadcast('POST_UPDATED', { post, posts: allPosts });
@@ -522,6 +534,7 @@ app.post('/api/posts/:id/feature', (req: Request, res: Response) => {
 // 5. VITE INTEGRATION & SERVER STARTUP
 // ==========================================
 
+app.use((error:any,_req:Request,res:Response,_next:any)=>{console.error('[api] request failed');res.status(error.status===400?400:500).json({message:'Yêu cầu không hợp lệ hoặc máy chủ không xử lý được.'});});
 app.use('/api', (_req, res) => res.status(404).json({ message: 'API không tồn tại.' }));
 
 async function startServer() {
