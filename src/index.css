@@ -221,3 +221,9 @@ html.dark ::-webkit-scrollbar-thumb {
 @media(prefers-reduced-motion:reduce){.called-card-reveal-content{animation:none}}
 @container(max-width:680px){.called-card-reveal{top:34%;height:26%;max-width:40%}}
 @media(max-height:500px) and (orientation:landscape){.called-card-reveal{top:34%;height:26%}}
+
+/* Official channel cards retain the project palette with a clearer reading hierarchy. */
+.social-feed > a {box-shadow:0 5px 18px #0a3c2e14;transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease;}
+.social-feed > a:focus-visible {outline:3px solid #ff7e00;outline-offset:4px;}
+@media (hover:hover) {.social-feed > a:hover {transform:translateY(-5px);box-shadow:0 12px 28px #0a3c2e26;}}
+@media (prefers-reduced-motion:reduce) {.social-feed > a {transition:none;} .social-feed > a:hover {transform:none;}}

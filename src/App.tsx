@@ -1,3 +1,5 @@
+import {SiteOperations} from './components/SiteOperations.tsx';
+import { GameErrorBoundary } from './components/simulator/GameErrorBoundary.tsx';
 import { translateContent } from './utils/contentEnglish';
 import {siteImage} from './utils/siteImage.ts';
 /**
@@ -23,6 +25,7 @@ export function MainApp() {
   const [loadGame,setLoadGame]=useState(false);
   const gameMount=React.useRef<HTMLDivElement>(null);
   useEffect(()=>{
+    if(typeof IntersectionObserver==='undefined'){setLoadGame(true);return;}
     const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){setLoadGame(true);observer.disconnect();}},{rootMargin:'200px'});
     if(gameMount.current)observer.observe(gameMount.current);
     return ()=>observer.disconnect();
@@ -105,7 +108,7 @@ export function MainApp() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
               {/* Left Character: Anh Hiệu */}
               <motion.div
-                initial={{ opacity: 0, x: -40 }}
+                initial={false}
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true, amount: 0.15 }}
                 transition={{ duration: 0.8, ease: [0.21, 0.47, 0.32, 0.98] }}
@@ -122,7 +125,7 @@ export function MainApp() {
 
               {/* Center Content */}
               <motion.div
-                initial={{ opacity: 0, y: 30 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.15 }}
                 transition={{ duration: 0.8, ease: [0.21, 0.47, 0.32, 0.98] }}
@@ -201,7 +204,7 @@ export function MainApp() {
 
               {/* Right Character: Chị Hiệu (Equal Height to Anh Hiệu) */}
               <motion.div
-                initial={{ opacity: 0, x: 40 }}
+                initial={false}
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true, amount: 0.15 }}
                 transition={{ duration: 0.8, ease: [0.21, 0.47, 0.32, 0.98] }}
@@ -615,12 +618,12 @@ export function MainApp() {
                       {t.channels.recentPostsTitle} ({posts.length})
                     </h4>
                     <span className="text-[11px] font-mono text-[#0D7E5E] dark:text-[#1BD4AB] font-bold">
-                      {t.channels.realtimeSyncBadge}
+                      {lang==='en'?'Published by the project team':'Nội dung do dự án công bố'}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                    {posts.map((post) => {
+                  <div className="social-feed grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {[...posts].sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).map((post) => {
                       const isTikTok = post.platform === 'tiktok';
                       return (
                         <a
@@ -755,7 +758,7 @@ export function MainApp() {
             </div>
 
             <div className="w-full relative">
-              <div ref={gameMount} className="min-h-[400px]">{loadGame && <React.Suspense fallback={<div className="p-8 text-center">Đang tải không gian 3D…</div>}><BaiChoiSimulator /></React.Suspense>}</div>
+              <div ref={gameMount} className="min-h-[400px]">{loadGame && <GameErrorBoundary lang={lang}><React.Suspense fallback={<div className="p-8 text-center">{lang==='en'?'Loading the 3D festival…':'Đang tải không gian 3D…'}</div>}><BaiChoiSimulator /></React.Suspense></GameErrorBoundary>}</div>
             </div>
           </div>
         </section>
@@ -821,7 +824,7 @@ export function MainApp() {
 export function App() {
   return (
     <AppProvider>
-      <MainApp />
+      <SiteOperations adminAccess={<AdminView/>}><MainApp /></SiteOperations>
     </AppProvider>
   );
 }
