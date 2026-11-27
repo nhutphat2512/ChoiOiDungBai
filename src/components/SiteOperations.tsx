@@ -1,3 +1,4 @@
+import {StartupScreen} from "./StartupScreen.tsx";
 import React, { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { useApp } from "../context/AppContext.tsx";
@@ -48,20 +49,24 @@ export function SiteOperations({
       }
     });
   const load = async () => {
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),10000);
     try {
       const r = await fetch(
         admin ? "/api/admin/site-operations" : "/api/site-operations",
-        { cache: "no-store" },
+        { cache: "no-store",signal:controller.signal },
       );
       if (!r.ok)
         throw Error(
           "Không tải được cấu hình. Admin vẫn có thể đăng nhập và thử lại.",
         );
-      setState(await r.json());
+      const data=await r.json();
+      if(typeof data?.maintenance?.enabled!=="boolean"||typeof data.maintenance.title!=="string"||typeof data.maintenance.message!=="string"||!Array.isArray(data.notifications))throw Error("Phản hồi cấu hình không hợp lệ.");
+      setState(data);
       setError("");
     } catch (e) {
       setError(String((e as Error).message));
-    }
+    } finally {clearTimeout(timeout);}
   };
   useEffect(() => {
     void load();
@@ -288,17 +293,7 @@ export function SiteOperations({
       </section>
     );
   if (!state || error)
-    return (
-      <div className="min-h-screen bg-[#FFF3CE] text-[#0A3C2E] p-8">
-        <h1 className="text-2xl">Chòi Ơi Đúng Bài</h1>
-        <p role="status">{error || "Đang kiểm tra trạng thái website…"}</p>
-        <button onClick={load}>Thử lại</button>
-        <details>
-          <summary>Đăng nhập Admin / Khôi phục truy cập</summary>
-          {adminAccess}
-        </details>
-      </div>
-    );
+    return <StartupScreen failed={!!error} onRetry={()=>{setState(null);setError("");void load();}} adminAccess={adminAccess}/>;
   if (state.maintenance.enabled && !isAdmin)
     return (
       <main
