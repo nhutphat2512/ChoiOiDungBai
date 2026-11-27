@@ -1,3 +1,4 @@
+import {SiteOperations} from '../SiteOperations.tsx';
 import { translateContent } from '../../utils/contentEnglish';
 import {CmsSaveStatus} from './CmsSaveStatus.tsx';
 import React, { useState, useEffect, useRef } from 'react';
@@ -28,6 +29,7 @@ type AdminTab =
   | 'posts'
   | 'profile'
   | 'security'
+  | 'operations'
   | 'system';
 
 export const AdminView: React.FC<AdminViewProps> = () => {
@@ -644,6 +646,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
     { id: 'quick-add', label: 'Dán Link FB / TikTok', short: 'LK', group: 'TRUYỀN THÔNG' },
     { id: 'posts', label: 'Bài Viết & Video Đã Lưu', short: 'BV', count: posts.length, group: 'TRUYỀN THÔNG' },
     { id: 'profile', label: 'Thông Tin Liên Hệ', short: 'LH', group: 'HỆ THỐNG' },
+    { id: 'operations', label: 'Thông báo & Bảo trì', short: 'TB', group: 'HỆ THỐNG' },
     { id: 'security', label: 'Bảo Mật & Tài Khoản', short: 'BM', group: 'HỆ THỐNG' },
     { id: 'system', label: 'Sao Lưu & Đồng Bộ', short: 'SL', group: 'HỆ THỐNG' },
   ];
@@ -752,6 +755,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
         )}
 
         {/* TAB: OVERVIEW */}
+        {activeTab === 'operations' && <SiteOperations admin/>}
         {activeTab === 'overview' && (
           <div className="space-y-6">
             <div className="p-6 rounded-3xl bg-white dark:bg-[#10241B] border border-[#E2CCA2] dark:border-[#1E4233] flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
@@ -1783,9 +1787,8 @@ export const AdminView: React.FC<AdminViewProps> = () => {
 
                           <button
                             type="button"
-                            onClick={() => {
-                              togglePostFeatured(post.id);
-                              notify(post.isFeatured ? 'Đã bỏ ghim bài viết!' : 'Đã ghim bài viết!');
+                            onClick={async () => {
+                              try{await togglePostFeatured(post.id);notify(post.isFeatured ? 'Đã bỏ ghim bài viết!' : 'Đã ghim bài viết!');}catch(e){notify(e instanceof Error?e.message:'Chưa lưu được trạng thái ghim.');}
                             }}
                             className="px-3 py-1.5 rounded-xl border border-[#E2CCA2] dark:border-[#1E4233] text-xs font-bold cursor-pointer"
                           >
@@ -1850,11 +1853,11 @@ export const AdminView: React.FC<AdminViewProps> = () => {
                             />
                             <button
                               type="button"
-                              onClick={() => {
+                              onClick={async () => {
                                 if (inlineThumbnailValue.trim()) {
-                                  updateSocialPost(post.id, { thumbnailUrl: inlineThumbnailValue.trim() });
+                                  try{await updateSocialPost(post.id, { thumbnailUrl: inlineThumbnailValue.trim() });
                                   setEditingThumbnailPostId(null);
-                                  notify('Đã cập nhật ảnh thumbnail bài viết!');
+                                  notify('Đã cập nhật ảnh thumbnail bài viết!');}catch(e){notify((e as Error).message);}
                                 }
                               }}
                               className="px-4 py-2 rounded-xl bg-[#0D7E5E] text-white font-bold cursor-pointer shrink-0"
