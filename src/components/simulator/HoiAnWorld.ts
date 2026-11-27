@@ -650,14 +650,15 @@ export class HoiAnWorld {
   // 2. Sông Hoài River, Embankment, Wooden Boat Pier, Sampans, Hoa Đăng & Opposite An Hội Bank
   private createHoaiRiverAndOppositeBank() {
     // River Stone Embankment with decorative balustrade pillars
-    const embankment = new THREE.Mesh(
-      new THREE.BoxGeometry(140, 2.3, 0.8),
-      new THREE.MeshStandardMaterial({ color: 0x5c5750, roughness: 0.88 })
-    );
-    embankment.position.set(0, -0.35, 16.6);
-    embankment.castShadow = true;
-    embankment.receiveShadow = true;
-    this.scene.add(embankment);
+    // Open only the 2.4m pier entrance; preserve the embankment on both sides.
+    const bankMaterial=new THREE.MeshStandardMaterial({color:0x5c5750,roughness:.88});
+    for(const [left,right] of [[-70,-1.2],[1.2,70]]){
+      const embankment=new THREE.Mesh(new THREE.BoxGeometry(right-left,2.3,.8),bankMaterial);
+      embankment.name='river-embankment';embankment.position.set((left+right)/2,-.35,16.6);
+      embankment.castShadow=true;embankment.receiveShadow=true;this.scene.add(embankment);
+      // Explicit segments are needed: each bank is wider than automatic prop bounds.
+      this.collisionBoxes.push(new THREE.Box3(new THREE.Vector3(left,-1.5,16.2),new THREE.Vector3(right,.8,17)));
+    }
 
     // Stone balustrade posts along riverfront (leave gap around wooden pier x in [-3, 3])
     const postGeo = new THREE.BoxGeometry(0.28, 0.72, 0.28);
@@ -1451,13 +1452,6 @@ export class HoiAnWorld {
         data: { rotY: hut.rotY, availableForPlayer: true },
       });
 
-      // Narrow wooden steps on the existing front approach; no solid invisible hut box.
-      for(let step=0;step<8;step++){
-        const h=(step+1)*1.46/8,z=1.3+(7-step)*.34;
-        const stair=new THREE.Mesh(new THREE.BoxGeometry(1.1,h,.34),this.matBamboo);
-        stair.userData.walkSurface=true;stair.name='hut-access-step';
-        stair.position.set(hut.x+Math.sin(hut.rotY)*z,h/2,hut.z+Math.cos(hut.rotY)*z);stair.rotation.y=hut.rotY;this.scene.add(stair);
-      }
 
     });
 
@@ -1573,6 +1567,7 @@ export class HoiAnWorld {
 
     // Slatted Bamboo Floor Platform
     const floor = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.14, 2.55), this.matBamboo);
+    floor.userData.solidStructure=true;floor.name='hut-floor';
     floor.position.set(0, 1.38, 0);
     floor.castShadow = true;
     floor.receiveShadow = true;
@@ -1591,14 +1586,15 @@ export class HoiAnWorld {
     hutObj.add(backRail);
 
     // Bamboo Entry Ladder (Thang tre) at front (+Z)
-    [-0.6, 0.6].forEach((lx) => {
+    [-0.36, 0.36].forEach((lx) => {
       const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 1.65, 6), this.matBamboo);
       rail.position.set(lx, 0.7, 1.48);
       rail.rotation.x = -0.34;
       hutObj.add(rail);
     });
     for (let r = 0; r < 4; r++) {
-      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.2, 6), this.matBamboo);
+      const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.72, 6), this.matBamboo);
+      rung.userData.solidStructure=true;rung.name='hut-ladder-rung';
       rung.rotation.z = Math.PI / 2;
       rung.position.set(0, 0.25 + r * 0.33, 1.64 - r * 0.11);
       hutObj.add(rung);
@@ -2235,7 +2231,11 @@ export class HoiAnWorld {
     const label=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.7),new THREE.MeshBasicMaterial({map:signTexture('GÓC ẢNH KỶ NIỆM','Đứng tại đây · Bấm máy ảnh / phím P','#315e4b')}));label.position.set(0,2.6,-1.15);booth.add(label);
     const mark=new THREE.Mesh(new THREE.RingGeometry(.35,.4,24),wood);mark.rotation.x=-Math.PI/2;mark.position.y=.02;booth.add(mark);this.scene.add(booth);
     this.interactiveSpots.push({id:'photobooth',type:'info_board',name:'Photobooth · nhấn P hoặc nút máy ảnh để chụp',position:new THREE.Vector3(19,0,5),radius:2,prompt:'[P] Chụp ảnh kỷ niệm với khung dự án'});
-    const ramp=new THREE.Mesh(new THREE.BoxGeometry(2,.08,1.6),wood);ramp.name='lantern-pier-access-ramp';ramp.userData.walkSurface=true;ramp.rotation.x=-Math.atan(.14/1.4);ramp.position.set(0,.07,15.7);this.scene.add(ramp);
+    // Continuous slight descent from promenade top .16 to pier top .14.
+    const length=1,drop=.02,thickness=.08,angle=Math.atan(drop/length);
+    const ramp=new THREE.Mesh(new THREE.BoxGeometry(2,thickness,Math.hypot(length,drop)),wood);
+    ramp.name='lantern-pier-access-ramp';ramp.userData.walkSurface=true;ramp.rotation.x=angle;
+    ramp.position.set(0,.15-thickness/2*Math.cos(angle),16.9-thickness/2*Math.sin(angle));this.scene.add(ramp);
     const markerPost=new THREE.Mesh(new THREE.BoxGeometry(.08,1.1,.08),wood);markerPost.position.set(1.8,.55,15.2);this.scene.add(markerPost);
     const markerBoard=new THREE.Mesh(new THREE.BoxGeometry(1.5,.5,.04),green);markerBoard.position.set(1.8,1.1,15.17);this.scene.add(markerBoard);
     const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.5),new THREE.MeshBasicMaterial({map:signTexture('BẾN THẢ HOA ĐĂNG','Theo lối gỗ phía trước','#315e4b'),side:THREE.DoubleSide}));sign.position.set(1.8,1.1,15.2);this.scene.add(sign);
@@ -2250,7 +2250,7 @@ export class HoiAnWorld {
       for(let p:THREE.Object3D|null=o;p;p=p.parent)if(actors.has(p)||p.userData.kind||p.name==='osm-reference-neighbourhood')return;
       const box=new THREE.Box3().setFromObject(o),size=box.getSize(new THREE.Vector3());
       // Legs, poles, walls, trunks and props; horizontal ground/roof surfaces are not full-volume walls.
-      if(size.y<.25||box.min.y>2.4||box.max.y<.15||size.x>20||size.z>20)return;
+      if((size.y<.25&&!o.userData.solidStructure)||box.min.y>2.4||box.max.y<.15||size.x>20||size.z>20)return;
       o.geometry.computeBoundingBox();this.solidObbs.push({bounds:box,obb:new OBB().fromBox3(o.geometry.boundingBox!).applyMatrix4(o.matrixWorld)});
     });
   }
@@ -2282,16 +2282,13 @@ export class HoiAnWorld {
   }
 
   public getGroundHeight(x: number, z: number): number {
-    for(const seat of this.interactiveSpots){if(seat.type!=='seat')continue;const yaw=Number(seat.data?.rotY||0),dx=x-seat.position.x,dz=z-seat.position.z,lx=dx*Math.cos(yaw)-dz*Math.sin(yaw),lz=dx*Math.sin(yaw)+dz*Math.cos(yaw);
-      if(Math.abs(lx)<1.24&&Math.abs(lz)<1.24)return 1.46;
-      if(Math.abs(lx)<.55&&lz>=1.24&&lz<4.02)return (8-Math.max(0,Math.floor((lz-1.3)/.34)))*1.46/8;
-    }
     if(this.mode==='hoi_an'&&x>=-49&&x<=-35&&z>=-29&&z<=-25)return .375;
     if(this.mode==='hoi_an'&&x>=-48&&x<=-36&&z>=.3&&z<=3.7)return .825;
     if (Math.abs(x) < 3.5 && z < -3.4 && z > -8.6) {
       return 0.6;
     }
-    if(this.mode==='hoi_an'&&Math.abs(x)<1&&z>=15&&z<16.4)return .14*Math.min(1,(z-15)/1.4);
+    if(this.mode==='hoi_an'&&Math.abs(x)<=1&&z>=16.4&&z<=17.4)return .16-(z-16.4)*.02;
+    if(this.mode==='hoi_an'&&Math.abs(x)<=66&&z>=12.2&&z<16.4)return .16;
     if (this.mode === 'hoi_an' && Math.abs(x) <= 2.5 && z >= 16.2 && z <= 21.5) {
       return 0.14;
     }
