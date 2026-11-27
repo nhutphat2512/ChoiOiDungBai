@@ -1,4 +1,4 @@
-import {boothPhoto,PHOTOBOOTH} from './photobooth.ts';
+import {boothPhoto,PHOTOBOOTH,getPhotobooth,isAtPhotobooth} from './photobooth.ts';
 import {AvatarGenderSelector} from './AvatarGenderSelector.tsx';
 import {TouchLook,canStartTouchLook} from './TouchLook.ts';
 import {useApp} from '../../context/AppContext.tsx';
@@ -78,6 +78,8 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showInventoryModal, setShowInventoryModal] = useState(false);
   const [showPhotoModeModal, setShowPhotoModeModal] = useState(false);
+  const photoCaptureBusyRef=useRef(false);
+  const takePhotoRef=useRef<()=>void>(()=>{});
   const [capturedPhotoUrl, setCapturedPhotoUrl] = useState<string | null>(null);
   const [showIntroOverlay, setShowIntroOverlay] = useState(false);
   const [isPhotoShutterFlashed, setIsPhotoShutterFlashed] = useState(false);
@@ -798,7 +800,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     if(blockedInput.current)return;
     if(vehicleRef.current?.active){if(vehicleRef.current.dismount())setRiding(false);else setDialogueData({name:'Xuống xe',text:'Hai bên đang bị chắn. Hãy đưa xe ra chỗ thoáng.'});return;}
     const spot = activeSpotRef.current;
-    if (!spot) return;
+    if (!spot||spot.id==='photobooth') return;
 
     audioManagerRef.current?.playInteraction();
 
@@ -930,7 +932,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
       }
       if (code === 'KeyR') resetCameraBehindPlayer();
       if (code === 'KeyB') setShowInventoryModal((prev) => !prev);
-      if (code === 'KeyP') triggerTakePhotoCapture();
+      if (code === 'KeyP' && !e.repeat) takePhotoRef.current();
       if (code === 'Escape') {
         setDialogueData(null);
         setEnrolling(false);
@@ -1036,6 +1038,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
 
   // Photo Mode Snapshot Capture
   const triggerTakePhotoCapture = async () => {
+    if(photoCaptureBusyRef.current)return;
     audioManagerRef.current?.playCameraShutter();
     playerRef.current?.triggerTakePhoto();
 
@@ -1046,19 +1049,22 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    photoCaptureBusyRef.current=true;
     try {
       const renderer=rendererRef.current,scene=sceneRef.current,camera=cameraRef.current;
       if(!renderer||!scene||!camera||renderer.getContext().isContextLost())throw new Error('WebGL chưa sẵn sàng');
-      const booth=heritageMode==='hoi_an'&&playerRef.current&&!playerRef.current.isSitting&&playerRef.current.position.distanceTo(PHOTOBOOTH.position)<1.5;
+      const booth=playerRef.current&&!riding&&isAtPhotobooth(heritageMode,playerRef.current.position,playerRef.current.isSitting);
       let dataUrl:string;
-      if(booth){const config=await fetch('/api/site-operations',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);const result=await boothPhoto(renderer,scene,playerRef.current!.group,config?.photoboothFrameUrl||PHOTOBOOTH.frame,[playerRef.current!.rig.headGroup,playerRef.current!.rig.neckMesh]);dataUrl=result.url;if(result.warning)window.alert(result.warning);}else dataUrl=capturePhoto(renderer,scene,camera);
+      if(booth){const config=await fetch('/api/site-operations',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);const result=await boothPhoto(renderer,scene,playerRef.current!.group,config?.photoboothFrameUrl||PHOTOBOOTH.frame,[playerRef.current!.rig.headGroup,playerRef.current!.rig.neckMesh],heritageMode,playerRef.current!.rig);dataUrl=result.url;if(result.warning)window.alert(result.warning);}else dataUrl=capturePhoto(renderer,scene,camera);
       setCapturedPhotoUrl(dataUrl);
       setShowPhotoModeModal(true);
       questMgr.completeCurrentQuest(); // Quest 5 complete
     } catch (err) {
       console.warn('Could not export canvas to image', err);window.alert('Không chụp được. Hãy tải lại game và thử lại.');
-    }
+    }finally{photoCaptureBusyRef.current=false;}
   };
+
+  takePhotoRef.current=()=>void triggerTakePhotoCapture();
 
   // Reset Game From Start
   const handleResetGame = () => {
@@ -1306,7 +1312,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
       {!showModeChooser && !isGameActive && !dialogueData && <output className="game-status absolute left-2 top-14 pointer-events-none rounded bg-black/60 px-2 text-xs text-white">{gameTimeStr} · {gameWeatherStr}{settings.showFPS && ` · ${fpsDisplay} FPS`}</output>}
       {showHelp&&<div className="game-help"><p>WASD hoặc cần chạm để di chuyển. Kéo trên cảnh để nhìn. Chòi Du Khách luôn chừa sẵn cho bạn; chọn chòi khác thì NPC nhường chỗ. Bắt đầu → tự xếp chỗ và nhận thẻ → nghe hết hô → xem quân con → báo trúng nếu có trong thẻ.</p><p className="text-xs my-2">{resourceNotice}</p><p className="text-xs">Phông phố phía sau dùng hình dạng đường và nhà từ OSM, thu gọn để dựng cảnh. Sân hội, cửa tiệm và quầy hàng là bố trí hư cấu; không phải bản sao thành phố. Chiều cao nhà không có dữ liệu được minh họa.</p><a className="text-xs underline" href={`/maps/${heritageMode}.json`} download>Tải dữ liệu phông phố · ODbL 1.0</a><div className="flex gap-2 flex-wrap"><button onClick={()=>{setShowInventoryModal(true);setShowHelp(false);}}>Túi đồ</button><button onClick={()=>{setShowComparison(true);setShowHelp(false);}}>Đối chiếu hai map</button>{heritageMode==='hoi_an'&&<button onClick={()=>{leaveGame();playerRef.current?.resetPosition(new THREE.Vector3(0,.14,18));setShowHelp(false);}}>Ra bến thả đèn</button>}</div></div>}
       {!showModeChooser&&!isGameActive&&!enrolling&&!showHelp&&!riding&&!dialogueData&&<button className="game-start" disabled={!resourcesReady} onClick={startRandomGame}>{label('Bắt đầu chơi','Start playing')}</button>}
-      {heritageMode==='hoi_an'&&!isGameActive&&!showModeChooser&&<button className="absolute left-3 top-24 z-20 rounded bg-emerald-950 text-white p-3 text-xs max-w-[40vw]" onClick={()=>{playerRef.current?.resetPosition(PHOTOBOOTH.position.clone());}}>Đến photobooth</button>}
+      {!isGameActive&&!showModeChooser&&<button className="absolute left-3 top-24 z-20 rounded bg-emerald-950 text-white p-3 text-xs max-w-[40vw]" onClick={()=>{playerRef.current?.resetPosition(getPhotobooth(heritageMode).position.clone());}}>Đến photobooth</button>}
       {!showModeChooser&&<div className="absolute left-1 bottom-0 z-40 text-[9px] bg-black/65 text-white rounded px-1"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">ODbL 1.0</a></div>}
       {showModeChooser && (
         <div className="absolute inset-0 z-50 bg-[#0b1712]/95 flex items-center justify-center p-4 overflow-auto">
@@ -1529,7 +1535,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
           </button>
 
           {/* Interact Button [E] */}
-          <button
+          {activeSpot?.id!=='photobooth'&&<button
             onClick={triggerInteraction}
             className={`px-3 h-9 sm:h-10 md:h-11 rounded-xl sm:rounded-2xl flex flex-col items-center justify-center transition shadow-xl active:scale-95 cursor-pointer border ${
               activeSpot
@@ -1540,7 +1546,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
           >
             <span className="font-black text-[11px] sm:text-xs leading-tight">Dùng</span>
             <span className="text-[7px] sm:text-[8px] uppercase font-mono leading-none">E</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -1548,13 +1554,13 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
       {activeSpot && !riding && !isGameActive && !dialogueData && (
         <div className="game-prompt absolute bottom-16 sm:bottom-24 left-1/2 -translate-x-1/2 z-20 pointer-events-auto max-w-[90vw]">
           <button
-            onClick={triggerInteraction}
+            onClick={activeSpot.id==='photobooth'?()=>void triggerTakePhotoCapture():triggerInteraction}
             className="flex items-center gap-2 sm:gap-3 px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-[#22c55e] hover:bg-[#1ea850] text-[#071d11] font-bold text-xs sm:text-sm shadow-[0_8px_24px_rgba(34,197,94,0.4)] border border-emerald-200 transition-transform active:scale-95 cursor-pointer"
           >
             <span className="px-1.5 py-0.5 rounded-md bg-black/20 text-[#071d11] text-[10px] sm:text-xs font-mono font-bold shrink-0">
-              [E]
+              {activeSpot.id==='photobooth'?'[P]':'[E]'}
             </span>
-            <span className="min-w-0">{activeSpot.prompt.replace(/^(Nhấn )?\[E\]\s*/i,'')}</span>
+            <span className="min-w-0">{activeSpot.prompt.replace(/^(Nhấn )?\[EP\]\s*/i,'')}</span>
           </button>
         </div>
       )}

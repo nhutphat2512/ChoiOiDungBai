@@ -1,3 +1,4 @@
+import {getPhotobooth} from './photobooth.ts';
 import {OBB} from 'three/addons/math/OBB.js';
 import {ConceptNpcRig} from './ConceptNpcRig.ts';
 import {LanternGlow} from './LanternGlow.ts';
@@ -478,6 +479,7 @@ export class HoiAnWorld {
       this.createBinhDinhFestivalGround();
       this.createBaiChoiArena();
       this.createBinhDinhFestivalCrowd();
+      this.createVisitorAreas();
       this.updateNeighbourhood=addNeighbourhood(this.scene,this.mode,this.collisionBoxes,this.realisticCrowd,this.interactiveSpots);
       this.occupySeat();
       this.installSolidColliders();
@@ -2225,12 +2227,14 @@ export class HoiAnWorld {
 
   private createVisitorAreas(){
     const wood=new THREE.MeshStandardMaterial({color:0x765b3d,roughness:.85}),green=new THREE.MeshStandardMaterial({color:0x315e4b,roughness:.9});
-    const booth=new THREE.Group();booth.name='hoi-an-photobooth';booth.position.set(19,0,5);
+    const boothConfig=getPhotobooth(this.mode);
+    const booth=new THREE.Group();booth.name=this.mode==='hoi_an'?'hoi-an-photobooth':'binh-dinh-photobooth';booth.position.copy(boothConfig.position);
     for(const x of [-1.5,1.5]){const post=new THREE.Mesh(new THREE.BoxGeometry(.12,2.7,.12),wood);post.position.set(x,1.35,-1.2);booth.add(post);}
     const back=new THREE.Mesh(new THREE.BoxGeometry(3,2.3,.1),green);back.position.set(0,1.2,-1.25);booth.add(back);
-    const label=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.7),new THREE.MeshBasicMaterial({map:signTexture('GÓC ẢNH KỶ NIỆM','Đứng tại đây · Bấm máy ảnh / phím P','#315e4b')}));label.position.set(0,2.6,-1.15);booth.add(label);
+    const label=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.7),new THREE.MeshBasicMaterial({map:signTexture('GÓC ẢNH KỶ NIỆM','NHẤN P ĐỂ CHỤP · HOẶC CHẠM NÚT CHỤP ẢNH','#315e4b')}));label.position.set(0,2.6,-1.15);booth.add(label);
     const mark=new THREE.Mesh(new THREE.RingGeometry(.35,.4,24),wood);mark.rotation.x=-Math.PI/2;mark.position.y=.02;booth.add(mark);this.scene.add(booth);
-    this.interactiveSpots.push({id:'photobooth',type:'info_board',name:'Photobooth · nhấn P hoặc nút máy ảnh để chụp',position:new THREE.Vector3(19,0,5),radius:2,prompt:'[P] Chụp ảnh kỷ niệm với khung dự án'});
+    this.interactiveSpots.push({id:'photobooth',type:'landmark',name:'Photobooth',position:boothConfig.position.clone(),radius:2,prompt:'[P] Chụp ảnh · Vẫy chào kỷ niệm'});
+    if(this.mode!=='hoi_an')return;
     // Continuous slight descent from promenade top .16 to pier top .14.
     const length=1,drop=.02,thickness=.08,angle=Math.atan(drop/length);
     const ramp=new THREE.Mesh(new THREE.BoxGeometry(2,thickness,Math.hypot(length,drop)),wood);

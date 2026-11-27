@@ -87,7 +87,10 @@ export class PlayerController {
   }
 
   public triggerTakePhoto(durationSec: number = 2.0) {
-    this.photoTimer = durationSec;
+    this.photoTimer = 0;
+    this.waveTimer = durationSec;
+    this.currentAction='wave';
+    this.rig.applyPose('wave',.25,this.isGrounded);
   }
 
   public resetPosition(spawnPos?: THREE.Vector3) {
