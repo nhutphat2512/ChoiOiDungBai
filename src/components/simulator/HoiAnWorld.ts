@@ -1,3 +1,4 @@
+import {addWorldExtensions} from './WorldExtensions.ts';
 import {getPhotobooth} from './photobooth.ts';
 import {OBB} from 'three/addons/math/OBB.js';
 import {ConceptNpcRig} from './ConceptNpcRig.ts';
@@ -28,7 +29,7 @@ import type { HeritageMode } from './HeritageModes.ts';
 
 export interface InteractiveSpot {
   id: string;
-  type: 'bai_choi_entrance' | 'seat' | 'npc' | 'info_board' | 'boat' | 'tea_stall' | 'landmark' | 'vehicle';
+  type: 'bai_choi_entrance' | 'seat' | 'npc' | 'info_board' | 'boat' | 'landmark' | 'vehicle';
   position: THREE.Vector3;
   name: string;
   prompt: string;
@@ -101,27 +102,6 @@ export class HoiAnWorld {
     }
   }
   public setFestivalState(status: string) { this.festivalState = status;if(status==='idle'){this.clearRewardPresentation();this.occupySeat();this.stageCards?.reset();this.festivalPresentation?.clear();} }
-  private removeStreetProp(name:string){const old=this.scene.getObjectByName(name);old?.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});old?.removeFromParent();}
-  public setDeliveryMarker(position?:THREE.Vector3){
-    this.removeStreetProp('delivery-marker');if(!position)return;
-    const marker=new THREE.Mesh(new THREE.ConeGeometry(.35,.7,12),new THREE.MeshBasicMaterial({color:0x39baff}));marker.name='delivery-marker';marker.rotation.z=Math.PI;marker.position.copy(position).add(new THREE.Vector3(0,3,0));this.scene.add(marker);
-  }
-  public showCraftLantern(position:THREE.Vector3,color:string,step:number){
-    this.removeStreetProp('craft-workbench');const root=new THREE.Group();root.name='craft-workbench';root.position.copy(position).add(new THREE.Vector3(.6,0,0));this.scene.add(root);
-    const wood=new THREE.MeshStandardMaterial({color:0x8b6440}),paper=new THREE.MeshStandardMaterial({color,side:THREE.DoubleSide});
-    const table=new THREE.Mesh(new THREE.BoxGeometry(.7,.06,.6),wood);table.position.y=.7;root.add(table);
-    for(const x of [-.27,.27])for(const z of [-.22,.22]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.04,.7,.04),wood);leg.position.set(x,.35,z);root.add(leg);}
-    const sheet=new THREE.Mesh(new THREE.CircleGeometry(.2,6),paper);sheet.rotation.x=-Math.PI/2;sheet.position.y=.74;root.add(sheet);
-    if(step>=2)for(let i=0;i<6;i++){const petal=new THREE.Mesh(new THREE.ConeGeometry(.09,.2,3,1,true),paper);petal.position.set(Math.cos(i*Math.PI/3)*.13,.82,Math.sin(i*Math.PI/3)*.13);root.add(petal);}
-    if(step===3){const candle=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.07,8),new THREE.MeshBasicMaterial({color:0xffda77}));candle.position.y=.79;root.add(candle);}
-  }
-  public serveAtShop(position:THREE.Vector3){
-    const vendor=this.realisticCrowd.filter(n=>n.role==='static_vendor').sort((a,b)=>a.basePos.distanceToSquared(position)-b.basePos.distanceToSquared(position))[0];
-    if(vendor){vendor.idleAction='wave';vendor.pauseTimer=3;}
-    let cup=this.scene.getObjectByName('served-drink');
-    if(!cup){cup=new THREE.Mesh(new THREE.CylinderGeometry(.065,.05,.15,12),new THREE.MeshStandardMaterial({color:0xf1dfbd}));cup.name='served-drink';this.scene.add(cup);}
-    if(vendor){cup.removeFromParent();vendor.rig.rightForearm.add(cup);cup.position.set(0,-.3,.025);}else{cup.position.copy(position);cup.position.y+=.85;}
-  }
   public occupySeat(position?:THREE.Vector3){
     const reserved=this.interactiveSpots.find(s=>s.type==='seat'&&s.name.includes('Du Khách'));
     position ??=reserved?.position;
@@ -481,6 +461,7 @@ export class HoiAnWorld {
       this.createBinhDinhFestivalCrowd();
       this.createVisitorAreas();
       this.updateNeighbourhood=addNeighbourhood(this.scene,this.mode,this.collisionBoxes,this.realisticCrowd,this.interactiveSpots);
+      addWorldExtensions(this.scene,this.mode,this.collisionBoxes,this.realisticCrowd);
       this.occupySeat();
       this.installSolidColliders();
     this.applyFrustumCullingOptimization();
@@ -497,6 +478,7 @@ export class HoiAnWorld {
     this.createStreetPropsAndTeaStall();
     this.createVisitorAreas();
     this.updateNeighbourhood=addNeighbourhood(this.scene,this.mode,this.collisionBoxes,this.realisticCrowd,this.interactiveSpots);
+    addWorldExtensions(this.scene,this.mode,this.collisionBoxes,this.realisticCrowd);
     this.occupySeat();
     this.installSolidColliders();
     this.applyFrustumCullingOptimization();
@@ -957,7 +939,7 @@ export class HoiAnWorld {
     const houseConfigs = [
       { w: 9.2, h: 6.4, twoStorey: true, wallIdx: 0, sign: 'Tiệm Đèn Lồng', hasAlleyAfter: false },
       { w: 8.4, h: 4.8, twoStorey: false, wallIdx: 1, sign: 'Gốm Thanh Hà', hasAlleyAfter: true },
-      { w: 10.0, h: 6.8, twoStorey: true, wallIdx: 2, sign: 'Nước Mót Hội An', hasAlleyAfter: false },
+      { w: 10.0, h: 6.8, twoStorey: true, wallIdx: 2, sign: 'Tiệm Vải Hội An', hasAlleyAfter: false },
       { w: 8.8, h: 6.3, twoStorey: true, wallIdx: 0, sign: 'Cà Phê Phố Cổ', hasAlleyAfter: false },
       { w: 9.5, h: 6.9, twoStorey: true, wallIdx: 1, sign: 'Hội Quán Bài Chòi', hasAlleyAfter: true },
       { w: 8.6, h: 4.9, twoStorey: false, wallIdx: 2, sign: 'Tranh Lụa Hội An', hasAlleyAfter: false },
@@ -1160,7 +1142,7 @@ export class HoiAnWorld {
     const stoneMat = new THREE.MeshStandardMaterial({ color: 0x7a746a, roughness: 0.9 });
     [-4.8, 4.8].forEach((px) => {
       const pier = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 4.8), stoneMat);
-      pier.position.set(px, -0.1, 0);
+      pier.position.set(px, -.625, 0);
       pier.castShadow = true;
       pier.receiveShadow = true;
       bridge.add(pier);
@@ -1169,6 +1151,7 @@ export class HoiAnWorld {
     // Arched Wooden Bridge Deck
     const deck = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.35, 4.2), this.matDarkWood);
     deck.position.set(0, 0.65, 0);
+    deck.userData.walkSurface=true; // Height query supplies the continuous deck and access ramps.
     deck.castShadow = true;
     deck.receiveShadow = true;
     bridge.add(deck);
@@ -1208,6 +1191,13 @@ export class HoiAnWorld {
     this.addSilkLantern(bridge, 5.2, 2.6, 1.8, 0xff4400, 0.28);
     this.addSilkLantern(bridge, 5.2, 2.6, -1.8, 0xff4400, 0.28);
 
+    bridge.name='covered-bridge';
+    for(const side of [-1,1]){
+      const run=3.3,rise=.825,thickness=.12,angle=-side*Math.atan(rise/run),midX=-42+side*(5.8+run/2);
+      const ramp=new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(run,rise),thickness,3.2),this.matDarkWood);
+      ramp.name='covered-bridge-access-ramp';ramp.userData.walkSurface=true;ramp.rotation.z=angle;
+      ramp.position.set(midX+thickness/2*Math.sin(angle),rise/2-thickness/2*Math.cos(angle),2);this.scene.add(ramp);
+    }
     this.scene.add(bridge);
 
     this.collisionBoxes.push(
@@ -1946,21 +1936,7 @@ export class HoiAnWorld {
         shoulder: 0.95,
         role: 'walker',
       },
-      {
-        x: -16.8,
-        z: -7.4,
-        name: 'Cô Chủ Quán Nước Mót',
-        skin: 0xe2a780,
-        shirt: 0x166534,
-        pants: 0x1e293b,
-        hair: 0x161210,
-        hairStyle: 'low_bun',
-        outfitStyle: 'ao_ba_ba',
-        scarf: 0xfef08a,
-        scale: 0.95,
-        shoulder: 0.93,
-        role: 'static_vendor',
-      },
+
     ];
 
     crowdConfigs.forEach((cfg, idx) => {
@@ -2010,33 +1986,8 @@ export class HoiAnWorld {
     });
   }
 
-  // 9. Street Props: Nước Mót Herbal Tea Cart, Cyclo, UNESCO Stele & Benches
+  // 9. Street Props: Cyclo, UNESCO Stele & Benches
   private createStreetPropsAndTeaStall() {
-    // Quán Nước Mót Herbal Tea Stall near shophouse #3
-    const teaStall = new THREE.Group();
-    teaStall.position.set(-16.8, 0, -6.2);
-    const cartBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.95, 1.0), this.matWarmWood);
-    cartBody.position.y = 0.48;
-    cartBody.castShadow = true;
-    teaStall.add(cartBody);
-
-    const jarMat = new THREE.MeshStandardMaterial({ color: 0x0d7e5e, roughness: 0.35 });
-    [-0.55, 0, 0.55].forEach((jx) => {
-      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.34, 10), jarMat);
-      jar.position.set(jx, 1.12, 0);
-      teaStall.add(jar);
-    });
-    this.scene.add(teaStall);
-
-    this.interactiveSpots.push({
-      id: 'nuoc_mot_stall',
-      type: 'tea_stall',
-      position: new THREE.Vector3(-16.8, 0, -4.8),
-      name: 'Quán Nước Mót Thảo Mộc Hội An',
-      prompt: 'Nhấn [E] thưởng thức ly nước Mót sả chanh hoa sen',
-      radius: 2.6,
-    });
-
     // Multi-part Hoi An Cyclo (Xích lô)
     const cyclo = new THREE.Group();
     cyclo.position.set(-21, 0, 8.5);
@@ -2287,7 +2238,11 @@ export class HoiAnWorld {
 
   public getGroundHeight(x: number, z: number): number {
     if(this.mode==='hoi_an'&&x>=-49&&x<=-35&&z>=-29&&z<=-25)return .375;
-    if(this.mode==='hoi_an'&&x>=-48&&x<=-36&&z>=.3&&z<=3.7)return .825;
+    if(this.mode==='hoi_an'&&z>=.3&&z<=3.7){
+      if(x>=-51.1&&x< -47.8)return (x+51.1)*.825/3.3;
+      if(x>=-47.8&&x<=-36.2)return .825;
+      if(x> -36.2&&x<=-32.9)return (-32.9-x)*.825/3.3;
+    }
     if (Math.abs(x) < 3.5 && z < -3.4 && z > -8.6) {
       return 0.6;
     }

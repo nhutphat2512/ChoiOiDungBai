@@ -5,8 +5,6 @@ import {TouchLook,canStartTouchLook} from './TouchLook.ts';
 import {useApp} from '../../context/AppContext.tsx';
 import {lightingHour,PresentationLighting} from './PresentationLighting.ts';
 import {VehicleController} from './VehicleController.ts';
-import {ShopActivities} from './ShopActivities.tsx';
-import {initialStreetProgress,streetActivity,type StreetAction} from './StreetActivities.ts';
 import {CARD_DRAW_SECONDS} from './StageCardRoutine.ts';
 import {capturePhoto} from './capturePhoto.ts';
 import {FestivalHUD} from './FestivalHUD.tsx';
@@ -111,10 +109,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
   const [dialogueData, setDialogueData] = useState<{
     name: string;
     text: string;
-    shop?: InteractiveSpot;
   } | null>(null);
-  const redeemedCodes=useRef(new Set<string>());
-  const [streetProgress,setStreetProgress]=useState(initialStreetProgress);
 
   const [heritageMode, setHeritageMode] = useState<HeritageMode>('hoi_an');
   const [showModeChooser, setShowModeChooser] = useState(true);
@@ -386,7 +381,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     }
     renderer.setPixelRatio(initialDpr);
     renderer.shadowMap.enabled = !isSoftwareGl && !isMobile && settingsRef.current.graphicsQuality !== 'low';
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.14;
     rendererRef.current = renderer;
@@ -808,8 +803,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     if(spot.type==='info_board'){
       setDialogueData({name:'Nghệ thuật Bài Chòi Trung Bộ Việt Nam',text:'Bài Chòi kết hợp âm nhạc, thơ ca, diễn xuất và trò chơi dân gian. Trong hội chơi, người Hiệu hô câu thai để người dự hội lắng nghe và đối chiếu quân bài. Năm 2017, UNESCO ghi danh nghệ thuật Bài Chòi Trung Bộ Việt Nam vào Danh sách Di sản văn hóa phi vật thể đại diện của nhân loại.'});
     } else if(spot.type==='vehicle'){const vehicle=worldRef.current?.scene.getObjectByProperty('uuid',String(spot.data?.vehicleId));if(vehicle&&vehicleRef.current?.mount(vehicle)){canvasRef.current?.focus({preventScroll:true});setRiding(true);settingsMgr.updateSetting('cameraMode','3rd');cameraOrbit.current.yaw=vehicle.rotation.y;}} else if (spot.type==='boat') {
-      const result=worldRef.current?.releaseFestivalLantern(playerRef.current!.position);setDialogueData({name:'Thả đèn trên sông Hoài',text:result?'Đèn đã được thả xuống nước. Bạn có thể nhìn theo dòng trôi.':'Đến bến thuyền gần sông rồi thả đèn.'});
-    } else if(spot.type==='tea_stall'){setDialogueData({name:spot.name,text:'Ghé nghỉ chân, làm đèn giấy hoặc giúp quán giao hàng nhé.',shop:spot});
+      const result=worldRef.current?.releaseFestivalLantern(playerRef.current!.position);if(result)audioManagerRef.current?.playLanternRelease();setDialogueData({name:'Thả đèn trên sông Hoài',text:result?'Đèn đã được thả xuống nước. Bạn có thể nhìn theo dòng trôi.':'Đến bến thuyền gần sông rồi thả đèn.'});
     } else if (spot.type === 'bai_choi_entrance' || spot.type==='seat') {
       if (!gameEngineRef.current) return;
       if(spot.type==='seat'&&spot.data?.availableForPlayer)joinSeatRef.current(spot);else setEnrolling(true);
@@ -823,7 +817,6 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
         'Cặp đôi tản bộ': '“Tụi mình vừa ghé qua hội Bài Chòi nghe anh Hiệu hô vui ghê, tí nữa phải ghé lại xem tiếp mới được.”',
         'Nhiếp ảnh gia phố cổ': '“Ánh sáng buổi sớm bên bến thuyền sông Hoài là góc chụp tuyệt nhất. Bạn thử dùng phím [P] chụp một tấm xem sao!”',
         'Người dân địa phương': '“Chào bạn đến Hội An! Đừng quên ghé chòi tre ven sông chơi Bài Chòi lấy may mắn đầu năm nhé!”',
-        'Gánh hàng rong phố Hội': '“Mời quý khách thưởng thức ly nước mót sen thanh mát, thơm ngát thảo mộc phố cổ!”',
       };
       setDialogueData({
         name: spot.name,
@@ -1181,18 +1174,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
     }
   };
 
-  const handleStreetAction=(action:StreetAction)=>{
-    const next=streetActivity(streetProgress,action);setStreetProgress(next);
-    if(action.type==='take'){worldRef.current?.setDeliveryMarker(new THREE.Vector3(...action.target.position));playerRef.current?.rig.setParcel(true);}
-    if(action.type==='cancel'||(action.type==='deliver'&&!next.delivery)){worldRef.current?.setDeliveryMarker();playerRef.current?.rig.setParcel(false);}
-    if(action.type==='water'||action.type==='drink'){
-      if(dialogueData?.shop)worldRef.current?.serveAtShop(dialogueData.shop.position);
-      if(action.type==='drink'&&streetProgress.water)setDialogueData(d=>d?{...d,text:'Bạn đã uống một ly nước. Có thể tiếp tục dạo phố hoặc vào hội.'}:d);
-    }
-    if(action.type==='craft'&&dialogueData?.shop)worldRef.current?.showCraftLantern(dialogueData.shop.position,streetProgress.color,next.craftStep||3);
-  };
   const changeHeritageMode = (nextMode: HeritageMode) => {
-    setStreetProgress(s=>streetActivity(s,{type:'cancel'}));
     openingRef.current=false;setOpening(false);
     callEpochRef.current++;if(revealTimerRef.current!==null)window.clearTimeout(revealTimerRef.current);
     setIsGameActive(false);
@@ -1584,7 +1566,7 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
             <p className="text-stone-200 text-sm sm:text-base italic leading-relaxed">
               {dialogueData.text}
             </p>
-            {dialogueData.shop&&<ShopActivities state={streetProgress} shopId={dialogueData.shop.id} target={(()=>{const spot=worldRef.current?.interactiveSpots.find(s=>s.type==='tea_stall'&&s.id!==dialogueData.shop!.id&&s.position.distanceTo(dialogueData.shop!.position)>8);return spot?{id:spot.id,name:spot.name,position:[spot.position.x,spot.position.y,spot.position.z] as [number,number,number]}:undefined;})()} onAction={handleStreetAction} onClose={()=>setDialogueData(null)}/>}
+
           </div>
         </div>
       )}
@@ -1597,27 +1579,16 @@ export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = ({
         onResetGame={handleResetGame}
         onToggleFullscreen={toggleFullscreen}
         isFullscreen={isFullscreen}
-        onRedeemLantern={code=>{
-          if(redeemedCodes.current.has(code)) return false;
-          redeemedCodes.current.add(code);
-          setStreetProgress(s=>({...s,lanterns:s.lanterns+1,lanternColors:[...s.lanternColors,'#e5ab49']}));
-          return true;
-        }}
         onPlayIntro={() => setShowIntroOverlay(true)}
       />
 
       {/* Inventory Modal (Backpack / Túi đồ · B) */}
       <InventoryModal
+        mode={heritageMode}
         isOpen={showInventoryModal}
         onClose={() => setShowInventoryModal(false)}
-        extraItems={[{id:'street-water',name:'Nước từ cửa hàng',category:'Dạo phố',description:'Nước đã nhận khi ghé quán.',quantity:streetProgress.water,code:'NƯỚC',actionName:'Uống một ly'},{id:'crafted-lantern',name:'Đèn giấy bạn đã làm',category:'Dạo phố',description:'Mang ra bến sông Hội An để thả.',quantity:streetProgress.lanterns,code:'ĐÈN',actionName:'Thả đèn đã làm'}]}
         onUseItem={(itemId) => {
-          if(itemId==='street-water'){handleStreetAction({type:'drink'});}
-          else if(itemId==='crafted-lantern'){
-            if(streetProgress.lanterns&&playerRef.current&&worldRef.current?.releaseFestivalLantern(playerRef.current.position,Number.parseInt(streetProgress.lanternColors[0].slice(1),16))){audioManagerRef.current?.playLanternRelease();setStreetProgress(s=>streetActivity(s,{type:'release'}));setShowInventoryModal(false);}
-            else {setShowInventoryModal(false);setDialogueData({name:'Đèn bạn đã làm',text:'Hãy mang đèn tới bến sông Hội An. Có thể đi tới bến từ mục Hướng dẫn.'});}
-          }
-          else if (itemId === 'bai_choi_cards') {
+          if (itemId === 'bai_choi_cards') {
             setShowInventoryModal(false);
             setEnrolling(true);
           } else if (itemId === 'vintage_camera') {

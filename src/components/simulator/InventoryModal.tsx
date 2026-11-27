@@ -18,6 +18,7 @@ export interface InventoryItem {
 }
 
 interface InventoryModalProps {
+  mode?:"hoi_an"|"binh_dinh";
   isOpen: boolean;
   onClose: () => void;
   onUseItem?: (itemId: string) => void;
@@ -74,6 +75,7 @@ export const INVENTORY_ITEMS: InventoryItem[] = [
 ];
 
 export const InventoryModal: React.FC<InventoryModalProps> = ({
+  mode="hoi_an",
   isOpen,
   onClose,
   onUseItem,
@@ -102,7 +104,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
 
         {/* Item List */}
         <div className="flex-1 overflow-y-auto p-6 space-y-3 max-h-[65vh]">
-          {[...extraItems,...INVENTORY_ITEMS].map((item) => (
+          {[...extraItems,...INVENTORY_ITEMS.filter(item=>mode==='hoi_an'||item.id!=='flower_lantern')].map((item) => (
             <div
               key={item.id}
               className="p-3.5 bg-[#12241b] border border-[#1d3d2a] rounded-xl flex items-center gap-4 hover:border-[#22c55e]/50 transition"

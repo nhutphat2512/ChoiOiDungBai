@@ -24,7 +24,6 @@ interface SettingsModalProps {
   onToggleFullscreen: () => void;
   isFullscreen: boolean;
   onPlayIntro: () => void;
-  onRedeemLantern: (code:string)=>boolean;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -34,7 +33,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleFullscreen,
   isFullscreen,
   onPlayIntro,
-  onRedeemLantern,
 }) => {
   const settingsMgr = SettingsManager.getInstance();
   const [settings, setSettings] = useState<GameSettings>(settingsMgr.getSettings());
@@ -45,9 +43,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   // Sub-dialogs
   const [showHistory, setShowHistory] = useState(false);
-  const [showGiftcode, setShowGiftcode] = useState(false);
-  const [giftcodeValue, setGiftcodeValue] = useState('');
-  const [giftcodeMsg, setGiftcodeMsg] = useState('');
   const [showAudioSliders, setShowAudioSliders] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
 
@@ -58,14 +53,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setSettings(settingsMgr.getSettings());
   };
 
-  const handleApplyGiftcode = () => {
-    const code = giftcodeValue.trim().toUpperCase();
-    if (code === 'HOIAN2026' || code === 'BAICHOI' || code === 'CHOIOI') {
-      setGiftcodeMsg(onRedeemLantern(code)?'Đã thêm một đèn hoa đăng vào túi.':'Bạn đã nhận quà từ mã này trong phiên chơi.');
-    } else {
-      setGiftcodeMsg('Mã quà tặng không hợp lệ hoặc đã hết lượt.');
-    }
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75">
@@ -118,130 +105,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               className="px-4 py-2 bg-[#142d20] hover:bg-[#1b3d2b] text-white border border-[#235036] rounded-xl font-medium text-xs transition cursor-pointer"
             >
               Đổi thiết bị
-            </button>
-          </div>
-
-          {/* Card: Giftcode */}
-          <div className="pt-4 flex items-center justify-between">
-            <div>
-              <div className="font-semibold text-white">Giftcode</div>
-              <div className="text-xs text-[#8ca395]">Đổi mã lấy quà lưu niệm hoặc đèn hoa đăng</div>
-            </div>
-            <button
-              onClick={() => setShowGiftcode(true)}
-              className="px-4 py-2 bg-[#22c55e] hover:bg-[#1ea850] text-[#071d11] font-bold rounded-xl text-xs transition shadow-lg shadow-green-950/40 cursor-pointer"
-            >
-              Nhập Giftcode
-            </button>
-          </div>
-
-          {/* Card: Intro / Prologue */}
-          <div className="pt-4 flex items-center justify-between">
-            <div>
-              <div className="font-semibold text-white">Đoạn mở đầu</div>
-              <div className="text-xs text-[#8ca395]">Giới thiệu không gian Hội An & Bài Chòi</div>
-            </div>
-            <button
-              onClick={() => {
-                onClose();
-                onPlayIntro();
-              }}
-              className="px-4 py-2 bg-[#142d20] hover:bg-[#1b3d2b] text-neutral-200 border border-[#235036] rounded-xl font-medium text-xs transition cursor-pointer"
-            >
-              Xem intro
-            </button>
-          </div>
-
-          {/* Card: Audio Sliders Trigger */}
-          <div className="pt-4 flex items-center justify-between">
-            <div>
-              <div className="font-semibold text-white">Âm thanh</div>
-              <div className="text-xs text-[#8ca395]">Nhạc nền, hiệu ứng, và giọng hô hát Bài Chòi</div>
-            </div>
-            <button
-              onClick={() => setShowAudioSliders(!showAudioSliders)}
-              className="px-4 py-2 bg-[#142d20] hover:bg-[#1b3d2b] text-[#22c55e] border border-[#235036] rounded-xl font-medium text-xs transition cursor-pointer"
-            >
-              {showAudioSliders ? 'Thu gọn' : 'Chỉnh âm lượng'}
-            </button>
-          </div>
-
-          {/* Detailed Audio Sliders Drawer */}
-          {showAudioSliders && (
-            <div className="p-4 bg-[#09140f] rounded-xl border border-[#1b3829] space-y-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[#a8c2b3]">Bật/Tắt toàn bộ âm thanh:</span>
-                <input
-                  type="checkbox"
-                  checked={!settings.isMuted}
-                  onChange={(e) => update('isMuted', !e.target.checked)}
-                  className="w-4 h-4 accent-[#22c55e] rounded"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs text-[#a8c2b3] mb-1">
-                  <span>Âm lượng tổng (Master):</span>
-                  <span className="font-semibold text-[#22c55e]">{settings.masterVolume}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={settings.masterVolume}
-                  onChange={(e) => update('masterVolume', parseInt(e.target.value, 10))}
-                  className="w-full h-1.5 bg-[#173022] rounded-lg accent-[#22c55e] cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs text-[#a8c2b3] mb-1">
-                  <span>Nhạc nền & Tiếng gió ven sông:</span>
-                  <span className="font-semibold text-[#22c55e]">{settings.musicVolume}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={settings.musicVolume}
-                  onChange={(e) => update('musicVolume', parseInt(e.target.value, 10))}
-                  className="w-full h-1.5 bg-[#173022] rounded-lg accent-[#22c55e] cursor-pointer"
-                />
-              </div>
-
-              <div>
-                <div className="flex justify-between text-xs text-[#a8c2b3] mb-1">
-                  <span>Giọng hô Bài Chòi & Hiệu ứng mõ trống:</span>
-                  <span className="font-semibold text-[#22c55e]">{settings.sfxVolume}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={settings.sfxVolume}
-                  onChange={(e) => update('sfxVolume', parseInt(e.target.value, 10))}
-                  className="w-full h-1.5 bg-[#173022] rounded-lg accent-[#22c55e] cursor-pointer"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Card: Reset / Play From Start */}
-          <div className="pt-4 flex items-center justify-between">
-            <div>
-              <div className="font-semibold text-white">Chơi lại từ đầu</div>
-              <div className="text-xs text-[#8ca395]">Đặt lại vị trí, nhiệm vụ và hồ sơ khám phá</div>
-            </div>
-            <button
-              onClick={() => {
-                if (window.confirm('Bạn có chắc chắn muốn chơi lại từ đầu? Toàn bộ tiến trình sẽ được đặt lại.')) {
-                  onResetGame();
-                  onClose();
-                }
-              }}
-              className="px-4 py-2 bg-[#2d1717] hover:bg-[#3f1e1e] text-[#f87171] border border-[#522525] rounded-xl font-medium text-xs transition cursor-pointer"
-            >
-              Chơi lại từ đầu
             </button>
           </div>
 
@@ -520,46 +383,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
       )}
 
-      {/* Submodal: Giftcode */}
-      {showGiftcode && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/80">
-          <div className="w-full max-w-md bg-[#0f1f18] border border-[#1e422f] rounded-2xl p-6 text-[#e2f0e8] space-y-4">
-            <div className="flex justify-between items-center border-b border-[#1f3f2e] pb-3">
-              <h3 className="font-bold text-lg text-white">Nhập Giftcode</h3>
-              <button onClick={() => setShowGiftcode(false)} className="text-gray-400 hover:text-white text-xs cursor-pointer">Đóng</button>
-            </div>
-            <p className="text-xs text-gray-300">
-              Nhập mã quà tặng của bạn để nhận vật phẩm đặc biệt trong game (Thử mã: <code className="text-[#22c55e] font-bold">HOIAN2026</code> hoặc <code className="text-[#22c55e] font-bold">BAICHOI</code>).
-            </p>
-            <input
-              type="text"
-              value={giftcodeValue}
-              onChange={(e) => setGiftcodeValue(e.target.value)}
-              placeholder="VD: HOIAN2026"
-              className="w-full px-4 py-2.5 bg-[#14281f] border border-[#234d35] rounded-xl text-white outline-none focus:border-[#22c55e] text-center font-bold tracking-widest uppercase text-sm"
-            />
-            {giftcodeMsg && (
-              <div className="text-xs p-2.5 bg-[#173024] rounded-lg text-center font-medium">
-                {giftcodeMsg}
-              </div>
-            )}
-            <div className="flex gap-2">
-              <button
-                onClick={() => setShowGiftcode(false)}
-                className="flex-1 py-2.5 bg-[#1a3327] text-gray-300 font-medium rounded-xl text-xs hover:bg-[#204031]"
-              >
-                Hủy
-              </button>
-              <button
-                onClick={handleApplyGiftcode}
-                className="flex-1 py-2.5 bg-[#22c55e] text-[#071d11] font-bold rounded-xl text-xs hover:bg-[#1ea850]"
-              >
-                Kích hoạt
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Submodal: Guide */}
       {showGuide && (

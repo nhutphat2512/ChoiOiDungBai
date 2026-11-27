@@ -492,10 +492,7 @@ export function createHandPlaqueBacking():THREE.Mesh {
 export class HumanoidRig {
   private heldPlaque:THREE.Group|null=null;
   private plaqueVersion=0;
-  public setParcel(carry:boolean){
-    const old=this.group.getObjectByName('delivery-parcel') as THREE.Mesh|undefined;if(old){old.geometry.dispose();(old.material as THREE.Material).dispose();old.removeFromParent();}
-    if(carry){const box=new THREE.Mesh(new THREE.BoxGeometry(.22,.16,.18),new THREE.MeshStandardMaterial({color:0xb99260}));box.name='delivery-parcel';box.position.set(0,-.31,.02);this.rightForearm.add(box);}
-  }
+
   public setHeldPlaque(url?:string) {this.setHeldCards(url?[url]:[]);}
   public setHeldCards(urls:string[],faceAudience=false) {
     const version=++this.plaqueVersion;

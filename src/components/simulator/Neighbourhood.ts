@@ -36,7 +36,7 @@ export function addNeighbourhood(scene:THREE.Scene,mode:'hoi_an'|'binh_dinh',col
    box(root,1.8,.12,.5,x+3,.5,-48.5,0x79563c);
    for(const dx of [-.65,.65])box(root,.1,.5,.4,x+3+dx,.25,-48.5,0x41534b);
  }
- const names=['TẠP HÓA','CÀ PHÊ','BÁNH MÌ','QUÁN NƯỚC','SỬA XE','TRÁI CÂY'];
+ const names=['TẠP HÓA','CÀ PHÊ','BÁNH MÌ','TIỆM VẢI','SỬA XE','TRÁI CÂY'];
  const places=bd?[[-22,-25,0],[-14,-25,0],[-6,-25,0],[2,-25,0],[10,-25,0],[28,-19,-Math.PI/2],[28,-9,-Math.PI/2],[28,2,-Math.PI/2],[28,12,-Math.PI/2]]:[[43,-5,-Math.PI/2],[43,5,-Math.PI/2],[43,15,-Math.PI/2]];
  // More frontage outside the festival lanes; all shop names are fictional.
  if(bd)places.push(...[-22,-14,-6,2,10].map(x=>[x,28,Math.PI]));
@@ -57,12 +57,13 @@ export function addNeighbourhood(scene:THREE.Scene,mode:'hoi_an'|'binh_dinh',col
    const door=house.localToWorld(new THREE.Vector3(0,0,4.8));
    const rig=new ConceptNpcRig({gender:i%2?'female':'male',hairStyle:i%2?'low_bun':'short_part',shirtHex:0xc8a173,outfitStyle:'ao_ba_ba',prop:'none'});rig.group.position.copy(door);rig.group.rotation.y=yaw;root.add(rig.group);
    crowd.push({rig,group:rig.group,basePos:door.clone(),targetPos:door.clone(),walkSpeed:0,animTime:i,yaw,name:'Chủ cửa hàng',role:'static_vendor',idleAction:'idle',pauseTimer:0});
-   spots.push({id:`shop-${i}`,type:'tea_stall',name:names[i%6],position:door.clone().add(new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw))),radius:2,prompt:'[E] Ghé cửa hàng',data:{service:'refreshment'}});
+
   }
  });
  // Small active stalls remain outside the central festival floor.
  const stalls=bd?[[-18,12],[-18,4],[-18,-4]]:[[-24,11],[24,10],[29,10]];
  stalls.forEach(([x,z],i)=>{
+  if(i===0)return; // Former drink-only activity stall removed.
   const stall=new THREE.Group();stall.position.set(x,0,z);root.add(stall);
   box(stall,2.3,.75,1.1,0,.4,0,0x8f6942);box(stall,2.8,.13,1.7,0,2.1,0,[0xad593f,0x3c8071,0xe2b85d][i]);
   for(const sx of [-1.2,1.2])box(stall,.06,2.1,.06,sx,1.05,0,0x675943);
@@ -71,7 +72,7 @@ export function addNeighbourhood(scene:THREE.Scene,mode:'hoi_an'|'binh_dinh',col
   stall.updateMatrixWorld(true);collisions.push(new THREE.Box3().setFromObject(stall));
   const rig=new ConceptNpcRig({gender:i%2?'female':'male',hairStyle:i%2?'low_bun':'short_part',shirtHex:[0xc68c70,0x84ad99,0xc1b083][i],outfitStyle:'ao_ba_ba',prop:'none',seed:200+i});rig.group.position.set(x,0,z-.9);root.add(rig.group);
   crowd.push({rig,group:rig.group,basePos:rig.group.position.clone(),targetPos:rig.group.position.clone(),walkSpeed:0,animTime:i,yaw:0,name:'Người bán hàng',role:'static_vendor',idleAction:'idle',pauseTimer:0});
-  spots.push({id:`street-stall-${i}`,type:'tea_stall',name:i===0?'Quán nước ven đường':'Gian hàng địa phương',position:new THREE.Vector3(x,0,z+1.5),prompt:'[E] Ghé hàng trò chuyện',radius:2});
+
  });
  // Seating clusters and potted plants along the shopfronts, off the roads.
  for(let i=0;i<8;i++){
