@@ -1,3 +1,4 @@
+import { can, type AdminIdentity } from "../../utils/permissions.ts";
 import { useConfirmation, useUnsavedChanges } from "./ConfirmDialog.tsx";
 import { filterGameResources } from "../../utils/resourceFilters.ts";
 import React, { useEffect, useRef, useState } from "react";
@@ -34,7 +35,13 @@ async function request(url: string, options?: RequestInit) {
     throw new Error(data.message || `Yêu cầu thất bại (${response.status}).`);
   return data;
 }
-export function GameResourcesPanel() {
+export function GameResourcesPanel({
+  identity,
+}: {
+  identity?: AdminIdentity | null;
+}) {
+  const allowed = (action: Parameters<typeof can>[2]) =>
+    can(identity, "resources", action);
   const { confirm, dialog } = useConfirmation();
   const [query, setQuery] = useState(""),
     [kindFilter, setKindFilter] = useState("all"),
@@ -266,7 +273,11 @@ export function GameResourcesPanel() {
         >
           <option value="all">Tất cả loại</option>
           {Object.entries(RESOURCE_LABELS).map(([v, l]) => (
-            <option key={v} value={v}>
+            <option
+              key={v}
+              value={v}
+              disabled={v === "published" && !allowed("publish")}
+            >
               {l}
             </option>
           ))}
@@ -278,7 +289,11 @@ export function GameResourcesPanel() {
         >
           <option value="all">Mọi trạng thái</option>
           {Object.entries(STATUS_LABELS).map(([v, l]) => (
-            <option key={v} value={v}>
+            <option
+              key={v}
+              value={v}
+              disabled={v === "published" && !allowed("publish")}
+            >
               {l}
             </option>
           ))}
@@ -299,7 +314,7 @@ export function GameResourcesPanel() {
         <div className="space-y-2">
           <div className="flex gap-2">
             <button
-              disabled={busy}
+              disabled={busy || !allowed("create")}
               className="p-2 rounded-lg bg-emerald-700 text-white"
               onClick={() => {
                 void selectDraft(blank(mode));
@@ -371,7 +386,10 @@ export function GameResourcesPanel() {
             void save();
           }}
         >
-          <fieldset disabled={busy} className="space-y-3 disabled:opacity-60">
+          <fieldset
+            disabled={busy || !(allowed("edit") || allowed("publish"))}
+            className="space-y-3 disabled:opacity-60"
+          >
             <label className="block">
               Loại
               <select
@@ -383,7 +401,11 @@ export function GameResourcesPanel() {
                 }
               >
                 {Object.entries(RESOURCE_LABELS).map(([v, l]) => (
-                  <option key={v} value={v}>
+                  <option
+                    key={v}
+                    value={v}
+                    disabled={v === "published" && !allowed("publish")}
+                  >
                     {l}
                   </option>
                 ))}
@@ -511,7 +533,11 @@ export function GameResourcesPanel() {
                 }
               >
                 {Object.entries(STATUS_LABELS).map(([v, l]) => (
-                  <option key={v} value={v}>
+                  <option
+                    key={v}
+                    value={v}
+                    disabled={v === "published" && !allowed("publish")}
+                  >
                     {l}
                   </option>
                 ))}
@@ -531,7 +557,7 @@ export function GameResourcesPanel() {
               <small className="cms-dirty">
                 {dirty ? "Chưa lưu thay đổi" : "Không có thay đổi chưa lưu"}
               </small>
-              {draft.id && (
+              {draft.id && allowed("delete") && (
                 <button
                   type="button"
                   className="px-4 py-2 rounded-lg border border-red-500 text-red-600"
@@ -565,7 +591,7 @@ export function GameResourcesPanel() {
                   ? "MP3/WAV, tối đa 32 MiB"
                   : "PNG/WebP, tối đa 8 MiB"}
                 <input
-                  disabled={busy}
+                  disabled={busy || !allowed("edit")}
                   className="block w-full mt-2"
                   type="file"
                   accept={draft.kind === "audio" ? ".mp3,.wav" : ".png,.webp"}
