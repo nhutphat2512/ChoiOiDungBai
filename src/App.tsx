@@ -1,72 +1,184 @@
-import {SiteOperations} from './components/SiteOperations.tsx';
-import { GameErrorBoundary } from './components/simulator/GameErrorBoundary.tsx';
-import { translateContent } from './utils/contentEnglish';
-import {siteImage} from './utils/siteImage.ts';
+import { useDialogFocus } from "./utils/useDialogFocus.ts";
+import { allowCmsNavigation } from "./utils/cmsNavigation.ts";
+import "./components/views/admin-cms.css";
+import { SiteOperations } from "./components/SiteOperations.tsx";
+import { GameErrorBoundary } from "./components/simulator/GameErrorBoundary.tsx";
+import { translateContent } from "./utils/contentEnglish";
+import { siteImage } from "./utils/siteImage.ts";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { Header } from './components/Header.tsx';
-import { Footer } from './components/Footer.tsx';
-import { AnimatedSection, FadeInItem } from './components/AnimatedSection.tsx';
-import { AdminView } from './components/views/AdminView.tsx';
-import { AppProvider, useApp } from './context/AppContext.tsx';
-import { translations } from './data/translations.ts';
-const BaiChoiSimulator=React.lazy(()=>import('./components/simulator/BaiChoiSimulator.tsx').then(module=>({default:module.BaiChoiSimulator})));
-import { formatDateVietnamese } from './utils/social.ts';
+import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "motion/react";
+import { Header } from "./components/Header.tsx";
+import { Footer } from "./components/Footer.tsx";
+import { AnimatedSection, FadeInItem } from "./components/AnimatedSection.tsx";
+import { AdminView } from "./components/views/AdminView.tsx";
+import { AppProvider, useApp } from "./context/AppContext.tsx";
+import { translations } from "./data/translations.ts";
+const BaiChoiSimulator = React.lazy(() =>
+  import("./components/simulator/BaiChoiSimulator.tsx").then((module) => ({
+    default: module.BaiChoiSimulator,
+  })),
+);
+import { formatDateVietnamese } from "./utils/social.ts";
 
 export function MainApp() {
-  const { lang, isAdmin, posts, siteContent, refreshPostsFromBackend } = useApp();
+  const { lang, isAdmin, posts, siteContent, refreshPostsFromBackend } =
+    useApp();
   const t = translations[lang];
 
-  const [loadGame,setLoadGame]=useState(false);
-  const gameMount=React.useRef<HTMLDivElement>(null);
-  useEffect(()=>{
-    if(typeof IntersectionObserver==='undefined'){setLoadGame(true);return;}
-    const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){setLoadGame(true);observer.disconnect();}},{rootMargin:'200px'});
-    if(gameMount.current)observer.observe(gameMount.current);
-    return ()=>observer.disconnect();
-  },[]);
+  const [loadGame, setLoadGame] = useState(false);
+  const gameMount = React.useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") {
+      setLoadGame(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setLoadGame(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    if (gameMount.current) observer.observe(gameMount.current);
+    return () => observer.disconnect();
+  }, []);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [showAdminModal, setShowAdminModal] = useState(false);
+  const adminDialogRef = React.useRef<HTMLDivElement>(null);
+  const closeAdmin = async () => {
+    if (await allowCmsNavigation()) {
+      setShowAdminModal(false);
+      refreshPostsFromBackend();
+    }
+  };
+  useDialogFocus(showAdminModal, adminDialogRef, () => void closeAdmin());
+  useEffect(() => {
+    const open = () => setShowAdminModal(true);
+    window.addEventListener("cms-open-admin", open);
+    return () => window.removeEventListener("cms-open-admin", open);
+  }, []);
 
-  const hero = lang === 'en' ? {...siteContent.hero,...t.hero} : siteContent.hero;
-  const heritage = lang === 'en' ? {...siteContent.heritage,...t.heritage,
-    unescoTitle:'Inscribed on the Representative List of the Intangible Cultural Heritage of Humanity',
-    unescoSummary:'UNESCO inscribed the art of Bài Chòi in Central Viet Nam in 2017.',
-    rulesBadge:'Getting started',rulesTitle:'PLAY IN FOUR STEPS',rulesIntro:'An introductory experience. Follow local guidance when visiting a live festival.',
-    rulesSteps:[
-      {step:'1',title:'Take your seat',desc:'Start the game to receive your cards automatically.'},
-      {step:'2',title:'Listen to the caller',desc:'Listen until the chant ends and the called card appears.'},
-      {step:'3',title:'Signal a match',desc:'Signal when the called card matches your hand.'},
-      {step:'4',title:'Collect three marks',desc:'Three different matches complete your hand. They may occur on separate turns.'}
-    ]} : siteContent.heritage;
-  const project = lang === 'en' ? {...siteContent.project,...t.about,
-    merchSectionTitle:'Project merchandise',merchSectionSubtitle:'Explore the project collection.',
-    overviewCards:siteContent.project.overviewCards.map((card,i)=>({...card,title:[t.about.card1Title,t.about.card2Title,t.about.card3Title,t.about.card4Title][i]||card.title,text:[t.about.card1Text,t.about.card2Text,t.about.card3Text,t.about.card4Text][i]||card.text}))
-  } : siteContent.project;
-  const merchandise = siteContent.merchandise.map(item => lang === 'en' ? {...item, ...Object.fromEntries(['name','category','price','material','description','badge'].map(key => [key, item.en?.[key as keyof NonNullable<typeof item.en>] || translateContent((item as any)[key] || '')]))} : item);
-  const gameSection = lang === 'en' ? {badge:'Interactive 3D experience',title:'PLAY BÀI CHÒI',titleHighlight:'HỘI AN & BÌNH ĐỊNH',desc:'Explore the festival, take a seat, listen to the chants and signal matching cards.'} : siteContent.gameSection;
+  const hero =
+    lang === "en" ? { ...siteContent.hero, ...t.hero } : siteContent.hero;
+  const heritage =
+    lang === "en"
+      ? {
+          ...siteContent.heritage,
+          ...t.heritage,
+          unescoTitle:
+            "Inscribed on the Representative List of the Intangible Cultural Heritage of Humanity",
+          unescoSummary:
+            "UNESCO inscribed the art of Bài Chòi in Central Viet Nam in 2017.",
+          rulesBadge: "Getting started",
+          rulesTitle: "PLAY IN FOUR STEPS",
+          rulesIntro:
+            "An introductory experience. Follow local guidance when visiting a live festival.",
+          rulesSteps: [
+            {
+              step: "1",
+              title: "Take your seat",
+              desc: "Start the game to receive your cards automatically.",
+            },
+            {
+              step: "2",
+              title: "Listen to the caller",
+              desc: "Listen until the chant ends and the called card appears.",
+            },
+            {
+              step: "3",
+              title: "Signal a match",
+              desc: "Signal when the called card matches your hand.",
+            },
+            {
+              step: "4",
+              title: "Collect three marks",
+              desc: "Three different matches complete your hand. They may occur on separate turns.",
+            },
+          ],
+        }
+      : siteContent.heritage;
+  const project =
+    lang === "en"
+      ? {
+          ...siteContent.project,
+          ...t.about,
+          merchSectionTitle: "Project merchandise",
+          merchSectionSubtitle: "Explore the project collection.",
+          overviewCards: siteContent.project.overviewCards.map((card, i) => ({
+            ...card,
+            title:
+              [
+                t.about.card1Title,
+                t.about.card2Title,
+                t.about.card3Title,
+                t.about.card4Title,
+              ][i] || card.title,
+            text:
+              [
+                t.about.card1Text,
+                t.about.card2Text,
+                t.about.card3Text,
+                t.about.card4Text,
+              ][i] || card.text,
+          })),
+        }
+      : siteContent.project;
+  const merchandise = siteContent.merchandise.map((item) =>
+    lang === "en"
+      ? {
+          ...item,
+          ...Object.fromEntries(
+            [
+              "name",
+              "category",
+              "price",
+              "material",
+              "description",
+              "badge",
+            ].map((key) => [
+              key,
+              item.en?.[key as keyof NonNullable<typeof item.en>] ||
+                translateContent((item as any)[key] || ""),
+            ]),
+          ),
+        }
+      : item,
+  );
+  const gameSection =
+    lang === "en"
+      ? {
+          badge: "Interactive 3D experience",
+          title: "PLAY BÀI CHÒI",
+          titleHighlight: "HỘI AN & BÌNH ĐỊNH",
+          desc: "Explore the festival, take a seat, listen to the chants and signal matching cards.",
+        }
+      : siteContent.gameSection;
   const contactInfo = siteContent.contactInfo;
 
   // Monitor scroll for back-to-top button (auto-hide while 3D simulator is in viewport so HUD stays unobstructed)
   useEffect(() => {
     const handleScroll = () => {
-      const simEl = document.getElementById('simulator');
+      const simEl = document.getElementById("simulator");
       const simRect = simEl?.getBoundingClientRect();
-      const isSimInView = simRect ? simRect.top < window.innerHeight - 80 && simRect.bottom > 80 : false;
+      const isSimInView = simRect
+        ? simRect.top < window.innerHeight - 80 && simRect.bottom > 80
+        : false;
       setShowScrollTop(window.scrollY > 400 && !isSimInView);
     };
-    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener("scroll", handleScroll, { passive: true });
     handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const scrollTo = (id: string) => {
@@ -74,10 +186,11 @@ export function MainApp() {
     if (element) {
       const headerOffset = 80;
       const elementPosition = element.getBoundingClientRect().top;
-      const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
+      const offsetPosition =
+        elementPosition + window.pageYOffset - headerOffset;
       window.scrollTo({
         top: offsetPosition,
-        behavior: 'smooth',
+        behavior: "smooth",
       });
     }
   };
@@ -87,7 +200,8 @@ export function MainApp() {
       {/* Seamless Background */}
       <div className="fixed inset-0 z-0 pointer-events-none select-none overflow-hidden">
         <img
-          src="/assets/aistudio/1_e5ff9299.webp" decoding="async"
+          src="/assets/aistudio/1_e5ff9299.webp"
+          decoding="async"
           alt="Hình nền Chòi Oi Đúng Bài"
           className="w-full h-full object-cover object-center filter brightness-[0.94] dark:brightness-[0.68] contrast-[1.05] transition-all duration-500"
         />
@@ -116,7 +230,8 @@ export function MainApp() {
               >
                 <div className="relative h-80 xl:h-96 2xl:h-[420px] w-full flex items-center justify-center filter drop-shadow-[0_16px_36px_rgba(255,126,0,0.22)] dark:drop-shadow-[0_16px_36px_rgba(255,126,0,0.3)] hover:scale-105 transition-transform duration-300">
                   <img
-                    src={siteImage(hero.leftCharacterImg)} decoding="async"
+                    src={siteImage(hero.leftCharacterImg)}
+                    decoding="async"
                     alt="Anh Hiệu - {lang === 'en' ? 'Lead performer' : 'Nhân vật điều hành'} Bài Chòi"
                     className="h-full w-auto max-w-full object-contain origin-center"
                   />
@@ -133,7 +248,8 @@ export function MainApp() {
               >
                 <div className="flex flex-col items-center">
                   <img
-                    src={siteImage(hero.logoImg)} decoding="async"
+                    src={siteImage(hero.logoImg)}
+                    decoding="async"
                     alt="Logo Chòi Oi Đúng Bài"
                     className="h-32 sm:h-40 md:h-44 w-auto object-contain filter drop-shadow-md transition-transform duration-300 hover:scale-102"
                   />
@@ -164,19 +280,19 @@ export function MainApp() {
                 {/* Quick Jump Anchor Buttons for 3 Parts */}
                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                   <button
-                    onClick={() => scrollTo('bai-choi')}
+                    onClick={() => scrollTo("bai-choi")}
                     className="px-4 py-2 rounded-xl bg-[#0D7E5E] hover:bg-[#096047] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
                   >
                     {t.nav.heritage}
                   </button>
                   <button
-                    onClick={() => scrollTo('ve-du-an')}
+                    onClick={() => scrollTo("ve-du-an")}
                     className="px-4 py-2 rounded-xl bg-[#FFFDF5] dark:bg-[#10241B] hover:border-[#FF7E00] text-[#0A3C2E] dark:text-[#FFF3CE] border border-[#E2CCA2] dark:border-[#1E4233] text-xs font-bold transition-all shadow-xs cursor-pointer"
                   >
                     {t.nav.about}
                   </button>
                   <button
-                    onClick={() => scrollTo('simulator')}
+                    onClick={() => scrollTo("simulator")}
                     className="px-4 py-2 rounded-xl bg-[#FF7E00] hover:bg-[#E06E00] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
                   >
                     {t.nav.simulator}
@@ -187,14 +303,16 @@ export function MainApp() {
                 <div className="flex lg:hidden items-center justify-center gap-6 sm:gap-10 pt-4">
                   <div className="flex flex-col items-center h-40 sm:h-48 w-32 sm:w-40 justify-center">
                     <img
-                      src={siteImage(hero.leftCharacterImg)} decoding="async"
+                      src={siteImage(hero.leftCharacterImg)}
+                      decoding="async"
                       alt="Anh Hiệu"
                       className="h-full w-full object-contain filter drop-shadow-lg"
                     />
                   </div>
                   <div className="flex flex-col items-center h-40 sm:h-48 w-32 sm:w-40 justify-center">
                     <img
-                      src={siteImage(hero.rightCharacterImg)} decoding="async"
+                      src={siteImage(hero.rightCharacterImg)}
+                      decoding="async"
                       alt="Chị Hiệu"
                       className="h-full w-full object-contain filter drop-shadow-lg"
                     />
@@ -212,7 +330,8 @@ export function MainApp() {
               >
                 <div className="relative h-80 xl:h-96 2xl:h-[420px] w-full flex items-center justify-center filter drop-shadow-[0_16px_36px_rgba(255,126,0,0.22)] dark:drop-shadow-[0_16px_36px_rgba(255,126,0,0.3)] hover:scale-105 transition-transform duration-300">
                   <img
-                    src={siteImage(hero.rightCharacterImg)} decoding="async"
+                    src={siteImage(hero.rightCharacterImg)}
+                    decoding="async"
                     alt="Chị Hiệu - {lang === 'en' ? 'Co-performer' : 'Người đồng diễn xướng'} Bài Chòi"
                     className="h-full w-auto max-w-full object-contain origin-center"
                   />
@@ -250,7 +369,7 @@ export function MainApp() {
               <div className="p-6 sm:p-8 rounded-3xl bg-[#FFFDF5]/95 dark:bg-[#10241B]/95 border-2 border-[#0D7E5E]/30 dark:border-[#1BD4AB]/30 shadow-sm max-w-5xl mx-auto flex flex-col md:flex-row items-start md:items-center gap-6">
                 <div className="px-5 py-4 rounded-2xl bg-[#0D7E5E] text-white text-center shrink-0 min-w-[155px] shadow-xs">
                   <div className="text-[10px] font-bold uppercase tracking-widest text-[#F2DE00]">
-                    {lang === 'vi' ? 'UNESCO ghi danh' : 'UNESCO inscription'}
+                    {lang === "vi" ? "UNESCO ghi danh" : "UNESCO inscription"}
                   </div>
                   <div className="font-folk font-bold text-2xl sm:text-3xl mt-1">
                     {heritage.unescoYear}
@@ -263,7 +382,16 @@ export function MainApp() {
                   <p className="text-sm text-[#284436] dark:text-[#D1E6DC] leading-relaxed font-medium">
                     {heritage.unescoSummary}
                   </p>
-                  <a className="underline" href="https://ich.unesco.org/en/RL/the-art-of-bi-chi-in-central-viet-nam-01222" target="_blank" rel="noreferrer">{lang === 'vi' ? 'Hồ sơ di sản UNESCO' : 'UNESCO heritage record'}</a>
+                  <a
+                    className="underline"
+                    href="https://ich.unesco.org/en/RL/the-art-of-bi-chi-in-central-viet-nam-01222"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {lang === "vi"
+                      ? "Hồ sơ di sản UNESCO"
+                      : "UNESCO heritage record"}
+                  </a>
                 </div>
               </div>
             </FadeInItem>
@@ -271,14 +399,20 @@ export function MainApp() {
             {/* 4 Pillars of Bài Chòi */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               {heritage.pillars.map((item, idx) => {
-                const colors = ['#FF7E00', '#0D7E5E', '#D9A700', '#1BD4AB'];
+                const colors = ["#FF7E00", "#0D7E5E", "#D9A700", "#1BD4AB"];
                 return (
-                  <FadeInItem key={item.step} delay={idx * 0.08} className="h-full">
+                  <FadeInItem
+                    key={item.step}
+                    delay={idx * 0.08}
+                    className="h-full"
+                  >
                     <div className="h-full p-6 rounded-3xl bg-[#FFFDF5]/95 dark:bg-[#10241B]/95 border border-[#E2CCA2] dark:border-[#1E4233] hover:border-[#FF7E00] dark:hover:border-[#F2DE00] transition-all shadow-sm flex flex-col justify-between space-y-4">
                       <div className="space-y-3">
                         <div
                           className="w-10 h-10 rounded-xl flex items-center justify-center font-folk font-bold text-sm text-white shadow-xs"
-                          style={{ backgroundColor: colors[idx % colors.length] }}
+                          style={{
+                            backgroundColor: colors[idx % colors.length],
+                          }}
                         >
                           {item.step}
                         </div>
@@ -310,7 +444,7 @@ export function MainApp() {
                   </p>
                 </div>
                 <button
-                  onClick={() => scrollTo('simulator')}
+                  onClick={() => scrollTo("simulator")}
                   className="px-5 py-2.5 rounded-xl bg-[#FF7E00] hover:bg-[#E06E00] text-white text-xs font-bold transition-all shadow-xs cursor-pointer shrink-0"
                 >
                   Thực hành ngay trong Game 3D
@@ -348,21 +482,27 @@ export function MainApp() {
                 <div className="p-6 sm:p-7 rounded-3xl bg-[#FFFDF5]/95 dark:bg-[#10241B]/95 border border-[#E2CCA2] dark:border-[#1E4233] shadow-sm flex flex-col sm:flex-row items-center gap-6 h-full">
                   <div className="w-36 sm:w-44 h-56 shrink-0 flex items-center justify-center">
                     <img
-                      src={siteImage(hero.leftCharacterImg)} decoding="async"
+                      src={siteImage(hero.leftCharacterImg)}
+                      decoding="async"
                       alt="Anh Hiệu"
                       className="max-h-full max-w-full object-contain filter drop-shadow-lg hover:scale-105 transition-transform duration-300"
                     />
                   </div>
                   <div className="space-y-2 text-center sm:text-left">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#FF7E00]">
-                      {lang === 'en' ? 'Lead performer' : 'Nhân vật điều hành'}
+                      {lang === "en" ? "Lead performer" : "Nhân vật điều hành"}
                     </span>
                     <h3 className="font-folk font-bold text-2xl text-[#0A3C2E] dark:text-[#FFF3CE]">
-                      {siteContent.characters[0]?.name || 'Anh Hiệu'}
+                      {siteContent.characters[0]?.name || "Anh Hiệu"}
                     </h3>
                     <p className="text-xs sm:text-sm text-[#284436] dark:text-[#D1E6DC] leading-relaxed font-medium">
-                      {lang === 'en' ? (siteContent.characters[0]?.storyEn || translateContent(siteContent.characters[0]?.story || '')) : (siteContent.characters[0]?.story ||
-                        'Đứng tại chòi trung tâm với ống thẻ tre trên tay, Anh Hiệu thực hiện nghi thức xóc ống thẻ, rút quân bài và hô câu thai gợi ý.')} 
+                      {lang === "en"
+                        ? siteContent.characters[0]?.storyEn ||
+                          translateContent(
+                            siteContent.characters[0]?.story || "",
+                          )
+                        : siteContent.characters[0]?.story ||
+                          "Đứng tại chòi trung tâm với ống thẻ tre trên tay, Anh Hiệu thực hiện nghi thức xóc ống thẻ, rút quân bài và hô câu thai gợi ý."}
                     </p>
                   </div>
                 </div>
@@ -372,21 +512,27 @@ export function MainApp() {
                 <div className="p-6 sm:p-7 rounded-3xl bg-[#FFFDF5]/95 dark:bg-[#10241B]/95 border border-[#E2CCA2] dark:border-[#1E4233] shadow-sm flex flex-col sm:flex-row items-center gap-6 h-full">
                   <div className="w-36 sm:w-44 h-56 shrink-0 flex items-center justify-center">
                     <img
-                      src={siteImage(hero.rightCharacterImg)} decoding="async"
+                      src={siteImage(hero.rightCharacterImg)}
+                      decoding="async"
                       alt="Chị Hiệu"
                       className="max-h-full max-w-full object-contain filter drop-shadow-lg hover:scale-105 transition-transform duration-300"
                     />
                   </div>
                   <div className="space-y-2 text-center sm:text-left">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#0D7E5E] dark:text-[#1BD4AB]">
-                      {lang === 'en' ? 'Co-performer' : 'Người đồng diễn xướng'}
+                      {lang === "en" ? "Co-performer" : "Người đồng diễn xướng"}
                     </span>
                     <h3 className="font-folk font-bold text-2xl text-[#0A3C2E] dark:text-[#FFF3CE]">
-                      {siteContent.characters[1]?.name || 'Chị Hiệu'}
+                      {siteContent.characters[1]?.name || "Chị Hiệu"}
                     </h3>
                     <p className="text-xs sm:text-sm text-[#284436] dark:text-[#D1E6DC] leading-relaxed font-medium">
-                      {lang === 'en' ? (siteContent.characters[1]?.storyEn || translateContent(siteContent.characters[1]?.story || '')) : (siteContent.characters[1]?.story ||
-                        'Đồng hành cùng Anh Hiệu trong trang phục truyền thống, Chị Hiệu tham gia đối đáp câu thai, giao lưu với các chòi chơi và trao cờ hiệu.')} 
+                      {lang === "en"
+                        ? siteContent.characters[1]?.storyEn ||
+                          translateContent(
+                            siteContent.characters[1]?.story || "",
+                          )
+                        : siteContent.characters[1]?.story ||
+                          "Đồng hành cùng Anh Hiệu trong trang phục truyền thống, Chị Hiệu tham gia đối đáp câu thai, giao lưu với các chòi chơi và trao cờ hiệu."}
                     </p>
                   </div>
                 </div>
@@ -477,7 +623,9 @@ export function MainApp() {
                       <div>
                         <div className="aspect-[4/3] w-full bg-[#FFF3CE]/60 dark:bg-[#0A1812] p-3 flex items-center justify-center border-b border-[#E2CCA2]/60 dark:border-[#1E4233] relative">
                           <img
-                            loading="lazy" src={siteImage(item.image)} decoding="async"
+                            loading="lazy"
+                            src={siteImage(item.image)}
+                            decoding="async"
                             alt={item.name}
                             className="max-w-full max-h-full object-contain"
                           />
@@ -501,9 +649,12 @@ export function MainApp() {
                       </div>
                       <div className="px-5 pb-5 pt-2 border-t border-[#E2CCA2]/40 dark:border-[#1E4233]/60 text-[11px] space-y-1">
                         <div className="font-semibold text-[#5A7A6C] dark:text-[#8EA89A]">
-                          {lang === 'en' ? 'Material' : 'Chất liệu'}: {item.material}
+                          {lang === "en" ? "Material" : "Chất liệu"}:{" "}
+                          {item.material}
                         </div>
-                        <div className="font-bold text-[#FF7E00]">{item.price}</div>
+                        <div className="font-bold text-[#FF7E00]">
+                          {item.price}
+                        </div>
                       </div>
                     </article>
                   </FadeInItem>
@@ -512,7 +663,10 @@ export function MainApp() {
             </div>
 
             {/* Unified Official Channels & Synced Posts inside Về Dự Án (#ket-noi) */}
-            <div id="ket-noi" className="pt-10 border-t border-[#E2CCA2]/80 dark:border-[#1E4233]/80 space-y-10">
+            <div
+              id="ket-noi"
+              className="pt-10 border-t border-[#E2CCA2]/80 dark:border-[#1E4233]/80 space-y-10"
+            >
               <div className="text-center max-w-3xl mx-auto">
                 <div className="inline-flex justify-center mb-4">
                   <span className="inline-flex items-center px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#FF7E00]/12 text-[#FF7E00] border border-[#FF7E00]/30 shadow-2xs">
@@ -535,7 +689,11 @@ export function MainApp() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-[#1877F2] text-white flex items-center justify-center shadow-xs shrink-0">
-                            <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                            <svg
+                              className="w-5 h-5 fill-current"
+                              viewBox="0 0 24 24"
+                              aria-hidden="true"
+                            >
                               <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
                             </svg>
                           </div>
@@ -575,7 +733,11 @@ export function MainApp() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-black text-white flex items-center justify-center shadow-xs shrink-0">
-                            <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                            <svg
+                              className="w-5 h-5 fill-current"
+                              viewBox="0 0 24 24"
+                              aria-hidden="true"
+                            >
                               <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.47 6.27 6.27 0 0 0 1.96-4.52V8.92a8.28 8.28 0 0 0 4.84 1.56V7.03a4.84 4.84 0 0 1-1.03-.34z" />
                             </svg>
                           </div>
@@ -618,84 +780,107 @@ export function MainApp() {
                       {t.channels.recentPostsTitle} ({posts.length})
                     </h4>
                     <span className="text-[11px] font-mono text-[#0D7E5E] dark:text-[#1BD4AB] font-bold">
-                      {lang==='en'?'Published by the project team':'Nội dung do dự án công bố'}
+                      {lang === "en"
+                        ? "Published by the project team"
+                        : "Nội dung do dự án công bố"}
                     </span>
                   </div>
 
                   <div className="social-feed grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                    {[...posts].sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured)||Date.parse(b.publishedAt)-Date.parse(a.publishedAt)).map((post) => {
-                      const isTikTok = post.platform === 'tiktok';
-                      return (
-                        <a
-                          key={post.id}
-                          href={post.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="rounded-2xl overflow-hidden bg-[#FFFDF5]/95 dark:bg-[#10241B]/95 border border-[#E2CCA2] dark:border-[#1E4233] hover:border-[#FF7E00] dark:hover:border-[#F2DE00] shadow-sm transition-all flex flex-col justify-between group"
-                        >
-                          <div>
-                            <div
-                              className={`relative w-full ${
-                                post.frameRatio === '9:16' ? 'aspect-[9/16]' : post.frameRatio === '1:1' ? 'aspect-square' : 'aspect-video'
-                              } bg-stone-950 flex items-center justify-center overflow-hidden border-b border-[#E2CCA2]/50 dark:border-[#1E4233]`}
-                            >
-                              <img
-                                loading="lazy" src={siteImage(post.thumbnailUrl)} decoding="async"
-                                alt=""
-                                aria-hidden="true"
-                                referrerPolicy="no-referrer"
-                                className="absolute inset-0 w-full h-full object-cover blur-md opacity-35 scale-110"
-                              />
-                              <img
-                                loading="lazy" src={siteImage(post.thumbnailUrl)} decoding="async"
-                                alt={post.title}
-                                referrerPolicy="no-referrer"
-                                onError={(e) => {
-                                  const target = e.target as HTMLImageElement;
-                                  if (
-                                    !target.src.includes('/api/proxy-image') &&
-                                    (post.thumbnailUrl.startsWith('http://') ||
-                                      post.thumbnailUrl.startsWith('https://'))
-                                  ) {
-                                    target.src = `/api/proxy-image?url=${encodeURIComponent(
-                                      post.thumbnailUrl
-                                    )}`;
-                                  }
-                                }}
-                                className="relative z-1 max-w-full max-h-full object-contain"
-                              />
-                              <span
-                                className={`absolute top-2.5 left-2.5 z-2 px-2 py-0.5 rounded text-[10px] font-bold uppercase text-white ${
-                                  isTikTok ? 'bg-black/90' : 'bg-[#1877F2]'
-                                }`}
+                    {[...posts]
+                      .sort(
+                        (a, b) =>
+                          Number(b.isFeatured) - Number(a.isFeatured) ||
+                          Date.parse(b.publishedAt) - Date.parse(a.publishedAt),
+                      )
+                      .map((post) => {
+                        const isTikTok = post.platform === "tiktok";
+                        return (
+                          <a
+                            key={post.id}
+                            href={post.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="rounded-2xl overflow-hidden bg-[#FFFDF5]/95 dark:bg-[#10241B]/95 border border-[#E2CCA2] dark:border-[#1E4233] hover:border-[#FF7E00] dark:hover:border-[#F2DE00] shadow-sm transition-all flex flex-col justify-between group"
+                          >
+                            <div>
+                              <div
+                                className={`relative w-full ${
+                                  post.frameRatio === "9:16"
+                                    ? "aspect-[9/16]"
+                                    : post.frameRatio === "1:1"
+                                      ? "aspect-square"
+                                      : "aspect-video"
+                                } bg-stone-950 flex items-center justify-center overflow-hidden border-b border-[#E2CCA2]/50 dark:border-[#1E4233]`}
                               >
-                                {post.platform}
-                              </span>
-                              {post.isFeatured && (
-                                <span className="absolute top-2.5 right-2.5 z-2 px-2 py-0.5 rounded text-[10px] font-bold bg-[#FF7E00] text-white">
-                                  Nổi bật
+                                <img
+                                  loading="lazy"
+                                  src={siteImage(post.thumbnailUrl)}
+                                  decoding="async"
+                                  alt=""
+                                  aria-hidden="true"
+                                  referrerPolicy="no-referrer"
+                                  className="absolute inset-0 w-full h-full object-cover blur-md opacity-35 scale-110"
+                                />
+                                <img
+                                  loading="lazy"
+                                  src={siteImage(post.thumbnailUrl)}
+                                  decoding="async"
+                                  alt={post.title}
+                                  referrerPolicy="no-referrer"
+                                  onError={(e) => {
+                                    const target = e.target as HTMLImageElement;
+                                    if (
+                                      !target.src.includes(
+                                        "/api/proxy-image",
+                                      ) &&
+                                      (post.thumbnailUrl.startsWith(
+                                        "http://",
+                                      ) ||
+                                        post.thumbnailUrl.startsWith(
+                                          "https://",
+                                        ))
+                                    ) {
+                                      target.src = `/api/proxy-image?url=${encodeURIComponent(
+                                        post.thumbnailUrl,
+                                      )}`;
+                                    }
+                                  }}
+                                  className="relative z-1 max-w-full max-h-full object-contain"
+                                />
+                                <span
+                                  className={`absolute top-2.5 left-2.5 z-2 px-2 py-0.5 rounded text-[10px] font-bold uppercase text-white ${
+                                    isTikTok ? "bg-black/90" : "bg-[#1877F2]"
+                                  }`}
+                                >
+                                  {post.platform}
                                 </span>
-                              )}
+                                {post.isFeatured && (
+                                  <span className="absolute top-2.5 right-2.5 z-2 px-2 py-0.5 rounded text-[10px] font-bold bg-[#FF7E00] text-white">
+                                    Nổi bật
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="p-4 space-y-2">
+                                <p className="text-xs sm:text-sm font-semibold text-[#0A3C2E] dark:text-[#FFF3CE] group-hover:text-[#FF7E00] line-clamp-3 leading-snug">
+                                  {post.description || post.title}
+                                </p>
+                              </div>
                             </div>
 
-                            <div className="p-4 space-y-2">
-                              <p className="text-xs sm:text-sm font-semibold text-[#0A3C2E] dark:text-[#FFF3CE] group-hover:text-[#FF7E00] line-clamp-3 leading-snug">
-                                {post.description || post.title}
-                              </p>
+                            <div className="px-4 pb-4 pt-2 border-t border-[#E2CCA2]/40 dark:border-[#1E4233]/60 flex items-center justify-between text-[11px]">
+                              <span className="text-[#5A7A6C] dark:text-[#8EA89A] truncate max-w-[60%]">
+                                {post.author} ·{" "}
+                                {formatDateVietnamese(post.publishedAt)}
+                              </span>
+                              <span className="text-[#FF7E00] font-bold shrink-0">
+                                Xem chi tiết
+                              </span>
                             </div>
-                          </div>
-
-                          <div className="px-4 pb-4 pt-2 border-t border-[#E2CCA2]/40 dark:border-[#1E4233]/60 flex items-center justify-between text-[11px]">
-                            <span className="text-[#5A7A6C] dark:text-[#8EA89A] truncate max-w-[60%]">
-                              {post.author} · {formatDateVietnamese(post.publishedAt)}
-                            </span>
-                            <span className="text-[#FF7E00] font-bold shrink-0">
-                              Xem chi tiết
-                            </span>
-                          </div>
-                        </a>
-                      );
-                    })}
+                          </a>
+                        );
+                      })}
                   </div>
                 </div>
               )}
@@ -718,7 +903,7 @@ export function MainApp() {
         <section
           id="simulator"
           className="py-16 sm:py-24 bg-[#0A1812] dark:bg-[#06100B] text-white border-b border-[#0D7E5E]/40 relative"
-          style={{ transform: 'none' }}
+          style={{ transform: "none" }}
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 relative z-10">
             <div className="text-center max-w-4xl mx-auto space-y-4">
@@ -729,7 +914,9 @@ export function MainApp() {
               </div>
               <h2 className="font-folk font-bold text-3xl sm:text-4xl lg:text-5xl text-white leading-[1.3] tracking-normal">
                 {gameSection.title} <br />
-                <span className="text-[#F2DE00]">{gameSection.titleHighlight}</span>
+                <span className="text-[#F2DE00]">
+                  {gameSection.titleHighlight}
+                </span>
               </h2>
               <p className="text-sm sm:text-base text-stone-300 leading-relaxed max-w-3xl mx-auto font-normal">
                 {gameSection.desc}
@@ -737,28 +924,50 @@ export function MainApp() {
 
               <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 pt-2 text-xs text-stone-300">
                 <span className="px-3 py-1 rounded-full bg-white/10 border border-white/10">
-                  {lang === 'en' ? 'Move with WASD / Arrow keys' : 'Di chuyển WASD / Phím mũi tên'}
+                  {lang === "en"
+                    ? "Move with WASD / Arrow keys"
+                    : "Di chuyển WASD / Phím mũi tên"}
                 </span>
                 <span className="px-3 py-1 rounded-full bg-white/10 border border-white/10">
-                  {lang === 'en' ? 'Hold Shift to run' : 'Giữ Shift chạy nhanh'}
+                  {lang === "en" ? "Hold Shift to run" : "Giữ Shift chạy nhanh"}
                 </span>
                 <span className="px-3 py-1 rounded-full bg-white/10 border border-white/10">
-                  {lang === 'en' ? '[E] Interact & play' : '[E] Tương tác & Chơi Bài Chòi'}
+                  {lang === "en"
+                    ? "[E] Interact & play"
+                    : "[E] Tương tác & Chơi Bài Chòi"}
                 </span>
                 <span className="px-3 py-1 rounded-full bg-white/10 border border-white/10">
-                  {lang === 'en' ? '[F] Sit / stand' : '[F] Ngồi / đứng dậy'}
+                  {lang === "en" ? "[F] Sit / stand" : "[F] Ngồi / đứng dậy"}
                 </span>
                 <span className="px-3 py-1 rounded-full bg-white/10 border border-white/10">
-                  {lang === 'en' ? '[Q] Wave' : '[Q] Vẫy tay chào'}
+                  {lang === "en" ? "[Q] Wave" : "[Q] Vẫy tay chào"}
                 </span>
                 <span className="px-3 py-1 rounded-full bg-white/10 border border-white/10">
-                  {lang === 'en' ? '[C] Switch first/third person' : '[C] Đổi góc nhìn 1st/3rd'}
+                  {lang === "en"
+                    ? "[C] Switch first/third person"
+                    : "[C] Đổi góc nhìn 1st/3rd"}
                 </span>
               </div>
             </div>
 
             <div className="w-full relative">
-              <div ref={gameMount} className="min-h-[400px]">{loadGame && <GameErrorBoundary lang={lang}><React.Suspense fallback={<div className="p-8 text-center">{lang==='en'?'Loading the 3D festival…':'Đang tải không gian 3D…'}</div>}><BaiChoiSimulator /></React.Suspense></GameErrorBoundary>}</div>
+              <div ref={gameMount} className="min-h-[400px]">
+                {loadGame && (
+                  <GameErrorBoundary lang={lang}>
+                    <React.Suspense
+                      fallback={
+                        <div className="p-8 text-center">
+                          {lang === "en"
+                            ? "Loading the 3D festival…"
+                            : "Đang tải không gian 3D…"}
+                        </div>
+                      }
+                    >
+                      <BaiChoiSimulator />
+                    </React.Suspense>
+                  </GameErrorBoundary>
+                )}
+              </div>
             </div>
           </div>
         </section>
@@ -782,23 +991,30 @@ export function MainApp() {
 
       {/* Admin CMS Modal */}
       {showAdminModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-2 sm:p-4 overflow-hidden">
+        <div
+          ref={adminDialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Quản trị nội dung"
+          className="cms-modal-overlay fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-2 sm:p-4 overflow-hidden"
+        >
           <div
             className={`relative w-full ${
-              isAdmin ? 'max-w-7xl h-[94dvh]' : 'max-w-md max-h-[92dvh]'
+              isAdmin ? "cms-modal-dialog" : "max-w-md max-h-[92dvh]"
             } bg-white dark:bg-[#10241B] border border-[#E2CCA2] dark:border-[#1E4233] rounded-3xl overflow-hidden shadow-2xl flex flex-col transition-all duration-300`}
           >
             <div className="px-5 py-3 bg-[#0A1812] text-white flex items-center justify-between border-b border-white/10 shrink-0">
               <div className="flex items-center gap-2 sm:gap-3">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0" />
                 <span className="font-folk font-bold text-xs sm:text-sm truncate">
-                  {isAdmin ? 'Hệ Thống Quản Trị CMS · CHÒI OI ĐÚNG BÀI' : t.admin.modalHeader}
+                  {isAdmin
+                    ? "Hệ Thống Quản Trị CMS · CHÒI OI ĐÚNG BÀI"
+                    : t.admin.modalHeader}
                 </span>
               </div>
               <button
                 onClick={() => {
-                  setShowAdminModal(false);
-                  refreshPostsFromBackend();
+                  void closeAdmin();
                 }}
                 className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer transition-colors shrink-0"
               >
@@ -806,11 +1022,13 @@ export function MainApp() {
               </button>
             </div>
             <div
-              className={`flex-1 ${
-                isAdmin ? 'overflow-hidden flex flex-col' : 'overflow-y-auto p-4 sm:p-6'
+              className={`cms-modal-content flex-1 ${
+                isAdmin
+                  ? "overflow-hidden flex flex-col"
+                  : "overflow-y-auto p-4 sm:p-6"
               } bg-[#FFFDF5]/50 dark:bg-[#0A1812]/60`}
             >
-              <AdminView onCloseModal={() => setShowAdminModal(false)} />
+              <AdminView onCloseModal={() => void closeAdmin()} />
             </div>
           </div>
         </div>
@@ -824,7 +1042,9 @@ export function MainApp() {
 export function App() {
   return (
     <AppProvider>
-      <SiteOperations adminAccess={<AdminView/>}><MainApp /></SiteOperations>
+      <SiteOperations adminAccess={<AdminView />}>
+        <MainApp />
+      </SiteOperations>
     </AppProvider>
   );
 }
