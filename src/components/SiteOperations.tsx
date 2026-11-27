@@ -1,6 +1,5 @@
 import {StartupScreen} from "./StartupScreen.tsx";
 import React, { useEffect, useState } from "react";
-import { Bell } from "lucide-react";
 import { useApp } from "../context/AppContext.tsx";
 type Note = {
   id: string;
@@ -33,21 +32,7 @@ export function SiteOperations({
   const { isAdmin, uploadImageFile } = useApp();
   const [state, setState] = useState<State | null>(null),
     [error, setError] = useState(""),
-    [open, setOpen] = useState(false),
-    [gameInView, setGameInView] = useState(false),
-    [busy, setBusy] = useState(false),
-    [read, setRead] = useState<string[]>(() => {
-      try {
-        const value = JSON.parse(
-          localStorage.getItem("choi-notification-read") || "[]",
-        );
-        return Array.isArray(value)
-          ? value.filter((v) => typeof v === "string")
-          : [];
-      } catch {
-        return [];
-      }
-    });
+    [busy, setBusy] = useState(false);
   const load = async () => {
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),10000);
@@ -74,16 +59,6 @@ export function SiteOperations({
     const id = setInterval(load, 15000);
     return () => clearInterval(id);
   }, [admin, isAdmin]);
-  useEffect(() => {
-    if (admin || !state || typeof IntersectionObserver === "undefined") return;
-    const element = document.getElementById("simulator");
-    if (!element) return;
-    const observer = new IntersectionObserver((entries) =>
-      setGameInView(entries.some((e) => e.isIntersecting)),
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [admin, !!state, isAdmin, state?.maintenance.enabled]);
   const save = async () => {
     if (!state || busy) return;
     setBusy(true);
@@ -311,57 +286,5 @@ export function SiteOperations({
         </details>
       </main>
     );
-  const unread = state.notifications.filter((n) => !read.includes(n.id)).length;
-  return (
-    <>
-      <div hidden={gameInView} className="fixed right-3 bottom-4 z-40">
-        <button
-          aria-label={`Thông báo cập nhật, ${unread} chưa đọc`}
-          className="rounded-full bg-[#0A3C2E] text-[#FFF3CE] p-3 border border-amber-300 shadow-lg"
-          onClick={() => setOpen(!open)}
-        >
-          <Bell className="inline h-5 w-5" aria-hidden="true" /> Thông báo{" "}
-          {unread > 0 && <b>{unread}</b>}
-        </button>
-        {open && (
-          <section
-            aria-label="Thông báo cập nhật"
-            className="absolute bottom-14 right-0 w-[min(360px,90vw)] max-h-[65svh] overflow-auto rounded-xl border bg-[#FFF3CE] text-[#0A3C2E] p-4 shadow-xl"
-          >
-            <button onClick={() => setOpen(false)}>Đóng</button>
-            <h2 className="font-bold">Thông báo cập nhật</h2>
-            {!state.notifications.length && <p>Chưa có thông báo mới.</p>}
-            {state.notifications.map((n) => (
-              <details
-                key={n.id}
-                className="border-t py-3"
-                onToggle={(e) => {
-                  if (e.currentTarget.open && !read.includes(n.id)) {
-                    const next = [...read, n.id];
-                    setRead(next);
-                    try {
-                      localStorage.setItem(
-                        "choi-notification-read",
-                        JSON.stringify(next),
-                      );
-                    } catch {}
-                  }
-                }}
-              >
-                <summary>
-                  {!read.includes(n.id) && "● "}
-                  {n.title}
-                </summary>
-                <p className="whitespace-pre-wrap">{n.message}</p>
-                <small>
-                  {n.version} · {new Date(n.time).toLocaleString("vi-VN")}
-                </small>
-              </details>
-            ))}
-          </section>
-        )}
-      </div>
-      {children}
-    </>
-  );
+  return <>{children}</>;
 }
