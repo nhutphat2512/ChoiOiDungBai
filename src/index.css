@@ -254,3 +254,26 @@ html.dark ::-webkit-scrollbar-thumb {
   .brand-startup__logo,.brand-startup__track > span {animation:none;}
   .brand-startup__track > span {width:100%;opacity:.65;}
 }
+
+/* Quiet woven geometry around the untouched brand mark, with no extra image downloads. */
+.brand-startup__decor {position:absolute;inset:0;overflow:hidden;pointer-events:none;user-select:none;}
+.brand-startup__decor::after {content:"";position:absolute;inset:clamp(14px,2.5vw,40px);border:1px solid #0f5b4710;border-radius:28px;}
+.brand-startup__content {position:relative;z-index:1;}
+.brand-startup__mark {position:relative;display:grid;place-items:center;isolation:isolate;}
+.brand-startup__mark::before,.brand-startup__mark::after {content:"";position:absolute;width:min(84vw,430px);aspect-ratio:1;border-radius:50%;z-index:-1;pointer-events:none;}
+.brand-startup__mark::before {border:1px solid #0f5b4715;background:radial-gradient(circle,#fffdf9a8 35%,#f3b20008 66%,transparent 70%);}
+.brand-startup__mark::after {width:min(93vw,480px);border:1px dashed #c29c491b;}
+.brand-startup__weave {position:absolute;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;transform:rotate(45deg);opacity:.18;}
+.brand-startup__weave span {width:clamp(36px,5vw,76px);aspect-ratio:1;border:1px solid #0f5b4738;background:repeating-linear-gradient(0deg,#0f5b471f 0 1px,transparent 1px 6px),repeating-linear-gradient(90deg,#0f5b4714 0 1px,transparent 1px 6px);}
+.brand-startup__weave span:nth-child(2) {background-color:#f3b20025;border-color:#c39a3b55;}
+.brand-startup__weave span:nth-child(3) {background-color:#f5720014;border-color:#c39a3b55;}
+.brand-startup__weave--northwest {left:12%;top:17%;}
+.brand-startup__weave--northeast {right:10%;top:25%;transform:rotate(135deg);opacity:.12;}
+.brand-startup__weave--southwest {left:10%;bottom:20%;transform:rotate(-45deg);opacity:.12;}
+.brand-startup__weave--southeast {right:12%;bottom:15%;}
+@media(max-width:600px) {
+ .brand-startup__weave--northeast,.brand-startup__weave--southwest {display:none;}
+ .brand-startup__weave--northwest {left:-12px;top:9%;}
+ .brand-startup__weave--southeast {right:-12px;bottom:9%;}
+ .brand-startup__decor::after {border-radius:20px;}
+}
