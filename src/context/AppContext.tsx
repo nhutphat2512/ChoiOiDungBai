@@ -745,8 +745,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
   const updateSocialPost=async(id:string,updates:Partial<SocialPost>)=>{
     try{const payload:any={};if(updates.title!==undefined)payload.content_text=updates.title;if(updates.description!==undefined)payload.content_text=updates.description;if(updates.thumbnailUrl!==undefined)payload.thumbnail_url=updates.thumbnailUrl;if(updates.isFeatured!==undefined)payload.is_featured=updates.isFeatured;
-      const r=await fetch(`/api/posts/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});if(!r.ok)throw new Error('Không lưu được bài viết.');await refreshPostsFromBackend();
-    }catch{window.alert('Chưa lưu được chỉnh sửa. Kiểm tra đăng nhập và thử lại.');}
+      const r=await fetch(`/api/posts/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const result=await r.json().catch(()=>null);if(!r.ok||result?.success!==true)throw new Error('Không lưu được bài viết.');setPosts(previous=>previous.map(post=>post.id===id?{...post,...updates}:post));await refreshPostsFromBackend();
+    }catch{throw Error('Chưa lưu được chỉnh sửa. Kiểm tra đăng nhập và thử lại.');}
   };
   const deleteSocialPost=async(id:string)=>{
     try{
@@ -760,7 +760,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await refreshPostsFromBackend();
     }catch(error){window.alert(error instanceof TypeError?'Không kết nối được máy chủ. Chưa xác nhận xóa bài; vui lòng tải lại danh sách trước khi thử lại.':error instanceof Error?error.message:'Chưa xác nhận xóa bài. Vui lòng tải lại danh sách.');}
   };
-  const togglePostFeatured=async(id:string)=>{try{const r=await fetch(`/api/posts/${id}/feature`,{method:'POST'});if(!r.ok)throw new Error();await refreshPostsFromBackend();}catch{window.alert('Chưa lưu được trạng thái nổi bật.');}};
+  const togglePostFeatured=async(id:string)=>{const post=posts.find(p=>p.id===id);if(!post)throw Error('Không tìm thấy bài viết.');const r=await fetch(`/api/posts/${encodeURIComponent(id)}/feature`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({is_featured:!post.isFeatured})});const result=await r.json().catch(()=>null);if(!r.ok||result?.success!==true)throw Error(result?.message||'Chưa lưu được trạng thái ghim.');setPosts(previous=>previous.map(p=>p.id===id?{...p,isFeatured:!post.isFeatured}:p));await refreshPostsFromBackend();};
 
   const syncSocialApis = async (): Promise<{ success: boolean; message: string }> => {
     setApiConfig((prev) => ({ ...prev, syncStatus: 'syncing' }));
