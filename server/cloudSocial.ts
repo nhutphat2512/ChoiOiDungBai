@@ -60,6 +60,19 @@ export async function storePlatformThumbnail(db:CloudStore,url:string):Promise<s
 export function cloudSocial(db:CloudStore,auth:express.RequestHandler,analyze=analyzePublicLink){
  const router=express.Router();
  const route=(fn:any)=>(q:any,r:any,n:any)=>Promise.resolve(fn(q,r)).catch(n);
+ const edit=(feature:boolean)=>route(async(q:any,r:any)=>{
+  const id=q.params.id;if(!id||id.length>200)return r.status(400).json({success:false,message:'Mã bài không hợp lệ.'});
+  for(let attempt=0;attempt<5;attempt++){
+   const old=await db.get('posts');if(!Array.isArray(old))return r.status(404).json({message:'Không tìm thấy bài viết.'});
+   const index=old.findIndex((p:any)=>p.id===id);if(index<0)return r.status(404).json({message:'Không tìm thấy bài viết.'});
+   const patch:any={};
+   if(feature)patch.is_featured=typeof q.body?.is_featured==='boolean'?q.body.is_featured:!old[index].is_featured;
+   else{for(const key of ['content_text','thumbnail_url'])if(q.body?.[key]!==undefined){if(typeof q.body[key]!=='string'||q.body[key].length>20000)return r.status(400).json({message:'Nội dung không hợp lệ.'});patch[key]=q.body[key];}if(typeof q.body?.is_featured==='boolean')patch.is_featured=q.body.is_featured;}
+   const next=old.map((p:any,i:number)=>i===index?{...p,...patch}:p);
+   if(await db.compareAndSet('posts',old,next))return r.json({success:true,data:next[index]});
+  }return r.status(409).json({message:'Có thay đổi đồng thời, vui lòng thử lại.'});
+ });
+ router.post('/:id/feature',auth,edit(true));router.patch('/:id',auth,edit(false));
  router.delete('/:id',auth,route(async(q:any,r:any)=>{
   const id=q.params.id;
   if(typeof id!=='string'||!id.trim()||id.length>200)return r.status(400).json({success:false,message:'Mã bài viết không hợp lệ.'});
