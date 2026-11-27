@@ -1,6 +1,4 @@
 import {installSiteOperations} from './siteOperations.ts';
-import {cookieToken,digestToken} from './adminSecurity.ts';
-import {supportedPasswordRecord} from './passwordHash.ts';
 import {cloudSocial} from './cloudSocial.ts';
 import {installCloudAdminAuth} from './cloudAdminAuth.ts';
 import {cloudCmsImages} from './cloudCmsImages.ts';
@@ -10,8 +8,8 @@ import {CloudStore} from './cloudStore.ts';
 export function createCloudApp(db:CloudStore){
  const app=express();app.use((_q,r,n)=>{r.setHeader('Cache-Control','no-store');n();});app.use(express.json({limit:'1mb'}));
  const wrap=(fn:any)=>(req:any,res:any,next:any)=>Promise.resolve(fn(req,res,next)).catch(next);
- const auth=installCloudAdminAuth(app,db);
- installSiteOperations(app,db,auth,async q=>{const token=cookieToken(q);if(!token)return false;const [s,c]=await Promise.all([db.get('session:'+digestToken(token)),db.get('credentials')]);return supportedPasswordRecord(c)&&!!s&&s.expires>Date.now()&&s.credentialVersion===c.hash;});
+ const accounts=installCloudAdminAuth(app,db),auth=accounts.requireAdmin;
+ installSiteOperations(app,db,auth,accounts.authenticated);
  app.get('/api/health',(_q,r)=>r.json({success:true,storage:'supabase'}));
  app.use('/api/cms-images',cloudCmsImages(db,auth));
  app.get('/api/site-content',wrap(async(_q:any,r:any)=>r.json({success:true,data:await db.get('site-content')})));

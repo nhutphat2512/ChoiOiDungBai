@@ -94,15 +94,17 @@ export function gameResourcesRouter(store: GameResourceStore, requireAdmin: Requ
   router.get('/public/:mode', (req,res) => res.json(store.list(mode(req.params.mode),true)));
   router.get('/files/:id', (req,res) => {
     const record = store.get(req.params.id);
-    if (record.status !== 'published' && !authenticated(req)) return void res.status(401).json({ message:'Cần quyền Admin để xem bản nháp.' });
+    if (record.status !== 'published') return requireAdmin(req,res,()=>{ if (!record.file) return void res.sendStatus(404);res.setHeader('X-Content-Type-Options','nosniff');res.type(record.file.mime).sendFile(path.join(store.directory,'files',record.file.storedName)); });
     if (!record.file) return void res.sendStatus(404);
     res.setHeader('X-Content-Type-Options','nosniff');
     res.type(record.file.mime).sendFile(path.join(store.directory,'files',record.file.storedName));
   });
+  router.use(express.json({limit:'64kb'}));
+  router.use((req:any,_res,next)=>{if(req.params){const id=req.path.split('/')[1];try{req.resourcePublished=store.get(id).status==='published';}catch{}}next();});
   router.use(requireAdmin);
   router.get('/:mode', (req,res) => res.json(store.list(mode(req.params.mode))));
-  router.post('/', express.json({limit:'64kb'}), (req,res) => res.status(201).json(store.save(req.body)));
-  router.put('/:id', express.json({limit:'64kb'}), (req,res) => res.json(store.save(req.body,req.params.id)));
+  router.post('/', express.json({limit:'64kb'}), requireAdmin, (req,res) => res.status(201).json(store.save(req.body)));
+  router.put('/:id', express.json({limit:'64kb'}), requireAdmin, (req,res) => res.json(store.save(req.body,req.params.id)));
   router.put('/:id/file', express.raw({type:()=>true,limit:'32mb'}), (req,res) => {
     if (!Buffer.isBuffer(req.body)) throw new ResourceError('Cần gửi dữ liệu file dạng nhị phân.');
     res.json(store.upload(req.params.id,req.body,String(req.query.name || ''),Number(req.query.revision)));
