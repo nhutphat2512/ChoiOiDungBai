@@ -1,3 +1,5 @@
+import {PrivacyChoice} from './experience/PrivacyChoice.tsx';
+import './experience/experience.css';
 import { useDialogFocus } from "./utils/useDialogFocus.ts";
 import { allowCmsNavigation } from "./utils/cmsNavigation.ts";
 import "./components/views/admin-cms.css";
@@ -33,6 +35,7 @@ export function MainApp() {
   const [loadGame, setLoadGame] = useState(false);
   const gameMount = React.useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if(/^\/room\/[A-Za-z0-9_-]{12}/.test(window.location.pathname)){setLoadGame(true);gameMount.current?.scrollIntoView({block:"center"});return;}
     if (typeof IntersectionObserver === "undefined") {
       setLoadGame(true);
       return;
@@ -1034,6 +1037,7 @@ export function MainApp() {
         </div>
       )}
 
+      <PrivacyChoice/>
       <Footer onOpenAdmin={() => setShowAdminModal(true)} />
     </div>
   );
