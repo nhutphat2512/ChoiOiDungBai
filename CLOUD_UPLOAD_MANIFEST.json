@@ -5,6 +5,7 @@
   "entrypoint": "api/index.ts",
   "runtimeFiles": [
     "api/index.ts",
+    "resources/subtitle-drafts/asr-drafts.json",
     "server/adminAccounts.ts",
     "server/adminSecurity.ts",
     "server/cloudAdminAuth.ts",
@@ -27,5 +28,5 @@
     "src/types/gameResources.ts",
     "src/utils/permissions.ts"
   ],
-  "note": "Upload \u0111\u00fang th\u01b0 m\u1ee5c. Runtime closure \u0111\u1ea7y \u0111\u1ee7; c\u00e1c file \u0111\u00e3 \u0111\u00fang kh\u00f4ng c\u1ea7n upload l\u1ea1i. Xem UPLOAD_TO_GITHUB.md cho Create/Replace b\u1eaft bu\u1ed9c."
+  "note": "Upload đúng thư mục. Runtime closure đầy đủ; các file đã đúng không cần upload lại. Xem UPLOAD_TO_GITHUB.md cho Create/Replace bắt buộc."
 }
