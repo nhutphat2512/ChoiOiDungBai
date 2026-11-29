@@ -33,7 +33,7 @@ try {
     displayName: "HTTP Bạn",
     avatar: defaultAvatar,
   });
-  let v = await one("rooms/" + id);
+  let v = await one("rooms/" + id + "/action", {type:"bots",count:7});
   assert.equal(v.members.length, 9);
   assert.equal(v.members.filter((m: any) => m.bot).length, 7);
   console.log("CREATE/JOIN real disk adapter PASS", id);

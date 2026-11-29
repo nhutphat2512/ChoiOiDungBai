@@ -1,5 +1,5 @@
 /** Isolated QA server: localhost only, temporary documents, read-only source media.
- * No dotenv/CloudStore, no Supabase/LiveKit credential use, no production writes.
+ * No dotenv/CloudStore, no Supabase credentials or production writes. Optional local SFU only.
  * node --import tsx scripts/preview-multiplayer-local.ts
  */
 import express from "express";
@@ -12,6 +12,8 @@ import { installMultiplayer } from "../server/multiplayer.ts";
 import { jsonDocuments } from "../server/jsonDocuments.ts";
 import { installExperienceApi } from "../server/experienceApi.ts";
 import { defaultOperations } from "../server/siteOperations.ts";
+if (process.env.LIVEKIT_URL && !/^ws:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.LIVEKIT_URL))
+  throw Error("QA accepts a localhost LiveKit URL only; do not use production credentials.");
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const resources = JSON.parse(
   fs.readFileSync(path.join(root, "data/game/resources.json"), "utf8"),
