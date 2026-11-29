@@ -101,6 +101,19 @@ export function requiredPermissions(
 ): Array<[AdminModule, AdminAction]> | null {
   const p = q.originalUrl.split("?")[0],
     method = q.method;
+  if (p === "/api/admin/analytics")
+    return q.method === "GET" ? [["backup", "view"]] : null;
+  if (p === "/api/admin/subtitles")
+    return [
+      [
+        "resources",
+        q.method === "GET"
+          ? "view"
+          : q.body?.status === "confirmed" || q.body?.published === true
+            ? "publish"
+            : "edit",
+      ],
+    ];
   if (p === "/api/admin/session" || p === "/api/admin/logout") return [];
   if (p.startsWith("/api/admin/users")) return [["users", "manage"]];
   if (p === "/api/admin/audit")
@@ -316,6 +329,7 @@ export function installAccountAuth(
         if (
           q.originalUrl.startsWith("/api/admin/") &&
           !q.originalUrl.startsWith("/api/admin/site-operations") &&
+          !q.originalUrl.startsWith("/api/admin/subtitles") &&
           r.statusCode < 400
         )
           return json(body);
