@@ -1,3 +1,4 @@
+import { MotionTransport } from "./MotionTransport.ts";
 import type { Pose, RoomView } from "./protocol.ts";
 export async function multiplayerRequest(
   path: string,
@@ -21,6 +22,7 @@ export async function multiplayerRequest(
 export class RoomClient {
   view: RoomView;
   retryAudio?: () => Promise<void>;
+  readonly motion: MotionTransport;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
   private waiting = false;
@@ -34,6 +36,7 @@ export class RoomClient {
     private onClosed: () => void = () => {},
   ) {
     this.view = view;
+    this.motion = new MotionTransport(() => this.view, () => multiplayerRequest("rooms/"+this.view.id+"/realtime-token", "POST", {}));
     this.poll();
   }
   private accept(v: RoomView) {
@@ -75,6 +78,7 @@ export class RoomClient {
     return v;
   }
   async pose(p: Omit<Pose, "seq">) {
+    this.motion.send(p);
     const signature = [
       p.x.toFixed(2),
       p.y.toFixed(2),
@@ -86,7 +90,7 @@ export class RoomClient {
     if (
       this.waiting ||
       this.stopped ||
-      now - this.lastSent < 250 ||
+      now - this.lastSent < 2000 ||
       (signature === this.sent && now - this.lastSent < 5000)
     )
       return;
@@ -107,6 +111,7 @@ export class RoomClient {
   }
   stop() {
     this.stopped = true;
+    this.motion.stop();
     if (this.timer) clearTimeout(this.timer);
   }
 }

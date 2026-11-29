@@ -7,6 +7,7 @@ import {
 } from "livekit-client";
 export interface VoiceState {
   connected: boolean;
+  connecting?: boolean;
   mic: boolean;
   listening: boolean;
   volume: number;
@@ -31,6 +32,7 @@ export class VoiceController {
   private disposed = false;
   private connecting = false;
   private ducked = false;
+  private generation = 0;
   constructor(
     private token: () => Promise<{ url: string; token: string }>,
     private changed: (s: VoiceState) => void,
@@ -41,16 +43,18 @@ export class VoiceController {
     if (this.disposed) return;
     const microphones: Record<string, boolean> = {};
     for (const participant of this.room?.remoteParticipants?.values() || [])
-      microphones[participant.identity] = participant.isMicrophoneEnabled;
+      if (!participant.identity.startsWith("pose-")) microphones[participant.identity] = participant.isMicrophoneEnabled;
     this.state.microphones = microphones;
     this.changed({ ...this.state, speakers: [...this.state.speakers] });
   }
   async connect() {
     if (this.room || this.connecting || this.disposed) return;
     this.connecting = true;
+    const generation = ++this.generation;
+    this.state.connecting = true; this.state.error = ""; this.notify();
     try {
       const credentials = await this.token();
-      if (this.disposed) return;
+      if (this.disposed || generation !== this.generation) return;
       const room = this.makeRoom();
       this.room = room;
       room.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
@@ -127,7 +131,7 @@ export class VoiceController {
         this.notify();
       });
       await room.connect(credentials.url, credentials.token);
-      if (this.disposed) {
+      if (this.disposed || generation !== this.generation) {
         await room.disconnect();
         return;
       }
@@ -136,7 +140,7 @@ export class VoiceController {
       this.state.error = "";
       this.notify();
     } catch (e) {
-      this.state.error = (e as Error).message;
+      this.state.error = "Chưa kết nối được voice. Hãy kiểm tra kết nối và thử lại; bạn vẫn có thể chơi.";
       await this.room?.disconnect();
       this.room = null;
       this.state.connected = false;
@@ -144,6 +148,7 @@ export class VoiceController {
       this.notify();
     } finally {
       this.connecting = false;
+      this.state.connecting = false; this.notify();
     }
   }
   async setMic(enabled: boolean) {
@@ -200,6 +205,7 @@ export class VoiceController {
       }
   }
   async disconnect() {
+    this.generation++;
     const room = this.room;
     this.room = null;
     if (room) {

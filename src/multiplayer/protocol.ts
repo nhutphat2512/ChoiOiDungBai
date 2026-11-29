@@ -93,6 +93,7 @@ export interface Member {
   bot: boolean;
   ready: boolean;
   lastSeen: number;
+  departed?: boolean;
   poseAt?: number;
   pose: Pose;
 }

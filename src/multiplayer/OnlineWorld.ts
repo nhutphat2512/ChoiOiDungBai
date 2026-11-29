@@ -39,17 +39,17 @@ export class OnlineWorld {
     c.height = 80;
     const ctx = c.getContext("2d")!;
     ctx.fillStyle = "rgba(4,28,23,.82)";
-    ctx.fillRect(0, 0, 512, 80);
+    // Quiet text-only label; no billboard rectangle.
     ctx.fillStyle = "#fff4ce";
     ctx.font = "bold 27px sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(name, 256, 52, 500);
     const material = new THREE.SpriteMaterial({
       map: new THREE.CanvasTexture(c),
-      depthTest: false,
+      depthTest: true,
     });
     const sprite = new THREE.Sprite(material);
-    sprite.scale.set(2, 0.32, 1);
+    sprite.scale.set(1.05, 0.17, 1);
     sprite.position.set(0, 2.15, 0);
     return sprite;
   }
@@ -78,7 +78,7 @@ export class OnlineWorld {
     for (const npc of this.world.realisticCrowd)
       if (npc.role === "seated" && npc.basePos.y > 1) npc.group.visible = false;
     const ids = new Set(
-      view.members.filter((m) => m.id !== view.selfId).map((m) => m.id),
+      view.members.filter((m) => m.id !== view.selfId && !m.departed).map((m) => m.id),
     );
     for (const [id, item] of this.rigs)
       if (!ids.has(id)) {
@@ -88,6 +88,7 @@ export class OnlineWorld {
         this.rigs.delete(id);
       }
     for (const member of view.members) {
+      if (member.departed) continue;
       if (member.id === view.selfId) {
         if (game.status !== "lobby") {
           const target = new THREE.Vector3(
@@ -137,7 +138,13 @@ export class OnlineWorld {
       }
       const { rig } = item;
       item.time += dt;
-      const p = member.pose;
+      const sample = online.client.motion.samples.get(member.id);
+      const live = sample && performance.now()-sample.receivedAt < 2000;
+      const p = game.status === "lobby" && live ? sample.pose : member.pose;
+      const distance = rig.group.position.distanceTo(this.player.position);
+      item.label.visible = distance < 22;
+      item.label.material.opacity = Math.min(1, Math.max(0,(22-distance)/8));
+      item.label.position.y = p.action === "sit" ? 1.35 : 2.05;
       rig.group.position.lerp(
         new THREE.Vector3(p.x, p.y, p.z),
         Math.min(1, dt * 9),
@@ -149,7 +156,7 @@ export class OnlineWorld {
         !member.bot &&
         Date.now() - (member.lastSeen + (Date.now() - view.serverNow)) > 2500;
       const action =
-        game.status !== "lobby" ? "sit" : stale ? "idle" : p.action;
+        game.status !== "lobby" ? "sit" : !live && stale ? "idle" : p.action;
       rig.applyPose(action, item.time, p.action !== "jump");
       const hand = game.hands[member.id];
       if (hand?.plaque && !rig.group.getObjectByName("held-festival-plaque"))

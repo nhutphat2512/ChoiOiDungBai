@@ -1,3 +1,5 @@
+import { GamePanels, useGamePanel, PanelSurface, useActiveGamePanel } from "./GamePanels.tsx";
+import { Users, Mic, MicOff, Volume2, VolumeX, X, Copy, Share2, Bot, UserRound, Check } from "lucide-react";
 import { AvatarCustomizer } from "./AvatarCustomizer.tsx";
 import { Tutorial } from "../experience/Tutorial.tsx";
 import { trackExperience } from "../experience/analytics.ts";
@@ -25,7 +27,7 @@ const initialVoice: VoiceState = {
   microphones: {},
   error: "",
 };
-export function ExperienceGateway({
+function Gateway({
   render,
 }: {
   render: (
@@ -34,6 +36,8 @@ export function ExperienceGateway({
     onExit?: () => void,
   ) => React.ReactNode;
 }) {
+  const activePanel = useActiveGamePanel();
+  const [roomOpen,setRoomOpen] = useGamePanel("room");
   const invited =
     window.location.pathname.match(/^\/room\/([A-Za-z0-9_-]{12})\/?$/)?.[1] ||
     "";
@@ -271,100 +275,23 @@ export function ExperienceGateway({
     return (
       <div className="mp-world">
         {render({ view, client: client.current }, avatar)}
-        <aside className="mp-hud" aria-label="Phòng multiplayer">
-          <details open={game.status === "lobby"}>
-            <summary>
-              {view.name} · {view.mode === "hoi_an" ? "Hội An" : "Bình Định"} ·{" "}
-              {view.members.filter((m) => !m.bot).length}/9 người
-            </summary>
-            <p>
-              Mã phòng: <strong>{view.id}</strong> ·{" "}
-              {view.members.filter((m) => m.bot).length} BOT
-            </p>
-            <div className="mp-buttons">
-              <button
-                onClick={() =>
-                  void run(async () => {
-                    await navigator.clipboard.writeText(link);
-                    setNotice("Đã sao chép link mời.");
-                  })
-                }
-              >
-                Sao chép link
-              </button>
-              {!!navigator.share && (
-                <button
-                  onClick={() =>
-                    void navigator
-                      .share({ title: view.name, url: link })
-                      .catch(() => {})
-                  }
-                >
-                  Chia sẻ
-                </button>
-              )}
-            </div>
-            <ol className="mp-slots">
-              {[...view.members]
-                .sort((a, b) => a.seat - b.seat)
-                .map((m) => (
-                  <li key={m.seat} data-slot-id={"slot-" + m.seat}>
-                    <strong>
-                      Chòi {m.seat + 1} · {m.name}{" "}
-                      {!m.bot &&
-                      (m.id === view.selfId
-                        ? voiceState.mic
-                        : voiceState.microphones[m.id])
-                        ? "🎙"
-                        : ""}
-                    </strong>
-                    <span>
-                      {m.bot ? "BOT" : "Người chơi"} ·{" "}
-                      {m.ready ? "Sẵn sàng" : "Chưa sẵn sàng"}
-                      {m.id === view.hostId ? " · Chủ phòng" : ""}
-                      {voiceState.speakers.includes(m.id) ? " · Đang nói" : ""}
-                    </span>
-                    {host && game.status === "lobby" && (
-                      <label>
-                        Chọn chòi
-                        <select
-                          value={m.seat}
-                          onChange={(e) =>
-                            void action("seat", {
-                              memberId: m.id,
-                              seat: Number(e.target.value),
-                            })
-                          }
-                        >
-                          {Array.from({ length: 9 }, (_, i) => (
-                            <option key={i} value={i}>
-                              Chòi {i + 1}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                    {!m.bot && m.id !== view.selfId && (
-                      <button
-                        onClick={() => {
-                          const next = !muted.includes(m.id);
-                          setMuted((old) =>
-                            next
-                              ? [...old, m.id]
-                              : old.filter((id) => id !== m.id),
-                          );
-                          voice.current?.muteParticipant(m.id, next);
-                        }}
-                      >
-                        {muted.includes(m.id)
-                          ? "Bật nghe người này"
-                          : "Tắt nghe người này"}
-                      </button>
-                    )}
-                  </li>
-                ))}
-            </ol>
-          </details>
+        <div className="mp-quick" aria-label="Công cụ multiplayer">
+          <button data-panel-trigger aria-label="Người chơi" aria-expanded={roomOpen} onClick={()=>setRoomOpen(v=>!v)}><Users size={19}/><span>{view.members.filter(m=>!m.bot).length}</span></button>
+          <button aria-label={voiceState.connected ? (voiceState.mic ? "Tắt micro" : "Bật micro") : "Kết nối voice"} aria-pressed={voiceState.mic} onClick={()=>void (voiceState.connected?voice.current?.setMic(!voiceState.mic):voice.current?.connect())}>{voiceState.mic?<Mic size={19}/>:<MicOff size={19}/>}</button>
+          <button aria-label={voiceState.listening?"Tắt nghe voice":"Bật nghe voice"} aria-pressed={voiceState.listening} onClick={()=>voice.current?.setListening(!voiceState.listening)}>{voiceState.listening?<Volume2 size={19}/>:<VolumeX size={19}/>}</button>
+        </div>
+        {roomOpen && <PanelSurface className="mp-hud" label="Phòng multiplayer">
+          <header><div><strong>{view.name}</strong><small>{view.mode==="hoi_an"?"Hội An":"Bình Định"} · {view.members.filter(m=>!m.bot).length} người · {view.members.filter(m=>m.bot).length} bot</small></div><button aria-label="Đóng phòng chờ" onClick={()=>setRoomOpen(false)}><X size={18}/></button></header>
+          <div className="mp-room-code"><code>{view.id}</code><button aria-label="Sao chép link mời" onClick={()=>void run(async()=>{await navigator.clipboard.writeText(link);setNotice("Đã sao chép link mời.");})}><Copy size={16}/></button>{!!navigator.share&&<button aria-label="Chia sẻ link" onClick={()=>void navigator.share({title:view.name,url:link}).catch(()=>{})}><Share2 size={16}/></button>}</div>
+          <ol className="mp-slots">
+            {[...view.members].sort((a,b)=>a.seat-b.seat).map(m=><li key={m.id} data-slot-id={"slot-"+m.seat}>
+              {m.bot?<Bot size={17}/>:<UserRound size={17}/>}
+              <div><strong>{m.name}</strong><small>Chòi {m.seat+1} · {m.bot?"BOT":m.departed?"Mất kết nối · giữ chỗ":m.ready?"Sẵn sàng":"Chưa sẵn sàng"}{m.id===view.hostId?" · Chủ phòng":""}{voiceState.speakers.includes(m.id)?" · Đang nói":""}</small></div>
+              {m.ready&&<Check size={15}/>}
+              {!m.bot&&m.id!==view.selfId&&<button aria-label={(muted.includes(m.id)?"Bật nghe ":"Tắt nghe ")+m.name} onClick={()=>{const next=!muted.includes(m.id);setMuted(old=>next?[...old,m.id]:old.filter(id=>id!==m.id));voice.current?.muteParticipant(m.id,next);}}>{muted.includes(m.id)?<VolumeX size={15}/>:<Volume2 size={15}/>}</button>}
+            </li>)}
+          </ol>
+          {host&&game.status==="lobby"&&<div className="mp-bots"><span>Bot · {9-view.members.length} chỗ trống</span><button disabled={busy||!view.members.some(m=>m.bot)} aria-label="Bớt bot" onClick={()=>void action("bots",{count:view.members.filter(m=>m.bot).length-1})}>−</button><output>{view.members.filter(m=>m.bot).length}</output><button disabled={busy||view.members.length>=9} aria-label="Thêm bot" onClick={()=>void action("bots",{count:view.members.filter(m=>m.bot).length+1})}>+</button></div>}
           <div className="mp-buttons">
             {game.status === "lobby" && (
               <button
@@ -379,7 +306,7 @@ export function ExperienceGateway({
                 disabled={busy || view.members.some((m) => !m.bot && !m.ready)}
                 onClick={() => void action("start")}
               >
-                Bắt đầu · đủ 9 slot
+                Bắt đầu ván
               </button>
             )}
             {host &&
@@ -456,6 +383,8 @@ export function ExperienceGateway({
             </button>
           )}
           <section aria-label="Voice tùy chọn">
+            <p role="status">{voiceState.connecting ? "Đang kết nối voice…" : voiceState.connected ? "Voice đã kết nối" : "Voice chưa kết nối"}</p>
+            <small>{client.current.motion.status}</small>
             <div className="mp-buttons">
               <button
                 disabled={!voiceState.connected}
@@ -474,8 +403,8 @@ export function ExperienceGateway({
                 Voice: {voiceState.listening ? "Bật nghe" : "Tắt nghe"}
               </button>
               {!voiceState.connected ? (
-                <button onClick={() => void voice.current?.connect()}>
-                  Kết nối voice
+                <button disabled={voiceState.connecting} onClick={() => void voice.current?.connect()}>
+                  {voiceState.connecting ? "Đang kết nối…" : "Kết nối voice"}
                 </button>
               ) : (
                 <button onClick={() => void voice.current?.disconnect()}>
@@ -500,7 +429,14 @@ export function ExperienceGateway({
             {voiceState.error && <p role="status">{voiceState.error}</p>}
             <small>Không ghi âm. Tắt voice không tắt tiếng hô thai.</small>
           </section>
-        </aside>
+        </PanelSurface>}
+        {!activePanel && (error || voiceState.error) && <p role="status" className="mp-alert">{error || voiceState.error}</p>}
+        {!roomOpen && game.status !== "lobby" && <div className="mp-round-actions">
+          {host && game.status==="playing" && (!game.call || game.call.phase==="resolved") && <button onClick={()=>void action("next")}>Hô lượt tiếp</button>}
+          {game.call?.phase==="claim" && <button disabled={!hand?.ids.includes(game.call.card.id)||game.call.claims.includes(view.selfId)} onClick={()=>void action("claim")}>Báo trúng</button>}
+          {game.call?.phase==="chant" && <button onClick={()=>void run(async()=>{await client.current?.retryAudio?.();})}>Nghe hô thai</button>}
+          {host && game.status==="finished" && <><button onClick={()=>void action("reward")}>Trao thưởng</button><button onClick={()=>void action("again")}>Ván mới</button></>}
+        </div>}
         {hand && (
           <section className="mp-hand" aria-label="Thẻ của bạn">
             {hand.plaque && (
@@ -629,11 +565,12 @@ export function ExperienceGateway({
           </div>
           {error && <p role="alert">{error}</p>}
           <p>
-            Phòng online luôn có 9 slot. Bot lấp chỗ còn thiếu, micro mặc định
-            tắt.
+            Phòng tối đa 9 chỗ. Chủ phòng chọn số bot; micro mặc định tắt.
           </p>
         </>
       )}
     </section>
   );
 }
+
+export function ExperienceGateway(props:React.ComponentProps<typeof Gateway>){return <GamePanels><Gateway {...props}/></GamePanels>;}
