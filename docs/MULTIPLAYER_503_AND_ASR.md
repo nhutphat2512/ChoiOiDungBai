@@ -1,3 +1,5 @@
+> Bằng chứng lịch sử 29/11/2026. Quy tắc bot và transport đã được thay ngày 30/11/2026; xem MULTIPLAYER.md. Các số 2 người + 7 bot bên dưới chỉ mô tả lần thử cũ, không phải mặc định hiện tại.
+
 # Multiplayer 503 và bản nháp câu thai — báo cáo thực hiện
 
 ## Root cause có bằng chứng production

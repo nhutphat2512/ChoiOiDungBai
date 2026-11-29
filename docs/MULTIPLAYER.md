@@ -1,112 +1,58 @@
-# Multiplayer 9 slot và voice tùy chọn — 29/11/2026
+# Multiplayer, bot tùy chọn và realtime — 30/11/2026
 
-Cập nhật điều tra 503 và idempotency: xem [MULTIPLAYER_503_AND_ASR.md](MULTIPLAYER_503_AND_ASR.md). Response production đã xác định nhánh MULTIPLAYER_ENABLED tắt; chưa thay env/deploy. Code mới có khóa click và createRequestId, HTTP local và hai client browser đã tạo/join/start cùng phòng.
+Tài liệu này thay quy tắc cũ tự lấp đủ 9 slot. Lịch sử 503/ASR ở MULTIPLAYER_503_AND_ASR.md chỉ là bằng chứng đợt trước; không dùng các con số bot lịch sử làm luật hiện tại.
 
-## Tình trạng thực tế của đợt này
+## Slot và thẩm quyền
 
-- Giai đoạn 1–2: đã viết backend phòng bền vững, guest session, liên kết mời, đồng bộ chuyển động và ván chơi, quản lý chủ phòng/reconnect, cùng bot có thẩm quyền. Đã kiểm thử bằng HTTP với các client có cookie riêng và hai Express instance dùng chung kho thử. Chưa chạy hai trình duyệt WebGL hoặc hai thiết bị thật.
-- Giai đoạn 3: đã nối LiveKit client/server SDK, cấp token giới hạn đúng phòng và microphone, hai công tắc độc lập, âm lượng, người đang nói, mute từng người, cleanup track và yêu cầu ngắt người đã rời phòng ở dịch vụ. Chưa có LIVEKIT_URL/API_KEY/API_SECRET trong cấu hình được kiểm tra, nên chưa kết nối dịch vụ voice thật. Không tạo credential hay báo đã nghe/nói thành công.
-- Giai đoạn 4: đã bổ sung tóc, tay áo, quần, túi và biểu cảm mắt cùng preview/đồng bộ. Xem cập nhật EXPERIENCE_FEATURES.md.
-- Giai đoạn 5–6: đã bổ sung công cụ phụ đề/runtime cue, tutorial và analytics opt-in/dashboard. Nguyên văn vẫn chờ kiểm chứng, analytics chưa bật thật; không báo cả sáu giai đoạn đã kiểm chứng production.
+Phòng có tối đa 9 vị trí. Tạo phòng: 1 người thật, 0 bot. Host gửi action `bots` với số lượng nguyên trong 0..(9−người thật), chỉ ở lobby. Server tự chọn các chỗ trống và tạo ID bot duy nhất; không tin danh sách nhân vật do browser gửi. Bớt bot giữ nguyên những bot/chỗ còn lại. Phòng 2 người + 3 bot có 5 vị trí, được bắt đầu khi mọi người thật sẵn sàng; không cần đủ 9.
 
-**Mặc định tính năng online bị khóa bằng cấu hình**, tránh bật dịch vụ mới và phát sinh ghi/chi phí khi chỉ upload source. Chơi đơn vẫn có thể được chọn mà không cần tài khoản hoặc kết nối phòng.
+Người mới chỉ vào chỗ trống trong lobby, không đuổi bot hoặc người thật. Phòng đầy có bot: host bớt bot rồi mời lại. Người thứ 10 bị từ chối. Rời/timeout lobby để trống chỗ, không sinh bot. Không thêm/xóa bot giữa ván. `validateSlots` chỉ kiểm tra sức chứa và ID/seat duy nhất, không tạo bot.
 
-## 9 slot: nguồn chuẩn duy nhất
+Trong ván, người mất kết nối giữ nguyên ID, chỗ và hand/matched; sau grace 45 giây đánh dấu departed, không biến thành bot. Chủ phòng chuyển cho người còn hoạt động. Rejoin bằng guest cookie cũ phục hồi vị trí/góc từ checkpoint server khi dựng lại local player và giữ cùng hand, không chia lại bài; người mới chờ ván sau. Không còn người thật hoạt động thì đóng phòng; không khôi phục phòng đã đóng. Ván mới bỏ các vị trí departed. Thời hạn phòng/session vẫn do backend kiểm tra.
 
-`REQUIRED_PLAYERS = 9` trong `src/multiplayer/protocol.ts`, dựa trên 9 chòi hiện có. ID slot là chỉ số 0–8 (UI hiển thị Chòi 1–9); ID người chơi/bot là định danh khác, không được tạo trùng.
+Quân bài, lượt hô, claim/cờ, người thắng, host, bot và giai đoạn ván vẫn đi qua backend + CAS. Không đưa logic thắng/thua vào data channel. Audio gốc và quy tắc nhập môn hiện có được giữ nguyên. Đây là mô phỏng nhập môn, không khẳng định là toàn bộ luật địa phương đã xác minh.
 
-| Người thật | Bot | Tổng |
-| --- | --- | --- |
-| 1 | 8 | 9 |
-| 2 | 7 | 9 |
-| 3 | 6 | 9 |
-| 4 | 5 | 9 |
-| 5 | 4 | 9 |
-| 6 | 3 | 9 |
-| 7 | 2 | 9 |
-| 8 | 1 | 9 |
-| 9 | 0 | 9 |
+## Chuyển động
 
-`fillBots` chạy trên server, giữ người thật trước, chỉ tạo bot cho slot thiếu và bỏ bot dư. Browser chỉ dựng nhân vật từ snapshot được server gửi, không tự phát sinh danh sách bot. Người thứ 10 bị từ chối. Người mới thay một bot; vào lại bằng cùng guest cookie không lấy thêm slot. Chủ phòng có thể đổi hai chỗ trước ván.
+Luồng cũ: PUT pose → đọc session/giới hạn/room/presence → CAS PostgREST → GET room/presence của người khác. Một pose phải qua nhiều vòng database; PUT còn khóa chờ request trước, poll tiếp theo chờ response trước. Vì vậy không có giới hạn độ trễ render theo interval 250/500ms. Chưa có trace production đủ để phân rã chính xác 30–60 giây thành từng truy vấn; không coi giả thuyết này là số đo server.
 
-Người rời phòng chờ được thay bằng đúng một bot. Trong ván, thẻ/matched/kết quả của slot được giữ khi mất kết nối và khi chuyển bot. Grace 45 giây, được đánh giá trên server khi có request; browser foreground gửi heartbeat liên tục, background giảm tần suất. Chủ phòng mất kết nối quá grace được chuyển cho người thật còn lại có chỉ số slot nhỏ nhất. Chủ cũ trở lại không tự giành quyền. Nếu không còn người thật, phòng đóng an toàn; phòng đã đóng không tự chuyển thành chơi đơn. Phòng hết hạn sau 2 giờ.
+Luồng mới: `MotionTransport` dùng LiveKit Data Channels, topic choioi.pose.v1, gói lossy <512 bytes, tối đa 10 lần/giây. Local player phản hồi ngay. Remote rig dùng nội suy vị trí/góc ngắn nhất và hoạt ảnh từ snapshot mới. Không gọi React setState theo từng packet. Bỏ gói ngoài phòng/không thuộc thành viên, sai tọa độ, sequence cũ, quá nhanh hoặc vượt bước di chuyển; gói trễ không kéo nhân vật ngược lại. Mất packet giữ snapshot gần nhất, idle sau khi stale; reconnect xóa buffer. Server pose checkpoint tối đa mỗi 2 giây vẫn kiểm tra biên và vận tốc; không ghi mỗi frame. Poll room hiện có chỉ giữ đồng bộ game/presence và fallback chậm khi mất realtime, không là transport nhanh.
 
-Người mới vào giữa ván chỉ nhận một slot bot sẵn có cùng thẻ và cờ hiện tại, không chia lại ván. Người reconnect giữ lại slot/cùng hand theo ID guest cũ, kể cả khi bot đã tạm điều khiển. Không reset kết quả để ưu tiên người thật. Tất cả 9 nhân vật game xuất hiện ở chòi tương ứng khi ván bắt đầu; NPC văn hóa/khán giả ngoài ván không được tính là các slot này. Chiếu và khán giả Hội An vẫn giữ; Bình Định không thêm chiếu.
+Token do API `/realtime-token` cấp sau kiểm tra guest session/thành viên/grace, identity `pose-<guest-id>`, room `choioi-<room-id>`, hạn 5 phút. Không tin ID do packet tự khai; receiver lấy identity đã xác thực từ LiveKit. Token cần publisher grant để LiveKit thông báo participant/data connection; motion client không gọi getUserMedia hoặc publish media. Media grant chỉ microphone như voice, không camera/screen; không dùng token này cho quyết định game. Đây là kiểm tra giảm gian lận ở lớp hiển thị, không phải server relay xác nhận từng packet. Leave/close thu hồi cả identity voice và pose qua RoomServiceClient, client tự disconnect; token ngắn hạn không bảo đảm thu hồi tức thì nếu provider đang lỗi.
 
-## Kiến trúc và bảo mật
+Không dựng WebSocket server dài hạn bên trong Vercel Function. LiveKit là SFU/dịch vụ realtime bên ngoài. Không có credential thì game vẫn hoạt động qua API, nhưng hiển thị “Chuyển động trực tiếp chưa sẵn sàng”; không hứa realtime khi chưa cấu hình.
 
-- Cloud: `app_documents`, các key `mp-room:*`, `mp-session:*`, `mp-presence:*`, `mp-limit:*`. Không dùng bộ nhớ của Function để giữ trạng thái quan trọng, không dùng localStorage làm database phòng.
-- Phòng chứa deck/thứ tự hô/thẻ/cờ/kết quả có thẩm quyền. Compare-and-set theo revision (predicate ngắn, không nhét snapshot lớn vào URL) serialize các thao tác ready/start/next/claim/reward/host/bot. Hai request đồng thời không được chia một slot hoặc rút hai quân cho cùng lượt. Thứ tự tương lai không gửi về client.
-- Presence/pose nằm ở document riêng cho từng người, tránh mọi người tranh ghi cả ván. GET chỉ commit document ván khi state machine/host/slot thực sự đổi. CloudStore có bulk read để gom các presence vào một request tới PostgREST. Poll không ghi lại nguyên ván chỉ để cập nhật heartbeat.
-- Local: adapter file atomic rename trong `data/multiplayer` hoặc PERSISTENT_DATA_DIR tương ứng, chỉ hỗ trợ **một Node process**. Dùng CloudStore cho nhiều serverless instance. Tests chứng minh phòng/guest session còn đọc được sau khi tạo adapter và HTTP server mới.
-- Guest dùng cookie riêng `choioi_player`, random 32 byte, HttpOnly/SameSite Strict/Secure trên production, 8 giờ. Token thô không lưu trong database, chỉ lưu digest. Không tạo tài khoản Admin, không nhận role từ người chơi và không gửi credentials/session CMS ra snapshot.
-- Room code 12 ký tự base64url, entropy 72 bit, không có directory liệt kê phòng. Mã/link là quyền mời vào phòng riêng; ai có link có thể xin vào nếu còn bot/slot. Không phải cơ chế mật khẩu riêng hoặc đăng nhập cá nhân.
-- Kiểm tra origin/cross-site; giới hạn tạo session/phòng, join, poll, pose, action, voice token. Vị trí kiểm tra finite, biên map, trần độ cao, enum animation, sequence và tốc độ tối đa. Client không gửi kết quả thắng hoặc cấp cờ.
-- Đây chưa phải hệ thống chống gian lận vật lý đầy đủ: server không chạy toàn bộ collider Three.js. Xe và teleport nhanh tắt trong multiplayer để tránh hiển thị vị trí không được chấp nhận; chơi đơn giữ nguyên các tính năng này. Có thể đi bộ tới photobooth/bến để dùng thao tác gốc. Việc thả đèn/chụp ảnh là tương tác tại thiết bị, chưa broadcast toàn bộ đạo cụ thế giới.
+## Voice
 
-### Đồng bộ và băng thông
+VoiceController kết nối khi người dùng bấm nút, micro mặc định tắt. Nút micro và nút nghe độc lập, volume riêng; không đụng âm thanh hô thai. Có trạng thái connecting/connected/error và reconnect. Rời khi token còn pending sẽ hủy kết nối, không mở micro muộn; dispose dừng track và audio elements. SDK active speakers cập nhật nhãn người nói. Không có recorder/egress trong ứng dụng.
 
-Snapshot qua HTTPS mỗi 500 ms khi đang mở, 5 giây khi tab ẩn. Gửi pose tối đa 4 Hz, giảm còn khoảng 5 giây khi đứng yên và không tạo request chồng từ cùng pose sender. Remote rig nội suy vị trí/hướng quay, dừng animation di chuyển khi presence cũ. Không truyền geometry. Danh mục hình quân bài lấy khi join/action, poll dùng `cards=0` và tái sử dụng danh mục đã nhận; không gửi toàn bộ văn bản/variant câu thai trong snapshot chuyển động.
+Voice dùng identity guest gốc, motion dùng identity pose riêng để bật/tắt voice không cắt chuyển động. Khi voice bật sẽ có hai participant LiveKit cho một người thật; phòng 9 người có thể dùng tới 18 participant. Cần tính cả hai trong participant-minutes/quota. Tắt nghe chỉ mute output voice, không tắt hô thai hoặc micro.
 
-Đây là transport HTTP cho quy mô thử nghiệm nhỏ, có độ trễ tối thiểu khoảng chu kỳ poll cộng mạng/database. Không tuyên bố đã đạt FPS, độ trễ hoặc chịu tải production. Khi 9 người đều di chuyển, trần từ cấu hình client là khoảng 3.240 HTTP request/phút/phòng (pose + poll), chưa tính action, voice signaling và retry; mỗi API có thể phát sinh nhiều thao tác database. Khi đứng yên lưu lượng giảm rõ rệt. Cần đo trên staging cùng vùng Supabase/Vercel, theo dõi bandwidth, request rate, CAS conflict và hóa đơn trước khi mở công khai.
+## Cấu hình LiveKit Cloud và Vercel — quản trị viên tự làm
 
-Đã khảo sát [Supabase Realtime authorization](https://supabase.com/docs/guides/realtime/authorization): Broadcast/Presence private cần policy và xác thực channel riêng; không thể chỉ dùng mã phòng như quyền client ghi kết quả. Có thể thay transport pose bằng private Broadcast sau này nhưng vẫn giữ server-authoritative gameplay. [Tài liệu Vercel](https://vercel.com/kb/guide/do-vercel-serverless-functions-support-websocket-connections) mô tả WebSocket/instance/reconnect và nhu cầu shared state; kiến trúc này không dựa vào giả định một instance có bộ nhớ dùng chung cho tất cả người chơi.
+1. Đăng nhập [LiveKit Cloud](https://cloud.livekit.io/), tạo/chọn project. Trong project Settings/API keys lấy WebSocket project URL (`wss://…livekit.cloud`), API key và API secret của cùng project. Không dùng secret mẫu local.
+2. Vercel → đúng Project → Settings → Environment Variables, thêm `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` ở Environment cần triển khai (Production/Preview). Không thêm tiền tố VITE_, không đưa key/secret vào source, ảnh chụp hoặc frontend. Redeploy sau khi cấu hình. Codex không thực hiện những thay đổi này.
+3. Backend multiplayer còn cần `MULTIPLAYER_ENABLED=true`, SUPABASE_URL và SUPABASE_SERVICE_ROLE_KEY server-only, app_documents/CAS hiện có. Không cần migration hoặc schema mới cho bản này.
+4. Kiểm tra API create/join và `/realtime-token`; trong panel thấy “Chuyển động trực tiếp”. Bật voice, trạng thái connected, micro vẫn tắt; hai người tự bật mic để kiểm tra nghe hai chiều, mute mic/voice riêng, volume, denied permission và reconnect/leave.
+5. Kiểm tra hai thiết bị qua Internet/TURN ở vùng gần nhau; đo từ thao tác đến frame remote, không dùng số đo localhost thay cho production. Mục tiêu thông thường 200–300ms chỉ được xác nhận sau đo. Nếu lỗi, xem status/body và Runtime Logs, không hiển thị secret.
 
-## Luật và audio
+Chi phí/giới hạn: LiveKit Cloud có quota theo gói, participant-minutes và data transfer; hai connection/người có thể tăng usage. Không đăng ký gói, tạo project hoặc phát sinh thanh toán trong đợt sửa này. Kiểm tra quota và giá hiện hành tại [LiveKit pricing](https://livekit.io/pricing) trước mở công khai; không ghi một giá cố định chưa xác minh. Tự host cần máy chạy SFU, TLS/TURN/cổng media và vận hành, không dùng Vercel serverless làm SFU.
 
-Không đổi `BaiChoiGameEngine` chơi đơn, quân bài hoặc audio gốc. Online đọc `deckFromResources`/`plaquesFromResources` từ thư viện đã xuất bản. Nếu không đủ dữ liệu, trả lỗi rõ ràng; không âm thầm dùng ván solo hoặc lời hô giả. Tư liệu DEMO được ghi nhãn, không gọi là câu thai truyền thống. Bình Định có tư liệu thật phải có thẻ lớn đủ liên kết 3 quân như chế độ hiện hữu.
+Nguồn chính: [Data packets](https://docs.livekit.io/transport/data/packets/), [Projects](https://docs.livekit.io/reference/developer-tools/livekit-cli/projects/). Chọn lossy vì pose mới thay pose cũ; không dùng lossy để gửi kết quả ván.
 
-Chia 3 quân theo cách xoay vòng/bộ thẻ hiện có; bộ tư liệu nhỏ có thể dùng trùng thẻ. Thứ tự hô và variant audio được server chọn một lần. Hương Hội An vẫn ưu tiên bản mở hội liên tục nếu có. Các client dùng cùng URL và server timestamp; có nút cho phép/nghe lại nếu autoplay bị chặn. Audio không bị ghi đè, cắt hoặc thay bằng TTS.
+## HUD và camera
 
-ACK audio của người thật là tín hiệu pacing từ browser, không phải bằng chứng kiểm chứng lời hô. Sau khi các người thật ACK, server mở cửa sổ báo trúng 5 giây; có giới hạn chờ 10 phút để không treo ván vô hạn. Client không thể ACK để tự nhận cờ. Chỉ claim quân hiện tại có trên thẻ mới hợp lệ; server cấp cờ duy nhất/lượt. Giữ cơ chế pacing NPC nhập môn của source: ưu tiên bot đang gần đủ cờ, phần slot bot được cấp tối đa còn lại trong nhịp hai cờ sau các người thật báo đúng. Người đủ 3 cờ được xét thắng; nếu cùng đủ trong một nhịp, ưu tiên người thật rồi chỉ số slot để chốt một kết quả nhất quán. Đây là quy tắc mở rộng của **mô phỏng nhập môn**, không được trình bày là luật địa phương đã xác minh. Không ép thứ tự hô để chủ phòng tự thắng.
+`GamePanels` giữ một active panel: room/menu/help/rules/settings. M/H mở menu/hướng dẫn, Esc đóng và trả focus; không kích hoạt M/H khi đang nhập. Mở panel mới thay panel cũ, click ngoài đóng popover. Panel phòng desktop tối đa 350px, mobile bottom drawer, giới hạn chiều cao/cuộn nội bộ. Không có dropdown lặp cho từng bot, chỉ host có stepper bot. Các nút hô/claim theo ngữ cảnh vẫn dùng được khi roster đóng.
 
-Host quyết định bắt đầu, gọi lượt tiếp sau khi đóng cửa sổ claim, trao thưởng minh họa và ván mới; không quyết định nội dung quân hoặc tự khai thắng. Cờ trên remote rig, thẻ HUD và phần thưởng đều đọc cùng snapshot.
+Camera chỉ ẩn headGroup/neck của rig local ngay trước render; tóc/phụ kiện đầu nằm dưới group này, không thay NPC/remote. Prop cầm tay thu nhỏ ở camera mắt, trở lại tỷ lệ đầy đủ ở góc ba/photobooth. Khi vào ghế online, camera lấy yaw ghế thay vì giữ góc orbit cũ. Label remote dùng sprite canvas tái sử dụng, chữ nhỏ không bảng nền, ẩn khi xa 22m, không có label self.
 
-### Phụ đề: không công bố lời chưa đối chiếu
+## Bằng chứng kiểm thử và giới hạn
 
-Kiểm kê local (không phải Supabase production): 118 resource, có 11 chant Hội An published, 9 chant Bình Định published và 1 chant Bình Định review. 21 chant có text/source/verification, nhưng các trường này không tự chứng minh đó là transcript khớp từng đoạn audio. Chưa đối chiếu chuyên môn nên **không công bố phụ đề mới, không khẳng định chính xác 100%**. Công cụ cue/kiểm chứng phụ đề và tutorial đã được bổ sung ở đợt tiếp theo; xem EXPERIENCE_FEATURES.md. Không gửi transcript chưa xác minh trong snapshot online để dùng nhầm như phụ đề.
+- Unit/API: slot 1–9 người đều 0 bot ban đầu, host bot/giới hạn/quyền, join/leave không tự sinh bot, bắt đầu chưa đủ 9, reconnect giữ hand, token scope và voice optional. CloudStore chạy qua HTTP contract fixture, không phải Supabase production.
+- Backend local thật: kho đĩa tạm, nguồn media local, lifecycle có bot do host thêm rõ ràng. Không đọc/ghi dữ liệu production.
+- LiveKit Server 1.13.11 biên dịch từ source chính thức, chạy local; hai rtc-node 1.2.3 client thật và phòng thứ ba: 60/60 packet hai chiều, p50 1.70ms, p95 3.33ms, max 4.63ms, phòng khác 0 packet; reconnect giữ 2 thành viên server. Số đo packet sau warmup, cùng máy, không gồm interpolation/khung hình/browser/mạng Internet. `scripts/check-livekit-local.ts` có thể chạy lại, kết quả không phải SLA.
+- Browser local: đã tạo 0 bot, client khác join, host thêm 3 bot, bắt đầu 5/9; menu thay roster. Đã quan sát camera mắt không đầu khi ngồi/cầm bài và khôi phục đầu ở góc ba, tên remote trong scene. Drawer ở viewport 390px đo DOM left24/right366, rộng342, cao439, cuộn nội bộ602/437px. Chưa hoàn tất mọi tổ hợp hai map/solo/mobile touch/photobooth trực quan.
+- IAB WebRTC tới SFU local chưa kết nối thành công; không ghi PASS browser realtime hoặc độ trễ hiển thị. Thử Chrome native bị gián đoạn bởi thao tác người dùng. Không tự suy ra lỗi production đã hết từ transport native.
+- **CHƯA KIỂM CHỨNG** voice người thật/micro hai thiết bị qua LiveKit Cloud, realtime/latency production hoặc Supabase production. Chưa có credential Cloud được sử dụng; không deploy/thay env/SQL. Giữ tách bạch các mức PASS.
 
-Analytics opt-in/dashboard đã có trong source ở đợt tiếp theo nhưng chưa bật production; không tạo lịch sử giả. Fixtures không được tính là người dùng thật.
-
-## Voice độc lập với audio game
-
-Dependencies: `livekit-client` 2.25.0 và `livekit-server-sdk` 2.20.1, khóa bằng `pnpm-lock.yaml`. Chỉ import server SDK ở backend. Không có secret trong frontend.
-
-- Không tự connect voice và không tự xin quyền microphone khi vào phòng.
-- Nút **Kết nối voice** cho phép nghe, microphone vẫn **Tắt**. Nút **Micro: Bật/Tắt** chỉ điều khiển publish microphone. Nút **Voice: Bật nghe/Tắt nghe** chỉ mute đầu ra voice tại máy này. Hai trạng thái không kéo theo nhau.
-- Volume voice riêng, local mute từng người và nhận diện speaking từ SDK. Voice nhỏ hơn trong lúc hô để nghe câu thai; không thay gain/mute của AudioManager game.
-- Từ chối microphone, thiếu env hoặc đứt voice chỉ hiển thị lỗi voice; không đổi ván/gameplay. Có thể thoát voice riêng.
-- Leave/unmount/đóng phòng dừng track microphone, disconnect SDK, tháo audio elements và xóa listener/output thuộc controller cũ. SDK event đến muộn không được gắn audio từ phòng cũ vào phòng mới.
-- `POST /api/multiplayer/rooms/:id/voice-token` cần guest cookie và membership đang sống. JWT 5 phút, opaque participant UUID, grant chỉ room `choioi-<id>`, microphone, subscribe; không camera, không publish data, không record/admin. Bot không nhận token.
-- Khi leave, bị thay bot sau grace hoặc đóng phòng, backend yêu cầu removeParticipant/deleteRoom đúng phòng khi LiveKit được cấu hình. Không tìm thấy participant không xem là lỗi. Nếu dịch vụ không xác nhận thu hồi, báo 503 dù state slot đã cập nhật; client vẫn tự stop track. Không cam kết thu hồi provider thành công trong outage.
-- Token expiry kiểm soát tham gia ban đầu, không tự đảm bảo ngắt phiên đang kết nối: xem [LiveKit token lifecycle](https://docs.livekit.io/frontends/reference/tokens-grants/). Cần kiểm chứng token revocation/reconnect/removeParticipant với cấu hình LiveKit thật, đặc biệt nếu tự host.
-- Không gọi recording/Egress. Quản trị viên phải giữ recording/auto-Egress tắt tại provider. LiveKit xử lý metadata mạng theo chính sách riêng, không đồng nghĩa không có log hạ tầng. Chưa có voice theo khoảng cách.
-
-## Cấu hình, triển khai và rollback — do quản trị viên thực hiện
-
-Không có key nào được tạo tự động. Những env mới hiện chưa có trong file/process được kiểm tra:
-
-```dotenv
-MULTIPLAYER_ENABLED=true
-LIVEKIT_URL=
-LIVEKIT_API_KEY=
-LIVEKIT_API_SECRET=
-CRON_SECRET=
-```
-
-`MULTIPLAYER_ENABLED` bật API phòng. Ba biến LiveKit lấy từ dịch vụ thật, chỉ đặt ở server; URL wss và HTTPS cho production. `CRON_SECRET` là secret riêng cho housekeeping, không dùng lại password Admin hay service-role key. Không đặt những secret này dưới tên `VITE_*` và không upload `.env`.
-
-1. Sao lưu source và dữ liệu CMS/credentials an toàn. Cài đúng lockfile bằng pnpm 10.28.0/Node 22; không trộn lockfile npm mới. Upload đồng bộ các nhóm runtime trong `UPLOAD_TO_GITHUB.md`.
-2. Staging: bật MULTIPLAYER_ENABLED với Supabase thử hoặc chạy local một Node process với thư viện thử. Không nhập credential production vào fixtures. Core không cần table/schema mới; bảng app_documents/RLS hiện có phải vẫn chặn anon/authenticated và chỉ service_role được ghi.
-3. SQL `002_multiplayer_cleanup.sql` chỉ bổ sung function housekeeping, không seed/xóa dữ liệu khi tạo function. Chỉ người quản trị tự xem xét và chạy ở môi trường phù hợp. Endpoint `POST /api/multiplayer/cleanup` yêu cầu `Authorization: Bearer <CRON_SECRET>`. Tự đặt lịch gọi định kỳ từ dịch vụ cron nếu cần. Không có cron được Codex tự tạo. Local adapter có cleanup tương ứng. Room/session/presence/rate-limit hết hạn sẽ được xóa; không chạm credentials/CMS/tài nguyên văn hóa. SQL chưa được thực thi ở production.
-4. Thiết lập LiveKit thật, kiểm tra HTTPS/mobile, allow microphone theo thao tác người dùng, auto-Egress tắt, billing/quota và firewall. Không bắt buộc cấu hình voice để chơi nếu chỉ bật rooms.
-5. Trước khi mở production, tự xác nhận hai trình duyệt/thiết bị khác nhau: link mời, 2 người + 7 bot, đủ 9 người → 0 bot, người thứ 10 bị chặn, cùng quân/cờ/kết quả, host mất mạng/reconnect, leave/close, room isolation, microphone bị từ chối, mute riêng, tắt nghe không mất hô và giải phóng mic. Đo FPS/latency/bandwidth/CAS conflicts, không thay bằng unit tests.
-6. Rollback: tắt MULTIPLAYER_ENABLED, thông báo các phòng đang chơi dừng, giữ solo/CMS. Hoàn nguyên cùng tập frontend/backend/package/lock/manifest về snapshot trước; ngắt room LiveKit đang tồn tại theo quy trình quản trị. Có thể drop riêng function cleanup nếu cần; không xóa app_documents hoặc reset hash Admin. Không xóa CMS/Storage văn hóa để rollback multiplayer.
-
-**Codex chưa deploy, push GitHub, chạy SQL/migration hay thay đổi dữ liệu Supabase thật.**
-
-## Kiểm thử và phần chưa kiểm chứng
-
-Typecheck, production build, toàn bộ tests được chạy trên Node 22. Integration tests dùng HTTP thật với cookie riêng, hai Express instance và kho tạm; kiểm tra 1–9 người, vào đồng thời, bot nhường/refill, người thứ 10, reconnect, host, cùng call/flags, bot thắng, duplicate action, room/voice authorization và lưu bền sau restart. Voice unit tests dùng SDK adapter giả lập, không mở microphone thật. Grant JWT được ký/xác minh bằng secret fixture và không kết nối provider.
-
-Chưa kiểm chứng: hai browser WebGL/thiết bị thật, âm thanh qua LiveKit, mobile mic permission, token revocation thực, Supabase/Vercel production, SQL cleanup trên Supabase, FPS và tải/chi phí thực tế. Không đánh dấu những phần này PASS. Build có cảnh báo bundle lớn; LiveKit client nằm cùng chunk lazy game nên cần đo tải lần đầu khi triển khai.
+QA local: `scripts/preview-multiplayer-local.ts` chỉ bind localhost, kho tạm; có thể truyền LIVEKIT_* của SFU localhost qua process env, không đọc .env production. Công cụ rtc-node chỉ cài bên ngoài source để chạy script QA, không thêm dependency của app/Vercel. Dùng SDK/transport thực nhưng không giả vờ đã kiểm tra lời nói qua microphone.

@@ -2,7 +2,7 @@
 
 ## Kết quả và giới hạn
 
-Tiếp tục trên bản multiplayer 9 slot/voice; không đổi luật chơi đơn, audio gốc, hai map, chòi/chiếu, photobooth, hoa đăng, tài khoản chủ gốc hoặc phân quyền. Không có package mới.
+Tiếp tục trên bản multiplayer tối đa 9 vị trí/voice; không đổi luật chơi đơn, audio gốc, hai map, chòi/chiếu, photobooth, hoa đăng, tài khoản chủ gốc hoặc phân quyền. Không có package mới.
 
 - Giai đoạn 1–2 giữ phòng/bot đã có và chạy lại integration tests. 9 người thật → 0 bot; người thứ 10 bị chặn. Chưa kiểm chứng hai browser WebGL.
 - Giai đoạn 3 giữ LiveKit và hai công tắc độc lập; chưa cấu hình/kết nối dịch vụ thật, không báo nghe/nói PASS.
