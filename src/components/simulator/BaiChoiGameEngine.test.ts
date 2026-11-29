@@ -118,3 +118,20 @@ test('published catalog isolates mode, excludes drafts, supports multiple calls 
 });
 
 function respond(engine:BaiChoiGameEngine,signal:boolean){engine.finishChant();return engine.respondToCall(signal);}
+
+test('either map stops immediately for player/NPC winner even with cards remaining; no-win continues',()=>{
+ for(const mode of ['hoi_an','binh_dinh'] as const)for(const winner of ['player','npc','none']){
+  let state!:GameState;const engine=new BaiChoiGameEngine(s=>state=s,BAI_CHOI_DECK,mode);engine.startNewGame();
+  const internal=engine as any;const card=internal.availableDeck.at(-1);
+  if(winner==='player'){
+   internal.state.playerPlaque.cards=[{card:BAI_CHOI_DECK.find(c=>c.id!==card.id)!,matched:true},{card:BAI_CHOI_DECK.find(c=>c.id!==card.id)!,matched:true},{card,matched:false}];
+   internal.npcHands=internal.npcHands.map(()=>[]);
+  }else if(winner==='npc'){internal.state.npcChòiPlaques[0].matchedCount=2;internal.npcHands=internal.npcHands.map((_:any,i:number)=>i===0?[card.id]:[]);}
+  else internal.npcHands=internal.npcHands.map(()=>[]);
+  engine.drawNextCard();assert.equal(engine.respondToCall(true),null,'chant must finish before confirmation');engine.finishChant();
+  const result=engine.respondToCall(winner==='player');assert.ok(internal.availableDeck.length>0);
+  assert.equal(state.status,winner==='player'?'player_won':winner==='npc'?'npc_won':'in_progress');
+  if(winner==='none'){assert.equal(result?.finished,false);assert.ok(engine.drawNextCard());}
+  else{assert.equal(result?.finished,true);assert.equal(engine.drawNextCard(),null);assert.equal(engine.peekNextCard(),null);assert.equal(engine.finishChant(),false);assert.equal(engine.collectReward(),true);assert.equal(engine.collectReward(),false);assert.equal(state.rewardCollected,true);assert.equal(engine.drawNextCard(),null);}
+ }
+});

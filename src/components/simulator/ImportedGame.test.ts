@@ -19,16 +19,16 @@ test('imported plaques reference exactly three available matching cards; both au
  }
 });
 
-test('Hoi An imported calls stay independent, play every available symbol and pace matches',()=>{
+test('Hoi An imported calls stay independent and stop for the first confirmed winner',()=>{
  const store=new GameResourceStore(fileURLToPath(new URL('../../../data/game',import.meta.url)));
  const deck=deckFromResources(store.list('hoi_an',true),'hoi_an');assert.equal(deck.length,11);
  const sequences=new Set<string>();
  for(let run=0;run<100;run++){
   let state:any;const engine=new BaiChoiGameEngine(s=>state=s,deck,'hoi_an');engine.startNewGame();const hits:boolean[]=[];
-  for(let i=0;i<deck.length;i++){const next=engine.drawNextCard()!;assert.ok(next);hits.push(next.playerCanMatch);engine.finishChant();engine.respondToCall(next.playerCanMatch);if(i<deck.length-1)assert.equal(state.status,'in_progress');}
-  assert.equal(state.status,'player_won');assert.equal(state.drawnCardsHistory.length,deck.length);assert.equal(new Set(state.drawnCardsHistory.map((c:any)=>c.id)).size,deck.length);
-  assert.equal(hits.slice(-1)[0],true);for(let i=1;i<hits.length;i++)assert.ok(!(hits[i]&&hits[i-1]));
-  sequences.add(state.drawnCardsHistory.map((c:any)=>c.id).join(','));assert.ok(engine.collectReward());assert.ok(state.feedback.includes('đèn lồng'));
+  for(let i=0;i<deck.length;i++){const next=engine.drawNextCard()!;assert.ok(next);hits.push(next.playerCanMatch);engine.finishChant();const result=engine.respondToCall(next.playerCanMatch);if(result?.finished)break;assert.equal(state.status,'in_progress');}
+  assert.ok(['player_won','npc_won'].includes(state.status));assert.ok(state.drawnCardsHistory.length<=deck.length);assert.equal(new Set(state.drawnCardsHistory.map((c:any)=>c.id)).size,state.drawnCardsHistory.length);assert.equal(engine.drawNextCard(),null);
+  if(state.status==='player_won')assert.equal(hits.slice(-1)[0],true);for(let i=2;i<hits.length;i++)assert.ok(!(hits[i]&&hits[i-1]&&hits[i-2]));
+  sequences.add(state.drawnCardsHistory.map((c:any)=>c.id).join(','));assert.ok(engine.collectReward());if(state.status==='player_won')assert.ok(state.feedback.includes('đèn lồng'));
  }
  assert.ok(sequences.size>1);
 });

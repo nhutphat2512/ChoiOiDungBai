@@ -61,3 +61,13 @@ test('sit pose places thighs horizontal (-90 deg) and calves vertical (+90 deg)'
   assert.ok(Math.abs(pose.rightThighX + Math.PI / 2) < 1e-9);
   assert.ok(Math.abs(pose.rightCalfX - Math.PI / 2) < 1e-9);
 });
+
+import {createHandPlaqueBacking} from './HumanoidRig.ts';
+test('composite hand uses a solid plaque with a grip below its original image area',()=>{
+ const backing=createHandPlaqueBacking();backing.geometry.computeBoundingBox();const box=backing.geometry.boundingBox!;
+ assert.ok(box.max.z-box.min.z>=.008,'real thickness');
+ assert.ok(box.min.y<-.13,'handle extends below image panel');
+ assert.ok(box.max.x-box.min.x<.26,'compact width');
+ assert.ok(box.max.y>=.275,'support covers original images');
+ backing.geometry.dispose();(backing.material as import('three').Material).dispose();
+});

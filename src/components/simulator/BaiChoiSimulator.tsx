@@ -62,6 +62,7 @@ interface BaiChoiSimulatorProps {
   online?: OnlineSession;
   avatar?: Avatar;
   onClose?: () => void;
+  onExit?: () => void;
   isFullscreenDefault?: boolean;
 }
 
@@ -73,6 +74,7 @@ const _camDesiredPos = new THREE.Vector3();
 const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
   online,
   avatar,
+  onExit,
   isFullscreenDefault = false,
 }) => {
   const { lang } = useApp();
@@ -83,6 +85,11 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
   );
   const onlineRef = useRef(online);
   onlineRef.current = online;
+  const [captionEnabled, setCaptionEnabled] = useState(true);
+  const [captionSize, setCaptionSize] = useState<"small" | "medium" | "large">(
+    "medium",
+  );
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const callEpochRef = useRef(0);
@@ -171,6 +178,8 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
   >([]);
   const blockedInput = useRef(false);
   blockedInput.current =
+    toolsOpen ||
+    showHelp ||
     showTutorial ||
     showModeChooser ||
     enrolling ||
@@ -2017,9 +2026,39 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
           aria-label="Công cụ trò chơi"
           onClick={() => setToolsOpen((v) => !v)}
         >
-          Công cụ ▾
+          Menu ☰
         </button>
-        <div className="game-tools" onClick={() => setToolsOpen(false)}>
+        <div className="game-tools">
+          {onExit && <button onClick={onExit}>Rời trải nghiệm</button>}
+          <button
+            onClick={() => {
+              setRulesOpen(true);
+              setToolsOpen(false);
+            }}
+          >
+            Luật chơi Bài Chòi
+          </button>
+          <label>
+            <input
+              type="checkbox"
+              checked={captionEnabled}
+              onChange={(e) => setCaptionEnabled(e.target.checked)}
+            />{" "}
+            Phụ đề
+          </label>
+          <label>
+            Cỡ chữ
+            <select
+              value={captionSize}
+              onChange={(e) =>
+                setCaptionSize(e.target.value as typeof captionSize)
+              }
+            >
+              <option value="small">Nhỏ</option>
+              <option value="medium">Vừa</option>
+              <option value="large">Lớn</option>
+            </select>
+          </label>
           <button
             onClick={() =>
               settingsMgr.updateSetting(
@@ -2031,7 +2070,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
             {settings.cameraMode === "1st" ? "Góc 1" : "Góc 3"}
           </button>
           <button onClick={() => setShowHelp((v) => !v)}>
-            {label("Hướng dẫn", "Help")}
+            {label("Điều khiển", "Controls")}
           </button>
           <button
             onClick={toggleFullscreen}
@@ -2202,14 +2241,18 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
           </div>
         </div>
       )}
-      <Tutorial
-        mode={online ? "multiplayer" : "single"}
-        autoStart={
-          !showModeChooser && (!online || online.view.game.status === "lobby")
-        }
-        onOpenChange={setShowTutorial}
+      {rulesOpen && (
+        <Tutorial
+          autoStart
+          onComplete={() => setRulesOpen(false)}
+          onOpenChange={setShowTutorial}
+        />
+      )}
+      <CaptionOverlay
+        playback={captionPlayback}
+        enabled={captionEnabled}
+        size={captionSize}
       />
-      <CaptionOverlay playback={captionPlayback} />
       {showComparison && (
         <div className="absolute inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
           <div className="max-w-lg w-full max-h-full overflow-y-auto rounded-2xl p-6 bg-[#14271e] text-white border border-amber-400/40 space-y-4">
@@ -2329,7 +2372,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
           className={
             settings.controlDevice === "touch"
               ? "hidden"
-              : "flex items-end gap-3 pointer-events-auto"
+              : "desktop-keycaps flex items-end gap-3 pointer-events-auto"
           }
         >
           {/* WASD cluster */}
@@ -2690,8 +2733,13 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
 
 export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = (props) => (
   <ExperienceGateway
-    render={(online, avatar) => (
-      <SimulatorCore {...props} online={online} avatar={avatar} />
+    render={(online, avatar, onExit) => (
+      <SimulatorCore
+        {...props}
+        online={online}
+        avatar={avatar}
+        onExit={onExit}
+      />
     )}
   />
 );
