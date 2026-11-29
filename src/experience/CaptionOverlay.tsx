@@ -7,12 +7,14 @@ export interface CaptionPlayback {
 }
 export function CaptionOverlay({
   playback,
+  enabled = true,
+  size = "medium",
 }: {
   playback: () => CaptionPlayback;
+  enabled?: boolean;
+  size?: "small" | "medium" | "large";
 }) {
-  const [enabled, setEnabled] = useState(true),
-    [large, setLarge] = useState(false),
-    [line, setLine] = useState("");
+  const [line, setLine] = useState("");
   useEffect(() => {
     let cancelled = false,
       current = "",
@@ -44,15 +46,7 @@ export function CaptionOverlay({
     };
   }, [playback]);
   return (
-    <div className="experience-caption" data-large={large}>
-      <div className="experience-caption-settings">
-        <button aria-pressed={enabled} onClick={() => setEnabled(!enabled)}>
-          Phụ đề: {enabled ? "Bật" : "Tắt"}
-        </button>
-        <button aria-pressed={large} onClick={() => setLarge(!large)}>
-          Chữ {large ? "lớn" : "vừa"}
-        </button>
-      </div>
+    <div className="experience-caption" data-size={size}>
       {enabled && line && <p aria-live="off">{line}</p>}
     </div>
   );

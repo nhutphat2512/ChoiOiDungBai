@@ -1,3 +1,4 @@
+export const publicTrackingSuspended = () => true;
 import { ANALYTICS_POLICY, type ExperienceEvent } from "./types.ts";
 const choiceKey = "choioi.analytics.choice.v1",
   visitorKey = "choioi.analytics.visitor.v1",
@@ -82,6 +83,8 @@ export async function trackExperience(
     shared?: string;
   } = {},
 ) {
+  // Public tracking is suspended until a suitable consent flow is approved.
+  if (publicTrackingSuspended()) return;
   if (!analyticsChoice()) return;
   await analyticsConfigured();
   if (!enabled || !analyticsChoice()) return;
