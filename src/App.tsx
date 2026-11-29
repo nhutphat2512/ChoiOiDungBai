@@ -1,4 +1,4 @@
-import {PrivacyChoice} from './experience/PrivacyChoice.tsx';
+
 import './experience/experience.css';
 import { useDialogFocus } from "./utils/useDialogFocus.ts";
 import { allowCmsNavigation } from "./utils/cmsNavigation.ts";
@@ -925,32 +925,7 @@ export function MainApp() {
                 {gameSection.desc}
               </p>
 
-              <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 pt-2 text-xs text-stone-300">
-                <span className="px-3 py-1 rounded-full bg-white/10 border border-white/10">
-                  {lang === "en"
-                    ? "Move with WASD / Arrow keys"
-                    : "Di chuyển WASD / Phím mũi tên"}
-                </span>
-                <span className="px-3 py-1 rounded-full bg-white/10 border border-white/10">
-                  {lang === "en" ? "Hold Shift to run" : "Giữ Shift chạy nhanh"}
-                </span>
-                <span className="px-3 py-1 rounded-full bg-white/10 border border-white/10">
-                  {lang === "en"
-                    ? "[E] Interact & play"
-                    : "[E] Tương tác & Chơi Bài Chòi"}
-                </span>
-                <span className="px-3 py-1 rounded-full bg-white/10 border border-white/10">
-                  {lang === "en" ? "[F] Sit / stand" : "[F] Ngồi / đứng dậy"}
-                </span>
-                <span className="px-3 py-1 rounded-full bg-white/10 border border-white/10">
-                  {lang === "en" ? "[Q] Wave" : "[Q] Vẫy tay chào"}
-                </span>
-                <span className="px-3 py-1 rounded-full bg-white/10 border border-white/10">
-                  {lang === "en"
-                    ? "[C] Switch first/third person"
-                    : "[C] Đổi góc nhìn 1st/3rd"}
-                </span>
-              </div>
+
             </div>
 
             <div className="w-full relative">
@@ -1011,7 +986,7 @@ export function MainApp() {
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0" />
                 <span className="font-folk font-bold text-xs sm:text-sm truncate">
                   {isAdmin
-                    ? "Hệ Thống Quản Trị CMS · CHÒI OI ĐÚNG BÀI"
+                    ? "Hệ Thống Quản Trị CMS · CHÒI ƠI ĐÚNG BÀI"
                     : t.admin.modalHeader}
                 </span>
               </div>
@@ -1037,7 +1012,7 @@ export function MainApp() {
         </div>
       )}
 
-      <PrivacyChoice/>
+
       <Footer onOpenAdmin={() => setShowAdminModal(true)} />
     </div>
   );
