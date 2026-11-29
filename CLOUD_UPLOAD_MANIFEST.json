@@ -1,0 +1,31 @@
+{
+  "repository": "nhutphat2512/ChoiOiDungBai",
+  "branch": "main",
+  "auditedCommit": "17d4839b3601958ada9ff36e5672750e7b47fb5c",
+  "entrypoint": "api/index.ts",
+  "runtimeFiles": [
+    "api/index.ts",
+    "server/adminAccounts.ts",
+    "server/adminSecurity.ts",
+    "server/cloudAdminAuth.ts",
+    "server/cloudApp.ts",
+    "server/cloudCmsImages.ts",
+    "server/cloudResources.ts",
+    "server/cloudSocial.ts",
+    "server/cloudStore.ts",
+    "server/experienceApi.ts",
+    "server/gameResources.ts",
+    "server/multiplayer.ts",
+    "server/passwordHash.ts",
+    "server/siteOperations.ts",
+    "server/socialExtractor.ts",
+    "src/components/simulator/BaiChoiGameEngine.ts",
+    "src/components/simulator/FestivalRewards.ts",
+    "src/data/playerHandImages.json",
+    "src/experience/types.ts",
+    "src/multiplayer/protocol.ts",
+    "src/types/gameResources.ts",
+    "src/utils/permissions.ts"
+  ],
+  "note": "Upload \u0111\u00fang th\u01b0 m\u1ee5c. Runtime closure \u0111\u1ea7y \u0111\u1ee7; c\u00e1c file \u0111\u00e3 \u0111\u00fang kh\u00f4ng c\u1ea7n upload l\u1ea1i. Xem UPLOAD_TO_GITHUB.md cho Create/Replace b\u1eaft bu\u1ed9c."
+}
