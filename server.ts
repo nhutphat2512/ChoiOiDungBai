@@ -1,3 +1,6 @@
+import {installExperienceApi} from './server/experienceApi.ts';
+import {installMultiplayer} from './server/multiplayer.ts';
+import {jsonDocuments} from './server/jsonDocuments.ts';
 import {installSiteOperations} from './server/siteOperations.ts';
 import express, { Request, Response } from 'express';
 import dotenv from 'dotenv';
@@ -53,8 +56,11 @@ app.use(
   })
 );
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
+const multiplayerStore=jsonDocuments(path.resolve(persistentRoot||'data','multiplayer'),()=>[...gameStore.list('hoi_an'),...gameStore.list('binh_dinh')]);
+installExperienceApi(app,multiplayerStore,adminAuth.requireAdmin,{cleanup:multiplayerStore.cleanup});
+installMultiplayer(app,multiplayerStore,{secure:process.env.NODE_ENV==='production',enabled:process.env.MULTIPLAYER_ENABLED==='true',cleanup:multiplayerStore.cleanup});
 app.use('/api', (req, res, next) => {
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.path.startsWith('/webhooks/')) return adminAuth.requireAdmin(req, res, next);
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.path.startsWith('/webhooks/') && !req.path.startsWith('/multiplayer/') && !req.path.startsWith('/experience/')) return adminAuth.requireAdmin(req, res, next);
   next();
 });
 app.use('/uploads', express.static(UPLOADS_DIR));
