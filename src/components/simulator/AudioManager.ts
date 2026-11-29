@@ -8,6 +8,7 @@ export interface AudioStatus {
   liveChantVolume: number;
   ambientVolume: number;
   currentDistanceToStage: number;
+  liveChantUrl:string;
   liveChantTime: number;
   liveChantDuration: number;
 }
@@ -281,6 +282,7 @@ export class SimulatorAudioManager {
       liveChantVolume: this.liveVolume,
       ambientVolume: this.ambVolume,
       currentDistanceToStage: Math.round(this.currentDistance * 10) / 10,
+      liveChantUrl:this.retryRequest?.url||"",
       liveChantTime: this.liveAudio?.currentTime || 0,
       liveChantDuration: this.liveAudio?.duration || 166,
     };

@@ -1,5 +1,8 @@
-import {ConceptPlayerRig} from './ConceptPlayerRig.ts';
-import * as THREE from 'three';
+import {
+  ConceptPlayerRig,
+  type ConceptAppearance,
+} from "./ConceptPlayerRig.ts";
+import * as THREE from "three";
 import {
   CALF_LEN,
   FOOT_SOLE_OFFSET,
@@ -8,7 +11,7 @@ import {
   computeGaitLegPose,
   computeLowestFootY,
   solveStandingPelvisY,
-} from './HumanoidRig.ts';
+} from "./HumanoidRig.ts";
 
 export type PlayerAction = HumanoidAction;
 
@@ -37,7 +40,7 @@ export class PlayerController {
   public velocity: THREE.Vector3 = new THREE.Vector3();
   public isSitting: boolean = false;
   public isFirstPerson: boolean = false;
-  public currentAction: PlayerAction = 'idle';
+  public currentAction: PlayerAction = "idle";
   public currentSpeedKmh: number = 0;
   public isGrounded: boolean = true;
   public currentGroundY: number = 0;
@@ -53,12 +56,15 @@ export class PlayerController {
   private walkSpeed: number = 3.6;
   private sprintSpeed: number = 8.4;
 
-  constructor(gender:'male'|'female'='male') {
-    this.rig = new ConceptPlayerRig(gender);
+  constructor(
+    gender: "male" | "female" = "male",
+    appearance: ConceptAppearance = {},
+  ) {
+    this.rig = new ConceptPlayerRig(gender, appearance);
     this.group = this.rig.group;
     this.position = this.group.position;
     this.group.rotation.y = this.yaw;
-    this.rig.applyPose('idle', 0, true);
+    this.rig.applyPose("idle", 0, true);
   }
 
   public setFirstPersonMode(enabled: boolean, cameraYaw?: number) {
@@ -89,8 +95,8 @@ export class PlayerController {
   public triggerTakePhoto(durationSec: number = 2.0) {
     this.photoTimer = 0;
     this.waveTimer = durationSec;
-    this.currentAction='wave';
-    this.rig.applyPose('wave',.25,this.isGrounded);
+    this.currentAction = "wave";
+    this.rig.applyPose("wave", 0.25, this.isGrounded);
   }
 
   public resetPosition(spawnPos?: THREE.Vector3) {
@@ -106,9 +112,9 @@ export class PlayerController {
     this.isSitting = false;
     this.isGrounded = true;
     this.currentGroundY = sy;
-    this.currentAction = 'idle';
+    this.currentAction = "idle";
     this.currentSpeedKmh = 0;
-    this.rig.applyPose('idle', this.animTime, true);
+    this.rig.applyPose("idle", this.animTime, true);
     this.rig.updateShadowHeight(this.position.y, this.currentGroundY);
   }
 
@@ -126,8 +132,8 @@ export class PlayerController {
         this.targetYaw = seatRotY;
         this.group.rotation.y = seatRotY;
       }
-      this.currentAction = 'sit_floor';
-      this.rig.applyPose('sit_floor', this.animTime, true);
+      this.currentAction = "sit_floor";
+      this.rig.applyPose("sit_floor", this.animTime, true);
       this.rig.updateShadowHeight(this.position.y, this.currentGroundY);
     } else {
       this.isSitting = false;
@@ -135,21 +141,21 @@ export class PlayerController {
       this.position.copy(this.savedStandingPos);
       this.isGrounded = true;
       this.currentGroundY = this.savedStandingPos.y;
-      this.currentAction = 'idle';
-      this.rig.applyPose('idle', this.animTime, true);
+      this.currentAction = "idle";
+      this.rig.applyPose("idle", this.animTime, true);
       this.rig.updateShadowHeight(this.position.y, this.currentGroundY);
     }
   }
 
   public getFootWorldBottomY(): number {
-    if(this.isSitting)return this.position.y+.01;
+    if (this.isSitting) return this.position.y + 0.01;
     const legPose = computeGaitLegPose(this.currentAction, this.animTime);
     const pelvisY =
-      this.currentAction === 'sit'
+      this.currentAction === "sit"
         ? CALF_LEN + FOOT_SOLE_OFFSET
-        : !this.isGrounded || this.currentAction === 'jump'
-        ? this.rig.pelvis.position.y
-        : solveStandingPelvisY(legPose);
+        : !this.isGrounded || this.currentAction === "jump"
+          ? this.rig.pelvis.position.y
+          : solveStandingPelvisY(legPose);
     return this.position.y + computeLowestFootY(pelvisY, legPose);
   }
 
@@ -159,25 +165,37 @@ export class PlayerController {
     camera: THREE.Camera,
     checkCollision: (pos: THREE.Vector3) => boolean,
     getGroundHeight: (x: number, z: number) => number,
-    cameraRelative = true
+    cameraRelative = true,
   ) {
     // Substeps prevent tunnelling at low FPS, for walking and vertical jumps alike.
-    if(delta>1/60){const steps=Math.min(60,Math.ceil(Math.min(delta,.5)*60));for(let i=0;i<steps;i++)this.update(Math.min(delta,.5)/steps,input,camera,checkCollision,getGroundHeight,cameraRelative);return;}
+    if (delta > 1 / 60) {
+      const steps = Math.min(60, Math.ceil(Math.min(delta, 0.5) * 60));
+      for (let i = 0; i < steps; i++)
+        this.update(
+          Math.min(delta, 0.5) / steps,
+          input,
+          camera,
+          checkCollision,
+          getGroundHeight,
+          cameraRelative,
+        );
+      return;
+    }
     if (this.celebrateTimer > 0) this.celebrateTimer -= delta;
     if (this.waveTimer > 0) this.waveTimer -= delta;
     if (this.photoTimer > 0) this.photoTimer -= delta;
 
     if (this.isSitting) {
       this.animTime += delta * 1.5;
-      this.currentAction = 'sit_floor';
+      this.currentAction = "sit_floor";
       this.currentSpeedKmh = 0;
-      this.rig.applyPose('sit_floor', this.animTime, true);
+      this.rig.applyPose("sit_floor", this.animTime, true);
       this.rig.updateShadowHeight(this.position.y, this.currentGroundY);
       return;
     }
 
     if (cameraRelative) camera.getWorldDirection(_camForward);
-    else _camForward.set(0,0,-1);
+    else _camForward.set(0, 0, -1);
     _camForward.y = 0;
     if (_camForward.lengthSq() < 1e-6) _camForward.set(0, 0, -1);
     _camForward.normalize();
@@ -196,20 +214,20 @@ export class PlayerController {
       _moveDir.normalize();
       if (input.sprint) {
         currentSpeed = this.sprintSpeed;
-        this.currentAction = 'sprint';
+        this.currentAction = "sprint";
         this.currentSpeedKmh = 12;
       } else {
         currentSpeed = this.walkSpeed;
-        this.currentAction = 'walk';
+        this.currentAction = "walk";
         this.currentSpeedKmh = 5;
       }
       this.targetYaw = Math.atan2(_moveDir.x, _moveDir.z);
     } else {
       this.currentSpeedKmh = 0;
-      if (this.celebrateTimer > 0) this.currentAction = 'celebrate';
-      else if (this.photoTimer > 0) this.currentAction = 'photo';
-      else if (this.waveTimer > 0) this.currentAction = 'wave';
-      else this.currentAction = 'idle';
+      if (this.celebrateTimer > 0) this.currentAction = "celebrate";
+      else if (this.photoTimer > 0) this.currentAction = "photo";
+      else if (this.waveTimer > 0) this.currentAction = "wave";
+      else this.currentAction = "idle";
     }
 
     let angleDiff = this.targetYaw - this.yaw;
@@ -221,12 +239,12 @@ export class PlayerController {
     if (input.jump && this.isGrounded) {
       this.velocity.y = 6.2;
       this.isGrounded = false;
-      this.currentAction = 'jump';
+      this.currentAction = "jump";
     }
 
     if (!this.isGrounded) {
       this.velocity.y -= 19.8 * delta;
-      this.currentAction = 'jump';
+      this.currentAction = "jump";
     }
 
     _nextPos.copy(this.position);
@@ -236,20 +254,40 @@ export class PlayerController {
     }
     _nextPos.y += this.velocity.y * delta;
 
-    if (!checkCollision(_nextPos) && getGroundHeight(_nextPos.x,_nextPos.z)<=this.position.y+.2) {
+    if (
+      !checkCollision(_nextPos) &&
+      getGroundHeight(_nextPos.x, _nextPos.z) <= this.position.y + 0.2
+    ) {
       this.position.x = _nextPos.x;
       this.position.z = _nextPos.z;
     } else {
       // Slide along a wall instead of locking both movement axes at its corner.
-      const desiredZ=_nextPos.z;
-      _nextPos.z=this.position.z;
-      if(!checkCollision(_nextPos)&&getGroundHeight(_nextPos.x,_nextPos.z)<=this.position.y+.2)this.position.x=_nextPos.x;
-      _nextPos.x=this.position.x;_nextPos.z=desiredZ;
-      if(!checkCollision(_nextPos)&&getGroundHeight(_nextPos.x,_nextPos.z)<=this.position.y+.2)this.position.z=desiredZ;
+      const desiredZ = _nextPos.z;
+      _nextPos.z = this.position.z;
+      if (
+        !checkCollision(_nextPos) &&
+        getGroundHeight(_nextPos.x, _nextPos.z) <= this.position.y + 0.2
+      )
+        this.position.x = _nextPos.x;
+      _nextPos.x = this.position.x;
+      _nextPos.z = desiredZ;
+      if (
+        !checkCollision(_nextPos) &&
+        getGroundHeight(_nextPos.x, _nextPos.z) <= this.position.y + 0.2
+      )
+        this.position.z = desiredZ;
     }
 
-    const verticalProbe=this.position.clone();verticalProbe.y=_nextPos.y;
-    if(this.velocity.y>0&&checkCollision(verticalProbe)&&!checkCollision(this.position)){_nextPos.y=this.position.y;this.velocity.y=0;}
+    const verticalProbe = this.position.clone();
+    verticalProbe.y = _nextPos.y;
+    if (
+      this.velocity.y > 0 &&
+      checkCollision(verticalProbe) &&
+      !checkCollision(this.position)
+    ) {
+      _nextPos.y = this.position.y;
+      this.velocity.y = 0;
+    }
     const groundY = getGroundHeight(this.position.x, this.position.z);
     this.currentGroundY = groundY;
 
