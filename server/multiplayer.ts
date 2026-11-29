@@ -343,9 +343,10 @@ export function installMultiplayer(
   app.use("/api/multiplayer", (q, r, n) => {
     r.setHeader("Cache-Control", "no-store");
     if (!enabled)
-      return void r
-        .status(503)
-        .json({ message: "Phòng online chưa được bật trên máy chủ này." });
+      return void r.status(503).json({
+        code: "MULTIPLAYER_DISABLED",
+        message: "Phòng online chưa được bật trên máy chủ này.",
+      });
     if (!validRequestOrigin(q))
       return void r
         .status(403)
@@ -356,13 +357,50 @@ export function installMultiplayer(
     "/api/multiplayer/rooms",
     wrap(async (q: any, r: any) => {
       const id = await player(q, r, true);
-      await limit("create:" + id, 5, 3600000);
       const name = cleanName(q.body?.name),
         displayName = cleanName(q.body?.displayName),
         avatar = cleanAvatar(q.body?.avatar),
         mode = q.body?.mode;
       if (!["hoi_an", "binh_dinh"].includes(mode))
         throw error(400, "Chọn map hợp lệ.");
+      const requestId = q.body?.createRequestId;
+      if (
+        requestId !== undefined &&
+        !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
+          requestId,
+        )
+      )
+        throw error(400, "Mã yêu cầu tạo phòng không hợp lệ.");
+      const roomId = requestId
+        ? crypto
+            .createHash("sha256")
+            .update(id + ":" + requestId)
+            .digest("base64url")
+            .slice(0, 12)
+        : crypto.randomBytes(9).toString("base64url");
+      const replay = async () => {
+        const existing = await read(roomId);
+        const member = existing.members.find((m) => m.id === id && !m.bot);
+        if (
+          existing.hostId !== id ||
+          !member ||
+          existing.name !== name ||
+          existing.mode !== mode ||
+          member.name !== displayName ||
+          JSON.stringify(member.avatar) !== JSON.stringify(avatar)
+        )
+          throw error(
+            409,
+            "Yêu cầu tạo phòng đã được dùng. Hãy trở lại phòng đã tạo.",
+          );
+        await touch(roomId, member);
+        return roomView(existing, id, clock());
+      };
+      if (requestId && (await db.get("mp-room:" + roomId))) {
+        r.json(await replay());
+        return;
+      }
+      await limit("create:" + id, 5, 3600000);
       const resources = (await db.get("game-resources")) || [],
         cards = deckFromResources(resources, mode),
         official = cards.filter((c) => !c.isDemo),
@@ -379,7 +417,6 @@ export function installMultiplayer(
           "Bình Định chưa đủ thẻ lớn có liên kết 3 quân đã xuất bản.",
         );
       const now = clock(),
-        roomId = crypto.randomBytes(9).toString("base64url"),
         room: RoomState = {
           id: roomId,
           name,
@@ -406,8 +443,13 @@ export function installMultiplayer(
           game: emptyGame(),
         };
       fillBots(room, now);
-      if (!(await db.compareAndSet("mp-room:" + roomId, null, room)))
+      if (!(await db.compareAndSet("mp-room:" + roomId, null, room))) {
+        if (requestId) {
+          r.json(await replay());
+          return;
+        }
         throw error(409, "Mã phòng bị trùng. Hãy tạo lại.");
+      }
       await touch(roomId, room.members.find((m) => m.id === id)!);
       r.status(201).json(roomView(room, id, now));
     }),

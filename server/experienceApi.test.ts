@@ -448,3 +448,88 @@ test("subtitle and audit registries use atomic revision filters without putting 
     assert.equal(await db.compareAndSet(key, old, next), false);
   }
 });
+
+test("generated ASR is visible only to CMS, import creates review drafts and never overwrites a saved caption", async () => {
+  const a = await serve();
+  try {
+    const generated = JSON.parse(
+      (await import("node:fs")).readFileSync(
+        new URL(
+          "../resources/subtitle-drafts/asr-drafts.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    const draft = generated.drafts.find((d: any) => d.cues.length > 0);
+    assert.ok(draft);
+    a.data.set("game-resources", [
+      {
+        id: draft.audioId,
+        kind: "audio",
+        mode: draft.mode,
+        status: "published",
+        revision: draft.audioRevision,
+        file: { storedName: "original.mp3" },
+      },
+      {
+        id: draft.cardId,
+        kind: "card",
+        mode: draft.mode,
+        status: "published",
+        title: "Fixture card",
+      },
+      {
+        id: "chant-asr",
+        kind: "chant",
+        mode: draft.mode,
+        status: "published",
+        cardId: draft.cardId,
+        audioId: draft.audioId,
+      },
+    ]);
+    assert.equal((await a.call("/api/admin/subtitles")).status, 401);
+    const cookie = await a.login("editor");
+    const inventory = await (
+      await a.call("/api/admin/subtitles", "GET", undefined, cookie)
+    ).json();
+    assert.equal(inventory.generatedDrafts.length, 1);
+    assert.equal(inventory.generatedDrafts[0].published, false);
+    assert.equal(inventory.generatedDrafts[0].status, "review");
+    assert.equal(
+      await (await a.call("/api/experience/subtitles/" + draft.audioId)).json(),
+      null,
+    );
+    const response = await a.call(
+      "/api/admin/subtitles",
+      "POST",
+      { ...inventory.generatedDrafts[0], verifiedAgainstAudio: false },
+      cookie,
+    );
+    assert.equal(response.status, 200);
+    const stored = await response.json();
+    assert.equal(stored.published, false);
+    assert.equal(stored.status, "review");
+    assert.equal(
+      await (await a.call("/api/experience/subtitles/" + draft.audioId)).json(),
+      null,
+    );
+    const before = structuredClone(a.data.get("experience-subtitles"));
+    const duplicate = await a.call(
+      "/api/admin/subtitles",
+      "POST",
+      { ...inventory.generatedDrafts[0], verifiedAgainstAudio: false },
+      cookie,
+    );
+    assert.equal(duplicate.status, 409);
+    assert.deepEqual(a.data.get("experience-subtitles"), before);
+    const all = a.data.get("game-resources");
+    all[0].revision++;
+    const changed = await (
+      await a.call("/api/admin/subtitles", "GET", undefined, cookie)
+    ).json();
+    assert.equal(changed.generatedDrafts.length, 0);
+  } finally {
+    a.server.close();
+  }
+});

@@ -1,3 +1,4 @@
+import generatedCaptions from "../resources/subtitle-drafts/asr-drafts.json" with { type: "json" };
 import crypto from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import type { SecurityStore } from "./adminAccounts.ts";
@@ -275,6 +276,30 @@ export function installExperienceApi(
       r.json({
         revision: registry.revision,
         items: registry.items,
+        generatedDrafts: (generatedCaptions.drafts as any[])
+          .filter(
+            (d) =>
+              all.some(
+                (a: any) =>
+                  a.kind === "audio" &&
+                  a.id === d.audioId &&
+                  a.revision === d.audioRevision,
+              ) &&
+              all.some(
+                (c: any) =>
+                  c.kind === "chant" &&
+                  c.audioId === d.audioId &&
+                  c.cardId === d.cardId,
+              ) &&
+              d.cues.length > 0,
+          )
+          .map(({ asr, ...d }: any) => ({
+            ...d,
+            revision: 0,
+            status: "review",
+            published: false,
+            verifier: "",
+          })),
         inventory: all
           .filter((v: any) => v.kind === "chant")
           .map((chant: any) => {

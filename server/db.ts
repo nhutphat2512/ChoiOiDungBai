@@ -42,7 +42,7 @@ export interface SyncLogRecord {
   items_added: number;
 }
 
-const DATA_DIR = fileURLToPath(new URL('../data',import.meta.url));
+const DATA_DIR = process.env.PERSISTENT_DATA_DIR ? path.join(process.env.PERSISTENT_DATA_DIR, 'cms') : fileURLToPath(new URL('../data',import.meta.url));
 const POSTS_FILE = path.join(DATA_DIR, 'social_posts.json');
 const LOGS_FILE = path.join(DATA_DIR, 'sync_logs.json');
 

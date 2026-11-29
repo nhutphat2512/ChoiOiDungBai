@@ -682,3 +682,120 @@ test("large room CAS uses a short revision predicate and still rejects a stale r
     /monotonic/,
   );
 });
+
+test("production disabled flag returns exact 503 before touching storage or voice", async () => {
+  const f = fixture();
+  let calls = 0;
+  const original = f.db.get;
+  f.db.get = async (...args: any[]) => {
+    calls++;
+    return original(...args);
+  };
+  const a = await serve(f, { enabled: false });
+  try {
+    const r = await a.client().call("rooms", "POST", {});
+    assert.equal(r.status, 503);
+    assert.deepEqual(await r.json(), {
+      code: "MULTIPLAYER_DISABLED",
+      message: "Phòng online chưa được bật trên máy chủ này.",
+    });
+    assert.equal(calls, 0);
+  } finally {
+    a.server.close();
+  }
+});
+test("same authenticated create request is idempotent across retries and concurrent HTTP requests", async () => {
+  const f = fixture(),
+    a = await serve(f),
+    one = a.client();
+  try {
+    // Establish the guest cookie; first-visit double clicks are guarded synchronously in the UI.
+    await one.call("rooms", "POST", {
+      ...profile(1),
+      name: "Phiên khách",
+      mode: "hoi_an",
+    });
+    const body = {
+      ...profile(1),
+      name: "Một phòng duy nhất",
+      mode: "hoi_an",
+      createRequestId: crypto.randomUUID(),
+    };
+    const responses = await Promise.all([
+      one.call("rooms", "POST", body),
+      one.call("rooms", "POST", body),
+    ]);
+    assert.ok(responses.every((r) => r.ok));
+    const rooms = await Promise.all(responses.map((r) => r.json()));
+    assert.equal(rooms[0].id, rooms[1].id);
+    assert.equal(rooms[0].members.length, 9);
+    const retry = await (await one.call("rooms", "POST", body)).json();
+    assert.equal(retry.id, rooms[0].id);
+    assert.equal(
+      [...f.data.keys()].filter((k) => k.startsWith("mp-room:")).length,
+      2,
+    );
+    const conflict = await one.call("rooms", "POST", {
+      ...body,
+      name: "Đổi nội dung",
+    });
+    assert.equal(conflict.status, 409);
+  } finally {
+    a.server.close();
+  }
+});
+test("resource preconditions reproduce 503 without pretending LiveKit is needed for room creation", async () => {
+  const f = fixture(),
+    a = await serve(f),
+    one = a.client();
+  try {
+    f.data.set("game-resources", []);
+    const r = await one.call("rooms", "POST", {
+      ...profile(1),
+      name: "Thiếu tư liệu",
+      mode: "hoi_an",
+    });
+    assert.equal(r.status, 503);
+    assert.match((await r.json()).message, /3 quân có audio/);
+    assert.equal(
+      [...f.data.keys()].filter((k) => k.startsWith("mp-room:")).length,
+      0,
+    );
+  } finally {
+    a.server.close();
+  }
+});
+
+test("Binh Dinh missing published three-card plaque and exhausted CAS retries each report their own 503", async () => {
+  const f = fixture();
+  f.data.set(
+    "game-resources",
+    f.data
+      .get("game-resources")
+      .map((x: any) => ({ ...x, mode: "binh_dinh", isDemo: false })),
+  );
+  const a = await serve(f);
+  try {
+    const missing = await a
+      .client()
+      .call("rooms", "POST", {
+        ...profile(1),
+        name: "Kiểm tra thẻ lớn",
+        mode: "binh_dinh",
+      });
+    assert.equal(missing.status, 503);
+    assert.match((await missing.json()).message, /thẻ lớn/);
+    f.db.compareAndSet = async () => false;
+    const busy = await a
+      .client()
+      .call("rooms", "POST", {
+        ...profile(2),
+        name: "Kiểm tra CAS",
+        mode: "hoi_an",
+      });
+    assert.equal(busy.status, 503);
+    assert.equal((await busy.json()).message, "Máy chủ đang bận.");
+  } finally {
+    a.server.close();
+  }
+});

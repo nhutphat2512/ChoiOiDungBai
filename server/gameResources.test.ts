@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import express from 'express';
 import { GameResourceStore, gameResourcesRouter, inspectFile } from './gameResources.ts';
@@ -11,6 +12,8 @@ const wav = Buffer.alloc(46); wav.write('RIFF'); wav.writeUInt32LE(38,4); wav.wr
 const draft = (kind: string, mode = 'hoi_an') => ({mode,kind,title:'Tài nguyên kiểm thử',text:'Nội dung DEMO kiểm thử',source:'',verification:'',isDemo:true,status:'draft',cardId:'',audioId:''});
 test('HTTP: authentication, upload, publish, independent modes, reload/restart, revoke and delete', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(),'baichoi-test-'));
+  const testPassword=crypto.randomBytes(24).toString('hex'),salt=crypto.randomBytes(16).toString('hex');
+  fs.writeFileSync(path.join(directory,'admin_credentials.json'),JSON.stringify({salt,hash:crypto.scryptSync(testPassword,salt,64).toString('hex')}));
   const app = express(); app.use('/api/admin',express.json());
   const auth = installAdminAuth(app,directory);
   let store = new GameResourceStore(path.join(directory,'game'));
@@ -24,7 +27,7 @@ test('HTTP: authentication, upload, publish, independent modes, reload/restart, 
     assert.equal((await req(root+'/hoi_an')).status,401);
     assert.equal((await req('/api/admin/reset-password','POST',{newPassword:'bad-reset'})).status,401);
     assert.equal((await req('/api/admin/login','POST',{username:'admin',password:'incorrect'})).status,401);
-    const login = await req('/api/admin/login','POST',{username:'admin',password:process.env.ADMIN_PASSWORD || 'admin2512'});
+    const login = await req('/api/admin/login','POST',{username:'admin',password:testPassword});
     assert.equal(login.status,200); cookie = login.headers.get('set-cookie')!.split(';')[0];
     assert.match(login.headers.get('set-cookie')!,/HttpOnly/i);
     let card = await (await req(root,'POST',draft('card'))).json();
@@ -62,7 +65,7 @@ test('HTTP: authentication, upload, publish, independent modes, reload/restart, 
     assert.equal((await req(root+'/files/'+card.id)).status,404);
     assert.equal((await req('/api/admin/reset-password','POST',{newPassword:'changed-test-secret'})).status,200);
     assert.equal((await req('/api/admin/session')).status,401);
-    assert.equal((await req('/api/admin/login','POST',{username:'admin',password:'admin2512'})).status,401);
+    assert.equal((await req('/api/admin/login','POST',{username:'admin',password:testPassword})).status,401);
     assert.equal((await req('/api/admin/login','POST',{username:'admin',password:'changed-test-secret'})).status,200);
     assert.ok(fs.readFileSync(path.join(directory,'admin_credentials.json'),'utf8').includes('hash'));
     assert.ok(!fs.readFileSync(path.join(directory,'admin_credentials.json'),'utf8').includes('changed-test-secret'));
