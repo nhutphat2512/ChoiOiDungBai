@@ -73,14 +73,17 @@ test("legacy avatars normalize safely; selected presets change real rig material
   assert.equal(original.group.getObjectByName("player-cloth-bag"), undefined);
   assert.ok(original.headGroup.children.length > rig.headGroup.children.length);
 });
-test("tutorial covers a separate six-step introductory flow without a room or game state dependency", () => {
-  assert.equal(tutorialSteps.length, 6);
-  assert.match(tutorialSteps[1].text, /ba quân/);
-  assert.match(tutorialSteps[5].text, /ba quân/);
-  assert.match(tutorialSteps[5].text, /không khẳng định/);
+test("tutorial contains four cultural steps without technical or control content", () => {
+  assert.equal(tutorialSteps.length, 4);
+  assert.match(tutorialSteps[0].text, /ba quân/);
+  assert.match(tutorialSteps[3].title, /Tới/);
+  assert.doesNotMatch(
+    JSON.stringify(tutorialSteps),
+    /server|client|backend|API|bot|multiplayer|voice|WASD|photobooth|hoa đăng/i,
+  );
 });
 
-test("client sends nothing before consent, omits cookies, deduplicates reload events and can withdraw after a temporary failure", async () => {
+test("public tracking stays suspended with old consent and withdrawal can retry after a temporary failure", async () => {
   const previous = {
     fetch: globalThis.fetch,
     localStorage: (globalThis as any).localStorage,
@@ -126,22 +129,14 @@ test("client sends nothing before consent, omits cookies, deduplicates reload ev
     assert.equal(analyticsChoice(), true);
     await trackExperience("page_view", { once: "same-load" });
     await trackExperience("page_view", { once: "same-load" });
-    const events = calls.filter((c) => c.url.endsWith("/analytics"));
-    assert.equal(events.length, 2);
-    assert.equal(events[0].body.eventId, events[1].body.eventId);
-    assert.ok(calls.every((c) => c.init?.credentials === "omit"));
-    assert.deepEqual(
-      Object.keys(events[0].body).sort(),
-      [
-        "event",
-        "eventId",
-        "visitorId",
-        "sessionId",
-        "map",
-        "mode",
-        "consent",
-        "policy",
-      ].sort(),
+    assert.equal(
+      calls.length,
+      0,
+      "Tracking remains suspended even with old consent",
+    );
+    (globalThis as any).localStorage.setItem(
+      "choioi.analytics.visitor.v1",
+      crypto.randomUUID(),
     );
     await assert.rejects(() => chooseAnalytics(false), /chưa xác nhận/);
     assert.equal(analyticsChoice(), false);
