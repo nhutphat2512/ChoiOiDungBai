@@ -36,3 +36,8 @@ Không có phụ đề mới được Codex tự xác nhận/công bố. Phải 
 - Overlay bám HTMLAudioElement.currentTime. Chỉ confirmed + published khớp audioRevision và liên kết chant/card published mới được phục vụ.
 - Mở hội/trống/môi trường không tự có phụ đề chỉ vì đang phát. Không TTS/ASR rồi đánh dấu đã kiểm chứng.
 - Tab Admin là inventory động; dùng trạng thái mới nhất trong CMS nếu dữ liệu đã đổi. Bản Markdown này không chứng nhận tư liệu production.
+
+
+## Kết quả chốt ASR local
+
+21 audio đã nhận dạng, 21 bản nháp có tổng 266 cue; 6 đoạn nghi vấn bị loại khỏi cue và giữ trong dữ liệu kiểm chứng. 0 bản xác nhận, 0 bản công bố. Chi tiết timestamp: docs/CHANT_ASR_REVIEW.md. Đối chiếu chỉ đọc 20 audio công khai production: 20/20 khớp SHA-256 và revision với nguồn local; một audio review không thuộc danh mục công khai. Bằng chứng: resources/subtitle-drafts/production-audio-observation.json. Không ghi production.

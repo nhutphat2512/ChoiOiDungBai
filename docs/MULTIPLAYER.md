@@ -1,5 +1,7 @@
 # Multiplayer 9 slot và voice tùy chọn — 29/11/2026
 
+Cập nhật điều tra 503 và idempotency: xem [MULTIPLAYER_503_AND_ASR.md](MULTIPLAYER_503_AND_ASR.md). Response production đã xác định nhánh MULTIPLAYER_ENABLED tắt; chưa thay env/deploy. Code mới có khóa click và createRequestId, HTTP local và hai client browser đã tạo/join/start cùng phòng.
+
 ## Tình trạng thực tế của đợt này
 
 - Giai đoạn 1–2: đã viết backend phòng bền vững, guest session, liên kết mời, đồng bộ chuyển động và ván chơi, quản lý chủ phòng/reconnect, cùng bot có thẩm quyền. Đã kiểm thử bằng HTTP với các client có cookie riêng và hai Express instance dùng chung kho thử. Chưa chạy hai trình duyệt WebGL hoặc hai thiết bị thật.
