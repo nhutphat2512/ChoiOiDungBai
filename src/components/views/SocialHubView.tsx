@@ -40,7 +40,7 @@ export const SocialHubView: React.FC<SocialHubViewProps> = ({ onSelectTab }) => 
       {/* BRAND HEADER SECTION */}
       <section className="text-center space-y-5 max-w-3xl mx-auto">
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F57200]/10 border border-[#F57200]/25 text-[#F57200] text-xs font-bold tracking-wide">
-          <span>[ CHÒI OI ĐÚNG BÀI · KHÔNG GIAN KẾT NỐI ]</span>
+          <span>[ CHÒI ƠI ĐÚNG BÀI · KHÔNG GIAN KẾT NỐI ]</span>
         </div>
 
         <h1 className="font-folk font-black text-3xl sm:text-4xl lg:text-5xl text-[#241C16] tracking-tight leading-tight">
@@ -48,7 +48,7 @@ export const SocialHubView: React.FC<SocialHubViewProps> = ({ onSelectTab }) => 
         </h1>
 
         <p className="font-folk text-lg sm:text-xl text-[#F57200] font-bold">
-          Những câu chuyện, hình ảnh và khoảnh khắc mới nhất từ CHÒI OI ĐÚNG BÀI.
+          Những câu chuyện, hình ảnh và khoảnh khắc mới nhất từ CHÒI ƠI ĐÚNG BÀI.
         </p>
 
         <p className="text-sm sm:text-base text-[#5C4A3C] leading-relaxed italic max-w-2xl mx-auto">
@@ -165,7 +165,7 @@ export const SocialHubView: React.FC<SocialHubViewProps> = ({ onSelectTab }) => 
             Theo Dõi & Liên Hệ Tụi Mình
           </h3>
           <p className="text-xs sm:text-sm text-[#5C4A3C] max-w-xl">
-            Cùng CHÒI OI ĐÚNG BÀI lan tỏa tình yêu Bài Chòi và đón xem những câu chuyện, video thú vị tiếp theo trên mạng xã hội nhé!
+            Cùng CHÒI ƠI ĐÚNG BÀI lan tỏa tình yêu Bài Chòi và đón xem những câu chuyện, video thú vị tiếp theo trên mạng xã hội nhé!
           </p>
           <div className="pt-1 flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-1 text-xs text-[#7E6A58]">
             <span>📧 <strong>Email:</strong> <a href={`mailto:${OFFICIAL_LINKS.email}`} className="text-[#0F5B47] hover:underline font-semibold">{OFFICIAL_LINKS.email}</a></span>

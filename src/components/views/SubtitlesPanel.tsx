@@ -18,6 +18,7 @@ async function request(method = "GET", body?: any) {
   return data;
 }
 export function SubtitlesPanel({ identity }: { identity: AdminIdentity }) {
+  const [generatedDrafts, setGeneratedDrafts] = useState<any[]>([]);
   const [inventory, setInventory] = useState<any[]>([]),
     [items, setItems] = useState<CaptionRecord[]>([]),
     [selected, setSelected] = useState<any>(null),
@@ -35,6 +36,7 @@ export function SubtitlesPanel({ identity }: { identity: AdminIdentity }) {
   async function load() {
     const d = await request();
     setInventory(d.inventory);
+    setGeneratedDrafts(d.generatedDrafts || []);
     setItems(d.items);
     return d;
   }
@@ -51,9 +53,14 @@ export function SubtitlesPanel({ identity }: { identity: AdminIdentity }) {
   }
   async function select(row: any) {
     if (dirty && !(await confirm("Bỏ thay đổi phụ đề chưa lưu?"))) return;
-    const old = items.find(
-      (c) => c.audioId === row.audioId && c.cardId === row.cardId,
-    );
+    const old =
+      items.find((c) => c.audioId === row.audioId && c.cardId === row.cardId) ||
+      generatedDrafts.find(
+        (c) =>
+          c.audioId === row.audioId &&
+          c.cardId === row.cardId &&
+          c.audioRevision === row.audioRevision,
+      );
     setSelected(row);
     setDraft(
       old
@@ -111,6 +118,50 @@ export function SubtitlesPanel({ identity }: { identity: AdminIdentity }) {
       setBusy(false);
     }
   }
+  async function importGenerated() {
+    if (!edit || busy) return;
+    const pending = generatedDrafts.filter(
+      (d) =>
+        !items.some((c) => c.audioId === d.audioId && c.cardId === d.cardId),
+    );
+    if (!pending.length) {
+      setMessage("Không có bản nháp mới để nhập.");
+      return;
+    }
+    if (
+      !(await confirm(
+        `Nhập ${pending.length} bản nháp nhận dạng tự động? Bản đã lưu được giữ nguyên, không công bố.`,
+      ))
+    )
+      return;
+    setBusy(true);
+    setFailed(false);
+    let count = 0;
+    try {
+      for (const d of pending) {
+        await request("POST", {
+          ...d,
+          revision: 0,
+          status: "review",
+          published: false,
+          verifiedAgainstAudio: false,
+        });
+        count++;
+      }
+      await load();
+      setMessage(
+        `Đã nhập ${count} bản nháp. Cần nghe đối chiếu trước khi công bố.`,
+      );
+    } catch (e) {
+      await load().catch(() => {});
+      setFailed(true);
+      setMessage(
+        `Đã nhập ${count} bản; dừng do lỗi: ${(e as Error).message}. Bản đã lưu không bị ghi đè.`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <section className="cms-access" data-cms-dirty={dirty}>
       <h1>Phụ đề câu thai</h1>
@@ -119,6 +170,17 @@ export function SubtitlesPanel({ identity }: { identity: AdminIdentity }) {
         tự được coi là nguyên văn lời hô.
       </p>
       {dialog}
+      {edit && generatedDrafts.length > 0 && (
+        <button disabled={busy || dirty} onClick={() => void importGenerated()}>
+          {busy ? "Đang nhập bản nháp…" : "Nhập bản nháp từ audio"}
+        </button>
+      )}
+      {generatedDrafts.length > 0 && (
+        <p>
+          {generatedDrafts.length} bản nháp nhận dạng có timestamp đang sẵn
+          sàng. Chưa được xác minh hoặc công bố.
+        </p>
+      )}
       {message && <p role={failed ? "alert" : "status"}>{message}</p>}
       <div className="cms-caption-layout">
         <div>

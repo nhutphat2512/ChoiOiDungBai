@@ -193,7 +193,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectTab, onOpenLightbox 
               Triển Lãm Trực Tuyến
             </span>
             <h2 className="font-folk font-black text-2xl sm:text-3xl text-[#241C16] mt-1">
-              Bộ Nhận Diện “CHÒI OI ĐÚNG BÀI”
+              Bộ Nhận Diện “CHÒI ƠI ĐÚNG BÀI”
             </h2>
           </div>
 
@@ -404,7 +404,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectTab, onOpenLightbox 
               CHUYỆN NHÀ CHÒI
             </h2>
             <p className="text-xs sm:text-sm text-[#7E6A58] mt-1">
-              Những câu chuyện, hình ảnh và khoảnh khắc mới nhất từ CHÒI OI ĐÚNG BÀI.
+              Những câu chuyện, hình ảnh và khoảnh khắc mới nhất từ CHÒI ƠI ĐÚNG BÀI.
             </p>
           </div>
 
@@ -431,7 +431,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onSelectTab, onOpenLightbox 
               Khám Phá Các Câu Chuyện Trực Tiếp Từ Fanpage & TikTok
             </h3>
             <p className="text-xs sm:text-sm text-[#7E6A58] dark:text-[#A89482] max-w-lg mx-auto">
-              Theo dõi kênh truyền thông chính thức của CHÒI OI ĐÚNG BÀI để cập nhật những bài viết, video và hình ảnh hội làng mới nhất.
+              Theo dõi kênh truyền thông chính thức của CHÒI ƠI ĐÚNG BÀI để cập nhật những bài viết, video và hình ảnh hội làng mới nhất.
             </p>
           </div>
         )}

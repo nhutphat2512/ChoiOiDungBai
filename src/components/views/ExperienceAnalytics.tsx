@@ -1,19 +1,31 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import {
   eventNames,
   eventLabels,
   type ExperienceEvent,
 } from "../../experience/types.ts";
+import {
+  canExportReport,
+  csvReport,
+  createAnalyticsWorkbook,
+  reportFilename,
+  reportRows,
+  type AnalyticsData,
+} from "../../experience/analyticsReport.ts";
 const iso = (d: Date) =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(d);
 export function ExperienceAnalytics() {
   const [from, setFrom] = useState(iso(new Date(Date.now() - 6 * 86400000))),
     [to, setTo] = useState(iso(new Date())),
-    [data, setData] = useState<any>(null),
+    [data, setData] = useState<AnalyticsData | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [loadedRange, setLoadedRange] = useState({ from, to });
+  const request = useRef(0);
+  const [exporting, setExporting] = useState(false),
+    [notice, setNotice] = useState("");
   async function load() {
+    const seq = ++request.current;
     setBusy(true);
     setError("");
     try {
@@ -23,12 +35,16 @@ export function ExperienceAnalytics() {
       );
       const d = await r.json();
       if (!r.ok) throw Error(d.message);
+      if (seq !== request.current) return;
       setData(d);
       setLoadedRange({ from, to });
     } catch (e) {
-      setError((e as Error).message);
+      if (seq === request.current) {
+        setData(null);
+        setError((e as Error).message);
+      }
     } finally {
-      setBusy(false);
+      if (seq === request.current) setBusy(false);
     }
   }
   useEffect(() => {
@@ -58,46 +74,56 @@ export function ExperienceAnalytics() {
       ),
     ) || [1]),
   );
-  function csv() {
-    const rows = [
-      ["Ngày", "Sự kiện", "Bản đồ", "Chế độ", "Số lượt"],
-      ...data.days.flatMap((d: any) =>
-        Object.entries(d.counts).map(([key, count]) => [
-          d.date,
-          ...key.split("|"),
-          count,
-        ]),
-      ),
-    ];
-    const blob = new Blob(
-      [
-        "\ufeff" +
-          rows
-            .map((r) =>
-              r
-                .map((v: any) => '"' + String(v).replaceAll('"', '""') + '"')
-                .join(","),
-            )
-            .join("\r\n"),
-      ],
-      { type: "text/csv;charset=utf-8" },
-    );
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "thong-ke-trai-nghiem-" + from + "-" + to + ".csv";
-    a.click();
-    URL.revokeObjectURL(url);
+  const exportAllowed = canExportReport(
+    data,
+    loadedRange,
+    { from, to },
+    busy || exporting,
+  );
+  async function download(format: "xlsx" | "csv") {
+    if (!exportAllowed || !data) return;
+    setExporting(true);
+    setNotice("");
+    setError("");
+    try {
+      const content =
+        format === "xlsx"
+          ? await createAnalyticsWorkbook(data, loadedRange)
+          : csvReport(data, loadedRange);
+      const blob = new Blob(
+        [
+          typeof content === "string"
+            ? content
+            : new Uint8Array(content).buffer,
+        ],
+        {
+          type:
+            format === "xlsx"
+              ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              : "text/csv;charset=utf-8",
+        },
+      );
+      const url = URL.createObjectURL(blob),
+        a = document.createElement("a");
+      a.href = url;
+      a.download = reportFilename(loadedRange, format);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setNotice("Đã tạo báo cáo.");
+    } catch (e) {
+      setError(
+        (e as Error).message || "Không thể tạo báo cáo. Vui lòng thử lại.",
+      );
+    } finally {
+      setExporting(false);
+    }
   }
   return (
     <section className="cms-access">
       <h1>Thống kê trải nghiệm</h1>
-      <p>
-        Chỉ dữ liệu được gửi sau khi người dùng đồng ý. Phiên 30 phút không hoạt
-        động; trình duyệt duy nhất là ước tính theo mã ngẫu nhiên, không phải số
-        người tuyệt đối.
-      </p>
-      <div className="cms-access-filters">
+      <fieldset disabled={exporting} className="cms-access-filters">
         <label>
           Từ ngày
           <input
@@ -128,18 +154,24 @@ export function ExperienceAnalytics() {
         <button disabled={busy} onClick={() => void load()}>
           {busy ? "Đang tải…" : "Áp dụng"}
         </button>
-        <button
-          disabled={
-            busy ||
-            !data?.days.length ||
-            loadedRange.from !== from ||
-            loadedRange.to !== to
-          }
-          onClick={csv}
-        >
-          Xuất CSV dữ liệu thật
-        </button>
-      </div>
+        <div className="cms-analytics-exports">
+          <button
+            className="cms-export-primary"
+            disabled={!exportAllowed}
+            onClick={() => void download("xlsx")}
+          >
+            {exporting ? "Đang tạo báo cáo…" : "Xuất Excel"}
+          </button>
+          <button
+            disabled={!exportAllowed}
+            onClick={() => void download("csv")}
+          >
+            Xuất CSV
+          </button>
+        </div>
+      </fieldset>
+      {notice && <p role="status">{notice}</p>}
+
       {data && (
         <p>
           Đang xem {loadedRange.from} – {loadedRange.to}
@@ -149,13 +181,7 @@ export function ExperienceAnalytics() {
         </p>
       )}
       {error && <p role="alert">{error}</p>}
-      {data && !data.enabled && (
-        <p role="status">
-          Tracking đang tắt/chưa có ANALYTICS_ENABLED và ANALYTICS_SALT. Không
-          bịa dữ liệu để lấp dashboard.
-        </p>
-      )}
-      {data?.days.length ? (
+      {data && reportRows(data, loadedRange).length ? (
         <>
           <div className="cms-analytics-kpis">
             {eventNames.map((event) => (
@@ -261,19 +287,9 @@ export function ExperienceAnalytics() {
               </tbody>
             </table>
           </div>
-          <p>
-            Số lượt là sự kiện, không phải tỷ lệ chuyển đổi theo cùng một nhóm
-            người. Dữ liệu là mẫu người đồng ý, có thể thiếu do chặn mạng/không
-            đồng ý và có giới hạn chống spam. Không đo voice hoặc tài khoản CMS.
-          </p>
         </>
       ) : (
-        data && (
-          <p>
-            Chưa có dữ liệu trong khoảng ngày này. Không có lịch sử trước khi
-            bật tracking.
-          </p>
-        )
+        data && <p role="status">Chưa có dữ liệu thống kê.</p>
       )}
     </section>
   );
