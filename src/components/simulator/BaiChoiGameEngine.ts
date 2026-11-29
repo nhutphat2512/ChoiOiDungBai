@@ -1,4 +1,4 @@
-import handImages from '../../data/playerHandImages.json';
+import handImages from '../../data/playerHandImages.json' with { type: 'json' };
 import {FESTIVAL_REWARDS} from './FestivalRewards.ts';
 /** Introductory game loop. DEMO rules are not verified local festival rules. */
 import type { GameMode, GameResource } from '../../types/gameResources.ts';
