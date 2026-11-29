@@ -32,7 +32,7 @@ export const Footer: React.FC<FooterProps> = () => {
               </div>
               <div>
                 <h3 className="font-folk font-black text-2xl tracking-tight text-[#FFF3CE]">
-                  CHÒI OI ĐÚNG BÀI
+                  CHÒI ƠI ĐÚNG BÀI
                 </h3>
                 <p className="text-xs text-[#F2DE00] font-semibold">
                   {t.footer.slogan}

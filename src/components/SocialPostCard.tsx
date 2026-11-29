@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { SocialPost } from "../types/index.ts";
 import {
   formatDateVietnamese,
@@ -13,7 +13,12 @@ interface SocialPostCardProps {
 export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
   const { isAdmin, togglePostFeatured, deleteSocialPost } = useApp();
   const [showEmbed, setShowEmbed] = useState(false);
-  const [useProxy, setUseProxy] = useState(false);
+
+  const [imageReady, setImageReady] = useState(false);
+  useEffect(() => {
+    setImageReady(false);
+    setImgFailed(false);
+  }, [post.thumbnailUrl]);
   const [imgFailed, setImgFailed] = useState(false);
 
   const isTikTok = post.platform === "tiktok";
@@ -32,30 +37,10 @@ export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
     post.thumbnailUrl.includes("poster-square.png") ||
     post.thumbnailUrl.includes("tiktok-logo");
 
-  // Compute final image source with server proxy fallback for CDN hotlink protection
-  let activeSrc = post.thumbnailUrl;
-  if (
-    useProxy &&
-    post.thumbnailUrl &&
-    (post.thumbnailUrl.startsWith("http://") ||
-      post.thumbnailUrl.startsWith("https://"))
-  ) {
-    activeSrc = `/api/proxy-image?url=${encodeURIComponent(post.thumbnailUrl)}`;
-  }
-
-  const handleImageError = () => {
-    if (
-      !useProxy &&
-      post.thumbnailUrl &&
-      (post.thumbnailUrl.startsWith("http://") ||
-        post.thumbnailUrl.startsWith("https://"))
-    ) {
-      // Try server proxy once to bypass cross-origin/referrer CDN blocks
-      setUseProxy(true);
-    } else {
-      setImgFailed(true);
-    }
-  };
+  // Production cloud API has no image proxy route. Use the authentic URL,
+  // and fall back immediately rather than issuing a second failing request.
+  const activeSrc = post.thumbnailUrl;
+  const handleImageError = () => setImgFailed(true);
 
   const showFallbackCover = isGenericLogo || imgFailed;
 
@@ -68,7 +53,7 @@ export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
             isPortrait
               ? "aspect-[4/5] sm:aspect-[3/4]"
               : "aspect-video sm:aspect-[16/10]"
-          } bg-stone-950 overflow-hidden flex items-center justify-center`}
+          } bg-[#e7dec7] overflow-hidden flex items-center justify-center`}
         >
           {showEmbed ? (
             <div className="w-full h-full relative bg-black flex items-center justify-center">
@@ -91,21 +76,25 @@ export const SocialPostCard: React.FC<SocialPostCardProps> = ({ post }) => {
             <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
               {!showFallbackCover ? (
                 <>
-                  {/* Layer 1: Ambient Blurred Glow (Fills letterbox edges seamlessly) */}
-                  <img
-                    src={activeSrc}
-                    alt=""
-                    aria-hidden="true"
-                    referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover blur-xl opacity-45 scale-125 pointer-events-none"
-                  />
-
+                  {!imageReady && (
+                    <div
+                      className="social-image-placeholder absolute inset-0"
+                      aria-hidden="true"
+                    />
+                  )}
                   {/* Layer 2: 100% Full Uncropped Thumbnail (Nothing is cut off) */}
                   <img
                     src={activeSrc}
                     alt={post.title}
                     referrerPolicy="no-referrer"
+                    loading="lazy"
+                    decoding="async"
+                    onLoad={() => setImageReady(true)}
                     onError={handleImageError}
+                    style={{
+                      opacity: imageReady ? 1 : 0,
+                      transition: "opacity .25s",
+                    }}
                     className="relative z-1 max-w-full max-h-full object-contain drop-shadow-md group-hover:scale-[1.02] transition-transform duration-300"
                   />
                 </>
