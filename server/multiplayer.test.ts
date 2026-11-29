@@ -1,0 +1,684 @@
+import { CloudStore } from "./cloudStore.ts";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { jsonDocuments } from "./jsonDocuments.ts";
+import test from "node:test";
+import assert from "node:assert/strict";
+import express from "express";
+import crypto from "node:crypto";
+import { TokenVerifier } from "livekit-server-sdk";
+import { installMultiplayer } from "./multiplayer.ts";
+import {
+  defaultAvatar,
+  cleanName,
+  cleanAvatar,
+} from "../src/multiplayer/protocol.ts";
+function fixture() {
+  const data = new Map<string, any>(),
+    db: any = {
+      get: async (k: string) => structuredClone(data.get(k) ?? null),
+      put: async (k: string, v: any) => {
+        data.set(k, structuredClone(v));
+      },
+      remove: async (k: string) => {
+        data.delete(k);
+      },
+      compareAndSet: async (k: string, old: any, next: any) => {
+        if (JSON.stringify(data.get(k) ?? null) !== JSON.stringify(old))
+          return false;
+        data.set(k, structuredClone(next));
+        return true;
+      },
+    };
+  const resources = [];
+  for (let i = 0; i < 6; i++) {
+    resources.push(
+      {
+        id: "card" + i,
+        mode: "hoi_an",
+        kind: "card",
+        status: "published",
+        title: "Tư liệu " + i,
+        isDemo: true,
+        file: { storedName: "x.png" },
+      },
+      {
+        id: "audio" + i,
+        mode: "hoi_an",
+        kind: "audio",
+        status: "published",
+        isDemo: true,
+        file: { storedName: "x.mp3" },
+      },
+      {
+        id: "chant" + i,
+        mode: "hoi_an",
+        kind: "chant",
+        status: "published",
+        isDemo: true,
+        cardId: "card" + i,
+        audioId: "audio" + i,
+        text: "DEMO kiểm thử, không phải lời hô.",
+      },
+    );
+  }
+  data.set("game-resources", resources);
+  let now = Date.now();
+  return {
+    db,
+    data,
+    clock: () => now,
+    advance: (ms: number) => {
+      now += ms;
+    },
+  };
+}
+async function serve(f: ReturnType<typeof fixture>, options: any = {}) {
+  const app = express();
+  app.use(express.json());
+  installMultiplayer(app, f.db, {
+    secure: false,
+    clock: f.clock,
+    voiceAdmin: () => null,
+    ...options,
+  });
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise<void>((r) =>
+    server.listening ? r() : server.once("listening", r),
+  );
+  const base = "http://127.0.0.1:" + (server.address() as any).port;
+  const client = (initialCookie = "") => {
+    let cookie = initialCookie;
+    return {
+      getCookie: () => cookie,
+      call: async (path: string, method = "GET", body?: any) => {
+        const r = await fetch(base + "/api/multiplayer/" + path, {
+          method,
+          headers: { cookie, "Content-Type": "application/json" },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        });
+        if (r.headers.get("set-cookie"))
+          cookie = r.headers.get("set-cookie")!.split(";")[0];
+        return r;
+      },
+    };
+  };
+  return { server, client };
+}
+const profile = (n: number) => ({
+  displayName: "Người chơi " + n,
+  avatar: defaultAvatar,
+});
+for (let humans = 1; humans <= 9; humans++)
+  test(`${humans} humans produce exactly ${9 - humans} bots in nine unique server slots`, async () => {
+    const f = fixture(),
+      a = await serve(f),
+      clients = Array.from({ length: humans + 1 }, () => a.client());
+    try {
+      const create = await clients[0].call("rooms", "POST", {
+        ...profile(0),
+        name: "Phòng thử nghiệm",
+        mode: "hoi_an",
+      });
+      assert.equal(create.status, 201);
+      const initial = await create.json(),
+        id = initial.id;
+      let view = initial;
+      for (let i = 1; i < humans; i++) {
+        const r = await clients[i].call(
+          "rooms/" + id + "/join",
+          "POST",
+          profile(i),
+        );
+        assert.equal(r.status, 200);
+        view = await r.json();
+      }
+      assert.equal(view.members.length, 9);
+      assert.equal(view.members.filter((m: any) => m.bot).length, 9 - humans);
+      assert.equal(new Set(view.members.map((m: any) => m.seat)).size, 9);
+      assert.equal(new Set(view.members.map((m: any) => m.id)).size, 9);
+      for (let i = 0; i < humans; i++) {
+        const snapshot = await (await clients[i].call("rooms/" + id)).json();
+        assert.deepEqual(
+          snapshot.members.map((m: any) => [m.id, m.seat, m.bot]),
+          view.members.map((m: any) => [m.id, m.seat, m.bot]),
+        );
+        assert.equal(
+          (
+            await clients[i].call("rooms/" + id + "/action", "POST", {
+              type: "ready",
+              ready: true,
+            })
+          ).status,
+          200,
+        );
+      }
+      if (humans === 9)
+        assert.equal(
+          (await clients[9].call("rooms/" + id + "/join", "POST", profile(9)))
+            .status,
+          409,
+        );
+      const started = await clients[0].call("rooms/" + id + "/action", "POST", {
+        type: "start",
+      });
+      assert.equal(started.status, 200);
+      const game = await started.json();
+      assert.equal(game.game.status, "playing");
+      assert.equal(Object.keys(game.game.hands).length, 9);
+      assert.equal(game.game.order, undefined);
+      assert.equal(game.deck, undefined);
+      assert.equal(game.members.filter((m: any) => m.bot).length, 9 - humans);
+    } finally {
+      a.server.close();
+    }
+  });
+test("two independent HTTP clients share motion, cards, flags, bots, host transfer and reconnect without new seats", async () => {
+  const f = fixture(),
+    a = await serve(f),
+    b = await serve(f),
+    one = a.client(),
+    two = b.client(),
+    outsider = b.client();
+  try {
+    const created = await (
+        await one.call("rooms", "POST", {
+          ...profile(1),
+          name: "Bạn bè thử nghiệm",
+          mode: "hoi_an",
+        })
+      ).json(),
+      id = created.id;
+    const joined = await (
+      await two.call("rooms/" + id + "/join", "POST", profile(2))
+    ).json();
+    assert.equal(joined.members.filter((m: any) => m.bot).length, 7);
+    const ids = joined.members.map((m: any) => m.id);
+    assert.equal(
+      (await two.call("rooms/" + id + "/join", "POST", profile(2))).status,
+      200,
+    );
+    assert.deepEqual(
+      (await (await one.call("rooms/" + id)).json()).members.map(
+        (m: any) => m.id,
+      ),
+      ids,
+    );
+    f.advance(1000);
+    assert.equal(
+      (
+        await one.call("rooms/" + id + "/pose", "PUT", {
+          x: -1,
+          y: 0,
+          z: 3.5,
+          yaw: 1,
+          action: "walk",
+          seq: 1,
+        })
+      ).status,
+      200,
+    );
+    const moved = await (await two.call("rooms/" + id)).json();
+    const stableRevision = f.data.get("mp-room:" + id).revision;
+    await one.call("rooms/" + id);
+    assert.equal(
+      f.data.get("mp-room:" + id).revision,
+      stableRevision,
+      "Polling must not rewrite unchanged gameplay",
+    );
+    assert.equal(
+      moved.members.find((m: any) => m.id === created.selfId).pose.x,
+      -1,
+    );
+    assert.equal(
+      (
+        await one.call("rooms/" + id + "/pose", "PUT", {
+          x: 60,
+          y: 0,
+          z: 3.5,
+          yaw: 1,
+          action: "walk",
+          seq: 2,
+        })
+      ).status,
+      409,
+    );
+    assert.equal((await outsider.call("rooms/" + id)).status, 401);
+    assert.equal(
+      (await one.call("rooms/" + id + "/action", "POST", { type: "win" }))
+        .status,
+      400,
+    );
+    await one.call("rooms/" + id + "/action", "POST", {
+      type: "ready",
+      ready: true,
+    });
+    await two.call("rooms/" + id + "/action", "POST", {
+      type: "ready",
+      ready: true,
+    });
+    assert.equal(
+      (await two.call("rooms/" + id + "/action", "POST", { type: "start" }))
+        .status,
+      403,
+    );
+    assert.equal(
+      (await one.call("rooms/" + id + "/action", "POST", { type: "start" }))
+        .status,
+      200,
+    );
+    const called = await (
+        await one.call("rooms/" + id + "/action", "POST", { type: "next" })
+      ).json(),
+      same = await (await two.call("rooms/" + id)).json();
+    assert.equal(called.game.call.card.id, same.game.call.card.id);
+    f.advance(2000);
+    await one.call("rooms/" + id + "/action", "POST", { type: "ack" });
+    await two.call("rooms/" + id + "/action", "POST", { type: "ack" });
+    const claiming = await (await one.call("rooms/" + id)).json();
+    for (const [client, idp] of [
+      [one, created.selfId],
+      [two, joined.selfId],
+    ] as const) {
+      if (claiming.game.hands[idp].ids.includes(claiming.game.call.card.id))
+        assert.equal(
+          (
+            await client.call("rooms/" + id + "/action", "POST", {
+              type: "claim",
+            })
+          ).status,
+          200,
+        );
+    }
+    f.advance(5500);
+    const resolved = await (await one.call("rooms/" + id)).json();
+    assert.ok(
+      resolved.members.some(
+        (m: any) => m.bot && resolved.game.hands[m.id].matched.length === 1,
+      ),
+    );
+    assert.deepEqual(
+      (await (await two.call("rooms/" + id)).json()).game,
+      resolved.game,
+    );
+    const oldHands = structuredClone(resolved.game.hands);
+    await one.call("rooms/" + id + "/action", "POST", { type: "leave" });
+    const successor = await (await two.call("rooms/" + id)).json();
+    assert.equal(successor.hostId, joined.selfId);
+    assert.deepEqual(successor.game.hands, oldHands);
+    assert.equal(successor.members.length, 9);
+    assert.equal(successor.members.filter((m: any) => m.bot).length, 8);
+  } finally {
+    a.server.close();
+    b.server.close();
+  }
+});
+test("lobby leave refills one bot; room isolation and audio-only voice grants enforce membership", async () => {
+  const f = fixture(),
+    a = await serve(f),
+    one = a.client(),
+    two = a.client(),
+    stranger = a.client();
+  const old = { ...process.env };
+  try {
+    const room = await (
+        await one.call("rooms", "POST", {
+          ...profile(1),
+          name: "Phòng thứ nhất",
+          mode: "hoi_an",
+        })
+      ).json(),
+      other = await (
+        await stranger.call("rooms", "POST", {
+          ...profile(3),
+          name: "Phòng khác",
+          mode: "hoi_an",
+        })
+      ).json();
+    const id = room.id;
+    assert.equal((await stranger.call("rooms/" + id)).status, 403);
+    assert.equal(
+      (await stranger.call("rooms/" + id + "/voice-token", "POST", {})).status,
+      403,
+    );
+    assert.equal(
+      (
+        await stranger.call("rooms/" + id + "/action", "POST", {
+          type: "start",
+        })
+      ).status,
+      403,
+    );
+    await two.call("rooms/" + id + "/join", "POST", profile(2));
+    await two.call("rooms/" + id + "/action", "POST", { type: "leave" });
+    assert.equal(
+      (await (await one.call("rooms/" + id)).json()).members.filter(
+        (m: any) => m.bot,
+      ).length,
+      8,
+    );
+    delete process.env.LIVEKIT_URL;
+    delete process.env.LIVEKIT_API_KEY;
+    delete process.env.LIVEKIT_API_SECRET;
+    assert.equal(
+      (await one.call("rooms/" + id + "/voice-token", "POST", {})).status,
+      503,
+    );
+    process.env.LIVEKIT_URL = "wss://voice.invalid";
+    process.env.LIVEKIT_API_KEY = "fixture";
+    process.env.LIVEKIT_API_SECRET = crypto.randomBytes(32).toString("hex");
+    const signed = await (
+      await one.call("rooms/" + id + "/voice-token", "POST", {})
+    ).json();
+    const claims = await new TokenVerifier(
+      process.env.LIVEKIT_API_KEY,
+      process.env.LIVEKIT_API_SECRET,
+    ).verify(signed.token);
+    assert.equal(claims.video?.room, "choioi-" + id);
+    assert.equal(claims.video?.canPublishData, false);
+    assert.deepEqual(claims.video?.canPublishSources, ["microphone"]);
+    assert.notEqual(claims.video?.room, "choioi-" + other.id);
+    assert.equal(
+      (
+        await one.call("rooms/" + id + "/action", "POST", {
+          type: "ready",
+          ready: true,
+        })
+      ).status,
+      200,
+    );
+  } finally {
+    for (const k of ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"]) {
+      if (old[k] === undefined) delete process.env[k];
+      else process.env[k] = old[k];
+    }
+    a.server.close();
+  }
+});
+test("avatar/name validation excludes forged admins and arbitrary client geometry", () => {
+  assert.throws(() => cleanName("Admin 01"));
+  assert.throws(() => cleanName("<img>"));
+  assert.throws(() => cleanAvatar({ ...defaultAvatar, shirt: 0xff0000 }));
+  assert.equal(cleanName("Bạn Hội An"), "Bạn Hội An");
+});
+
+test("bot replacement and late reconnect keep all nine slot identities and the original dealt cards", async () => {
+  const f = fixture(),
+    a = await serve(f),
+    one = a.client(),
+    two = a.client();
+  try {
+    const room = await (
+        await one.call("rooms", "POST", {
+          ...profile(1),
+          name: "Giữ chỗ an toàn",
+          mode: "hoi_an",
+        })
+      ).json(),
+      id = room.id;
+    const joined = await (
+      await two.call("rooms/" + id + "/join", "POST", profile(2))
+    ).json();
+    await one.call("rooms/" + id + "/action", "POST", {
+      type: "ready",
+      ready: true,
+    });
+    await two.call("rooms/" + id + "/action", "POST", {
+      type: "ready",
+      ready: true,
+    });
+    const start = await (
+        await one.call("rooms/" + id + "/action", "POST", { type: "start" })
+      ).json(),
+      hand = structuredClone(start.game.hands[joined.selfId]);
+    f.advance(44000);
+    await one.call("rooms/" + id);
+    const rejoin = await (
+      await two.call("rooms/" + id + "/join", "POST", profile(2))
+    ).json();
+    assert.equal(rejoin.members.filter((m: any) => m.bot).length, 7);
+    assert.deepEqual(rejoin.game.hands[joined.selfId], hand);
+    f.advance(44000);
+    await one.call("rooms/" + id);
+    f.advance(2000);
+    const replaced = await (await one.call("rooms/" + id)).json();
+    assert.equal(replaced.members.filter((m: any) => m.bot).length, 8);
+    const back = await (
+      await two.call("rooms/" + id + "/join", "POST", profile(2))
+    ).json();
+    assert.equal(back.members.length, 9);
+    assert.equal(new Set(back.members.map((m: any) => m.id)).size, 9);
+    assert.equal(back.members.filter((m: any) => m.bot).length, 7);
+    assert.deepEqual(back.game.hands[joined.selfId], hand);
+  } finally {
+    a.server.close();
+  }
+});
+
+test("bots receive flags from the same authoritative calls and can win a complete round", async () => {
+  const f = fixture(),
+    a = await serve(f),
+    one = a.client();
+  try {
+    const room = await (
+        await one.call("rooms", "POST", {
+          ...profile(1),
+          name: "Ván bot thử nghiệm",
+          mode: "hoi_an",
+        })
+      ).json(),
+      id = room.id;
+    await one.call("rooms/" + id + "/action", "POST", {
+      type: "ready",
+      ready: true,
+    });
+    await one.call("rooms/" + id + "/action", "POST", { type: "start" });
+    let view: any;
+    for (let i = 0; i < 6; i++) {
+      assert.equal(
+        (await one.call("rooms/" + id + "/action", "POST", { type: "next" }))
+          .status,
+        200,
+      );
+      f.advance(2000);
+      await one.call("rooms/" + id + "/action", "POST", { type: "ack" });
+      f.advance(6000);
+      view = await (await one.call("rooms/" + id)).json();
+      if (view.game.status === "finished") break;
+    }
+    assert.equal(view.game.status, "finished");
+    assert.ok(view.game.winners.length, JSON.stringify(view.game));
+    for (const id of view.game.winners) {
+      assert.equal(view.game.hands[id].matched.length, 3);
+      assert.ok(view.members.find((m: any) => m.id === id)?.bot);
+    }
+    assert.equal(
+      (await one.call("rooms/" + id + "/action", "POST", { type: "reward" }))
+        .status,
+      200,
+    );
+  } finally {
+    a.server.close();
+  }
+});
+
+test("room and guest session survive an independent local adapter restart, cleanup preserves live rooms", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "choioi-online-"));
+  const f = fixture(),
+    resources = f.data.get("game-resources");
+  const first = jsonDocuments(dir, () => resources);
+  const a = await serve({ ...f, db: first });
+  const one = a.client();
+  let b: Awaited<ReturnType<typeof serve>> | null = null;
+  try {
+    const created = await (
+      await one.call("rooms", "POST", {
+        ...profile(1),
+        name: "Phòng lưu bền",
+        mode: "hoi_an",
+      })
+    ).json();
+    assert.ok(created.id);
+    a.server.close();
+    const second = jsonDocuments(dir, () => resources);
+    b = await serve({ ...f, db: second });
+    const restored = b.client(one.getCookie());
+    const state = await (await restored.call("rooms/" + created.id)).json();
+    assert.equal(state.id, created.id);
+    assert.equal(state.selfId, created.selfId);
+    assert.equal(state.members.length, 9);
+    await second.put("mp-room:expired-fixture", { expiresAt: Date.now() - 1 });
+    assert.equal(await second.cleanup(), 1);
+    assert.equal(await second.get("mp-room:expired-fixture"), null);
+    assert.ok(await second.get("mp-room:" + created.id));
+  } finally {
+    a.server.close();
+    b?.server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("leaving and closing request voice removal only for the correct room", async () => {
+  const f = fixture(),
+    removed: string[][] = [],
+    closed: string[] = [];
+  const a = await serve(f, {
+    voiceAdmin: () => ({
+      removeParticipant: async (room: string, id: string) => {
+        removed.push([room, id]);
+      },
+      deleteRoom: async (room: string) => {
+        closed.push(room);
+      },
+    }),
+  });
+  try {
+    const one = a.client(),
+      two = a.client();
+    const room = await (
+        await one.call("rooms", "POST", {
+          ...profile(1),
+          name: "Voice tách phòng",
+          mode: "hoi_an",
+        })
+      ).json(),
+      id = room.id;
+    const joined = await (
+      await two.call("rooms/" + id + "/join", "POST", profile(2))
+    ).json();
+    assert.equal(
+      (await two.call("rooms/" + id + "/action", "POST", { type: "leave" }))
+        .status,
+      200,
+    );
+    assert.deepEqual(removed, [["choioi-" + id, joined.selfId]]);
+    assert.equal(
+      (await one.call("rooms/" + id + "/action", "POST", { type: "close" }))
+        .status,
+      200,
+    );
+    assert.deepEqual(closed, ["choioi-" + id]);
+  } finally {
+    a.server.close();
+  }
+});
+
+test("concurrent joins allocate different slots and duplicate next-call requests cannot draw twice", async () => {
+  const f = fixture(),
+    a = await serve(f),
+    b = await serve(f);
+  try {
+    const host = a.client(),
+      two = a.client(),
+      three = b.client();
+    const created = await (
+        await host.call("rooms", "POST", {
+          ...profile(1),
+          name: "Đồng thời an toàn",
+          mode: "hoi_an",
+        })
+      ).json(),
+      id = created.id;
+    const joins = await Promise.all([
+      two.call("rooms/" + id + "/join", "POST", profile(2)),
+      three.call("rooms/" + id + "/join", "POST", profile(3)),
+    ]);
+    assert.ok(joins.every((r) => r.status === 200));
+    const view = await (await host.call("rooms/" + id)).json();
+    assert.equal(view.members.filter((m: any) => m.bot).length, 6);
+    assert.equal(new Set(view.members.map((m: any) => m.seat)).size, 9);
+    await Promise.all(
+      [host, two, three].map((c) =>
+        c.call("rooms/" + id + "/action", "POST", {
+          type: "ready",
+          ready: true,
+        }),
+      ),
+    );
+    assert.equal(
+      (await host.call("rooms/" + id + "/action", "POST", { type: "start" }))
+        .status,
+      200,
+    );
+    const resumedHost = b.client(host.getCookie());
+    const draws = await Promise.all([
+      host.call("rooms/" + id + "/action", "POST", { type: "next" }),
+      resumedHost.call("rooms/" + id + "/action", "POST", { type: "next" }),
+    ]);
+    assert.deepEqual(draws.map((r) => r.status).sort(), [200, 409]);
+    const snapshot = await (await three.call("rooms/" + id)).json();
+    assert.equal(snapshot.game.cursor, 1);
+    assert.ok(snapshot.game.call.card.id);
+  } finally {
+    a.server.close();
+    b.server.close();
+  }
+});
+test("bulk document reads preserve requested key order with absent presence entries", async () => {
+  class Stub extends CloudStore {
+    routes: string[] = [];
+    override async request(route: string) {
+      this.routes.push(route);
+      return [
+        { key: "mp-presence:room:b", value: { lastSeen: 2 } },
+        { key: "mp-presence:room:a", value: { lastSeen: 1 } },
+      ];
+    }
+  }
+  const db = new Stub("https://database.invalid", "test-fixture-only");
+  const values = await db.getMany([
+    "mp-presence:room:a",
+    "mp-presence:room:missing",
+    "mp-presence:room:b",
+  ]);
+  assert.deepEqual(values, [{ lastSeen: 1 }, null, { lastSeen: 2 }]);
+  assert.equal(db.routes.length, 1);
+});
+
+test("large room CAS uses a short revision predicate and still rejects a stale revision", async () => {
+  const db = new CloudStore("https://database.invalid", "test-fixture-only");
+  const routes: string[] = [];
+  let current = 4;
+  db.request = async (route, init) => {
+    routes.push(route);
+    const query = new URL(route, db.url).searchParams;
+    assert.equal(query.get("value"), null);
+    assert.ok(route.length < 250);
+    if (query.get("value->>revision") !== "eq." + current) return [];
+    const value = JSON.parse(init!.body as string).value;
+    current = value.revision;
+    return [{ value }];
+  };
+  const old = { revision: 4, deck: "x".repeat(60000) },
+    next = { ...old, revision: 5 };
+  assert.equal(await db.compareAndSet("mp-room:123456789012", old, next), true);
+  assert.equal(
+    await db.compareAndSet("mp-room:123456789012", old, next),
+    false,
+  );
+  await assert.rejects(
+    () => db.compareAndSet("mp-room:123456789012", old, { ...old }),
+    /monotonic/,
+  );
+});
