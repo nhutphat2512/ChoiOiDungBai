@@ -1,4 +1,5 @@
-import { AvatarCustomizer, AvatarExtras } from "./AvatarCustomizer.tsx";
+import { AvatarCustomizer } from "./AvatarCustomizer.tsx";
+import { Tutorial } from "../experience/Tutorial.tsx";
 import { trackExperience } from "../experience/analytics.ts";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -8,8 +9,6 @@ import {
 } from "./client.ts";
 import {
   defaultAvatar,
-  shirtColors,
-  hairColors,
   cleanName,
   cleanAvatar,
   type Avatar,
@@ -17,7 +16,6 @@ import {
   type MapMode,
 } from "./protocol.ts";
 import { VoiceController, type VoiceState } from "./VoiceController.ts";
-import { AvatarPreview } from "./AvatarPreview.tsx";
 const initialVoice: VoiceState = {
   connected: false,
   mic: false,
@@ -30,14 +28,18 @@ const initialVoice: VoiceState = {
 export function ExperienceGateway({
   render,
 }: {
-  render: (online?: OnlineSession, avatar?: Avatar) => React.ReactNode;
+  render: (
+    online?: OnlineSession,
+    avatar?: Avatar,
+    onExit?: () => void,
+  ) => React.ReactNode;
 }) {
   const invited =
     window.location.pathname.match(/^\/room\/([A-Za-z0-9_-]{12})\/?$/)?.[1] ||
     "";
   const [screen, setScreen] = useState<
-      "choose" | "solo" | "room" | "single-setup"
-    >(invited ? "room" : "choose"),
+      "choose" | "solo" | "room" | "single-setup" | "tutorial"
+    >(invited ? "tutorial" : "choose"),
     [id, setId] = useState(invited),
     [name, setName] = useState(""),
     [roomName, setRoomName] = useState("Hội cùng bạn bè"),
@@ -50,6 +52,11 @@ export function ExperienceGateway({
     [voiceState, setVoiceState] = useState(initialVoice),
     [info, setInfo] = useState<any>(null),
     [muted, setMuted] = useState<string[]>([]);
+  const [journey, setJourney] = useState<"single" | "multiplayer">(
+    invited ? "multiplayer" : "single",
+  );
+  const busyRef = useRef(false),
+    createRequestId = useRef(crypto.randomUUID());
   const client = useRef<RoomClient | null>(null),
     voice = useRef<VoiceController | null>(null);
   useEffect(() => {
@@ -112,6 +119,8 @@ export function ExperienceGateway({
     }
   }, [view?.game.status, view?.game.round, view?.hostId]);
   async function run(fn: () => Promise<void>) {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -119,6 +128,7 @@ export function ExperienceGateway({
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -127,7 +137,13 @@ export function ExperienceGateway({
     const v = await multiplayerRequest(
       create ? "rooms" : "rooms/" + encodeURIComponent(id) + "/join",
       "POST",
-      { name: roomName, displayName, mode, avatar },
+      {
+        name: roomName,
+        displayName,
+        mode,
+        avatar,
+        ...(create ? { createRequestId: createRequestId.current } : {}),
+      },
     );
     try {
       localStorage.setItem(
@@ -184,13 +200,26 @@ export function ExperienceGateway({
     voice.current = null;
     setVoiceState(initialVoice);
     setView(null);
+    setId("");
+    createRequestId.current = crypto.randomUUID();
+    setInfo(null);
     window.history.replaceState(null, "", "/");
     setScreen("choose");
   }
+  if (screen === "tutorial")
+    return (
+      <section className="mp-gateway">
+        <Tutorial
+          embedded
+          autoStart
+          onComplete={() => setScreen("single-setup")}
+        />
+      </section>
+    );
   if (screen === "single-setup")
     return (
       <section className="mp-gateway">
-        <h2>Tạo nhân vật · Chơi một mình</h2>
+        <h2>Tạo nhân vật của bạn</h2>
         <AvatarCustomizer
           avatar={avatar}
           setAvatar={setAvatar}
@@ -202,20 +231,25 @@ export function ExperienceGateway({
             onClick={() => {
               try {
                 const displayName = cleanName(name);
-                localStorage.setItem(
-                  "choioi-avatar-v1",
-                  JSON.stringify({ name: displayName, avatar }),
-                );
-                setScreen("solo");
+                try {
+                  localStorage.setItem(
+                    "choioi-avatar-v1",
+                    JSON.stringify({ name: displayName, avatar }),
+                  );
+                } catch {}
+                setScreen(journey === "single" ? "solo" : "room");
                 setError("");
               } catch (e) {
                 setError((e as Error).message);
               }
             }}
           >
-            Vào trải nghiệm
+            Tiếp tục
           </button>
-          <button onClick={() => setScreen("choose")}>Quay lại</button>
+          <button onClick={() => setScreen("tutorial")}>Quay lại</button>
+          <button onClick={() => setAvatar({ ...defaultAvatar })}>
+            Đặt lại mặc định
+          </button>
         </div>
         {error && <p role="alert">{error}</p>}
       </section>
@@ -223,16 +257,9 @@ export function ExperienceGateway({
   if (screen === "solo")
     return (
       <>
-        {render(undefined, avatar)}
-        <button
-          className="mp-switch"
-          onClick={() => {
-            if (window.confirm("Rời trải nghiệm hiện tại để đổi chế độ?"))
-              setScreen("choose");
-          }}
-        >
-          Chế độ chơi
-        </button>
+        {render(undefined, avatar, () => {
+          if (window.confirm("Rời trải nghiệm hiện tại?")) setScreen("choose");
+        })}
       </>
     );
   if (view && client.current) {
@@ -503,112 +530,46 @@ export function ExperienceGateway({
   }
   return (
     <section className="mp-gateway">
-      <h2>{screen === "choose" ? "Vào hội Bài Chòi" : "Chơi cùng bạn bè"}</h2>
+      <h2>{screen === "choose" ? "Vào hội Bài Chòi" : "Chơi với bạn bè"}</h2>
       {screen === "choose" ? (
         <>
           <p>Chọn cách trải nghiệm. Chơi một mình không cần đăng nhập.</p>
-          <div className="mp-buttons">
+          <div className="mode-cards">
             <button
               onClick={() => {
                 void trackExperience("experience_start", { mode: "single" });
-                setScreen("single-setup");
+                setJourney("single");
+                setScreen("tutorial");
               }}
             >
-              Chơi một mình
+              <span className="mode-icon">◈</span>
+              <strong>CHƠI NGAY</strong>
+              <span>
+                Khám phá hội, nghe hô thai và thử tài. Không cần đăng nhập.
+              </span>
+              <b>Vào hội →</b>
             </button>
             <button
               onClick={() => {
                 void trackExperience("experience_start", {
                   mode: "multiplayer",
                 });
-                setScreen("room");
+                setJourney("multiplayer");
+                setScreen("tutorial");
               }}
             >
-              Chơi cùng bạn bè
+              <span className="mode-icon">♧</span>
+              <strong>CHƠI VỚI BẠN BÈ</strong>
+              <span>
+                Tạo phòng riêng hoặc tham gia bằng link mời. Cùng vui một hội.
+              </span>
+              <b>Kết nối bạn bè →</b>
             </button>
           </div>
         </>
       ) : (
         <>
           <div className="mp-setup">
-            <div>
-              <AvatarPreview avatar={avatar} />
-              <label>
-                Tên nhân vật
-                <input
-                  maxLength={24}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  autoComplete="nickname"
-                />
-              </label>
-              <label>
-                Nhân vật
-                <select
-                  value={avatar.gender}
-                  onChange={(e) =>
-                    setAvatar({
-                      ...avatar,
-                      gender: e.target.value as Avatar["gender"],
-                    })
-                  }
-                >
-                  <option value="male">Nam</option>
-                  <option value="female">Nữ</option>
-                </select>
-              </label>
-              <label>
-                Màu áo
-                <select
-                  value={avatar.shirt}
-                  onChange={(e) =>
-                    setAvatar({ ...avatar, shirt: Number(e.target.value) })
-                  }
-                >
-                  {shirtColors.map((c, i) => (
-                    <option key={c} value={c}>
-                      {["Nâu đất", "Xanh trầm", "Xanh lam", "Be rêu"][i]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Màu tóc
-                <select
-                  value={avatar.hair}
-                  onChange={(e) =>
-                    setAvatar({ ...avatar, hair: Number(e.target.value) })
-                  }
-                >
-                  {hairColors.map((c, i) => (
-                    <option key={c} value={c}>
-                      {["Đen", "Nâu", "Nâu xám"][i]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={avatar.headscarf}
-                  onChange={(e) =>
-                    setAvatar({ ...avatar, headscarf: e.target.checked })
-                  }
-                />{" "}
-                Khăn đầu
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={avatar.longTunic}
-                  onChange={(e) =>
-                    setAvatar({ ...avatar, longTunic: e.target.checked })
-                  }
-                />{" "}
-                Vạt áo dài hơn
-              </label>
-              <AvatarExtras avatar={avatar} setAvatar={setAvatar} />
-            </div>
             <div>
               <h3>Tạo phòng riêng bằng link</h3>
               <label>
@@ -661,7 +622,9 @@ export function ExperienceGateway({
               >
                 Vào phòng
               </button>
-              <button onClick={() => setScreen("choose")}>Quay lại</button>
+              <button onClick={() => setScreen("single-setup")}>
+                Chỉnh nhân vật
+              </button>
             </div>
           </div>
           {error && <p role="alert">{error}</p>}
