@@ -1,3 +1,5 @@
+import { useGamePanel, PanelSurface, useActiveGamePanel } from "../../multiplayer/GamePanels.tsx";
+import { Menu, X } from "lucide-react";
 import { Tutorial } from "../../experience/Tutorial.tsx";
 import { CaptionOverlay } from "../../experience/CaptionOverlay.tsx";
 import { trackExperience } from "../../experience/analytics.ts";
@@ -78,6 +80,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
   isFullscreenDefault = false,
 }) => {
   const { lang } = useApp();
+  const activeGamePanel = useActiveGamePanel();
   const label = (vi: string, en: string) => (lang === "en" ? en : vi);
   const containerRef = useRef<HTMLDivElement>(null);
   const [avatarGender, setAvatarGender] = useState<"male" | "female">(
@@ -89,8 +92,8 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
   const [captionSize, setCaptionSize] = useState<"small" | "medium" | "large">(
     "medium",
   );
-  const [rulesOpen, setRulesOpen] = useState(false);
-  const [showHelp, setShowHelp] = useState(false);
+  const [rulesOpen, setRulesOpen] = useGamePanel("rules");
+  const [showHelp, setShowHelp] = useGamePanel("help");
   const [showTutorial, setShowTutorial] = useState(false);
   const callEpochRef = useRef(0);
   const soloRoundRef = useRef("");
@@ -119,7 +122,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
 
   // UI Modals
   const [isFullscreen, setIsFullscreen] = useState(isFullscreenDefault);
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useGamePanel("settings");
   const [showInventoryModal, setShowInventoryModal] = useState(false);
   const [showPhotoModeModal, setShowPhotoModeModal] = useState(false);
   const photoCaptureBusyRef = useRef(false);
@@ -130,7 +133,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
   const [isPhotoShutterFlashed, setIsPhotoShutterFlashed] = useState(false);
 
   // In-Game Time & Environment (25 real minutes = 24 game hours)
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useGamePanel("menu");
   const [gameTimeStr, setGameTimeStr] = useState("07:15");
   const [gameWeatherStr, setGameWeatherStr] = useState(
     "Giờ cao điểm · Sáng nắng dịu",
@@ -178,6 +181,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
   >([]);
   const blockedInput = useRef(false);
   blockedInput.current =
+    activeGamePanel !== null ||
     toolsOpen ||
     showHelp ||
     showTutorial ||
@@ -626,7 +630,11 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
       avatarGender,
       avatar ? avatarStyle(avatar) : {},
     );
-    player.position.set(0, 0, 3.8);
+    const restoredPose = onlineRef.current?.view.members.find(m => m.id === onlineRef.current?.view.selfId)?.pose;
+    if (restoredPose && onlineRef.current?.view.game.status === "lobby") {
+      player.resetPosition(new THREE.Vector3(restoredPose.x, restoredPose.y, restoredPose.z), restoredPose.yaw);
+      cameraOrbit.current.yaw = restoredPose.yaw;
+    } else player.position.set(0, 0, 3.8);
     scene.add(player.group);
     const rainCape = new THREE.Mesh(
       new THREE.CylinderGeometry(0.17, 0.34, 0.58, 20, 1, true),
@@ -851,8 +859,13 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
         });
       boothVisitRef.current = inBooth;
       world.updateWorld(delta, player.position);
+      const wasSeated = player.isSitting;
       if (onlineWorld && onlineRef.current)
         onlineWorld.update(delta, onlineRef.current);
+      if (!wasSeated && player.isSitting) {
+        cameraOrbit.current.yaw = player.group.rotation.y;
+        cameraOrbit.current.pitch = -0.12;
+      }
       if (deliveryBusyRef.current !== world.deliveringMarks) {
         deliveryBusyRef.current = world.deliveringMarks;
         setDeliveringMarks(world.deliveringMarks);
@@ -996,6 +1009,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
         renderer.shadowMap.needsUpdate = true;
         lastShadowUpdate = currentTime;
       }
+      player.rig.setFirstPersonVisibility(curSettings.cameraMode === "1st");
       renderer.render(scene, camera);
       scheduleNextFrame();
     };
@@ -1181,7 +1195,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
       if (onlineRef.current) {
         setDialogueData({
           name: "Chỗ chơi trong phòng",
-          text: "Chọn Sẵn sàng trong bảng phòng. Chủ phòng xếp chòi và bắt đầu một ván chung cho cả 9 vị trí.",
+          text: "Mở danh sách người chơi và chọn Sẵn sàng. Chủ phòng có thể thêm bot rồi bắt đầu với các vị trí đã tham gia.",
         });
         return;
       }
@@ -2021,14 +2035,15 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
           Hội Bài Chòi {HERITAGE_MODES[heritageMode].title} ▾
         </button>
         <button
+          data-panel-trigger
           className="game-tools-toggle"
           aria-expanded={toolsOpen}
           aria-label="Công cụ trò chơi"
           onClick={() => setToolsOpen((v) => !v)}
         >
-          Menu ☰
+          {toolsOpen ? <X size={20}/> : <Menu size={20}/>}
         </button>
-        <div className="game-tools">
+        {toolsOpen && <PanelSurface className="game-tools" label="Menu trò chơi">
           {onExit && <button onClick={onExit}>Rời trải nghiệm</button>}
           <button
             onClick={() => {
@@ -2082,7 +2097,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
           <button onClick={() => setShowSettingsModal(true)}>
             {label("Cài đặt", "Settings")}
           </button>
-        </div>
+        </PanelSurface>}
       </div>
       {!showModeChooser && !isGameActive && !dialogueData && (
         <output className="game-status absolute left-2 top-14 pointer-events-none rounded bg-black/60 px-2 text-xs text-white">
@@ -2576,7 +2591,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
       </div>
 
       {/* Proximity Interaction Prompt Banner */}
-      {activeSpot && !riding && !isGameActive && !dialogueData && (
+      {activeSpot && !riding && !isGameActive && (!online || online.view.game.status === "lobby") && !dialogueData && (
         <div className="game-prompt absolute bottom-16 sm:bottom-24 left-1/2 -translate-x-1/2 z-20 pointer-events-auto max-w-[90vw]">
           <button
             onClick={

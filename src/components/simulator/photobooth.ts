@@ -33,6 +33,7 @@ export async function boothPhoto(
   if(rig)rig.group.traverse(node=>transforms.push({node,position:node.position.clone(),quaternion:node.quaternion.clone(),scale:node.scale.clone()}));
   let image: string;
   try {
+    rig?.setFirstPersonVisibility?.(false);
     rig?.applyPose("wave",.25,true);
     player.visible = true;
     player.rotation.y = 0;

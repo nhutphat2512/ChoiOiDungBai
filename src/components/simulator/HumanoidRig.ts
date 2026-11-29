@@ -835,6 +835,8 @@ export class HumanoidRig {
   public setFirstPersonVisibility(isFirstPerson: boolean) {
     this.headGroup.visible = !isFirstPerson;
     this.neckMesh.visible = !isFirstPerson;
+    // Keep a compact hand display in the eye camera; restore the full prop for third person/photos.
+    this.heldPlaque?.scale.setScalar(isFirstPerson ? 0.72 : 1);
   }
 
   public updateShadowHeight(worldY: number, groundY: number) {

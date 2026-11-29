@@ -26,6 +26,8 @@ test('actual male/female rigs restore every portrait mesh across seated camera s
  try{
   for(const gender of ['male','female'] as const){
    const player=new PlayerController(gender),npc=new PlayerController(gender);
+   player.resetPosition(new THREE.Vector3(3,0,7),.4);
+   assert.deepEqual(player.position.toArray(),[3,0,7]);assert.equal(player.group.rotation.y,.4);
    const portraitMeshes=new Set<THREE.Object3D>();player.rig.headGroup.traverse(o=>{if(o instanceof THREE.Mesh)portraitMeshes.add(o);});
    assert.ok(portraitMeshes.size>10,'includes scalp, hair, eyes and face');
    for(const seatY of [.05,1.4]){

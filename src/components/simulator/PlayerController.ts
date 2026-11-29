@@ -99,15 +99,15 @@ export class PlayerController {
     this.rig.applyPose("wave", 0.25, this.isGrounded);
   }
 
-  public resetPosition(spawnPos?: THREE.Vector3) {
+  public resetPosition(spawnPos?: THREE.Vector3, yaw = Math.PI) {
     const sx = spawnPos ? spawnPos.x : 0;
     const sy = spawnPos ? spawnPos.y : 0;
     const sz = spawnPos ? spawnPos.z : 3.8;
     this.position.set(sx, sy, sz);
     this.savedStandingPos.set(sx, sy, sz);
     this.velocity.set(0, 0, 0);
-    this.yaw = Math.PI;
-    this.targetYaw = Math.PI;
+    this.yaw = yaw;
+    this.targetYaw = yaw;
     this.group.rotation.y = this.yaw;
     this.isSitting = false;
     this.isGrounded = true;
