@@ -111,7 +111,7 @@ const profile = (n: number) => ({
   avatar: defaultAvatar,
 });
 for (let humans = 1; humans <= 9; humans++)
-  test(`${humans} humans produce exactly ${9 - humans} bots in nine unique server slots`, async () => {
+  test(`${humans} humans start with zero bots and unique occupied slots`, async () => {
     const f = fixture(),
       a = await serve(f),
       clients = Array.from({ length: humans + 1 }, () => a.client());
@@ -134,10 +134,10 @@ for (let humans = 1; humans <= 9; humans++)
         assert.equal(r.status, 200);
         view = await r.json();
       }
-      assert.equal(view.members.length, 9);
-      assert.equal(view.members.filter((m: any) => m.bot).length, 9 - humans);
-      assert.equal(new Set(view.members.map((m: any) => m.seat)).size, 9);
-      assert.equal(new Set(view.members.map((m: any) => m.id)).size, 9);
+      assert.equal(view.members.length, humans);
+      assert.equal(view.members.filter((m: any) => m.bot).length, 0);
+      assert.equal(new Set(view.members.map((m: any) => m.seat)).size, humans);
+      assert.equal(new Set(view.members.map((m: any) => m.id)).size, humans);
       for (let i = 0; i < humans; i++) {
         const snapshot = await (await clients[i].call("rooms/" + id)).json();
         assert.deepEqual(
@@ -166,10 +166,10 @@ for (let humans = 1; humans <= 9; humans++)
       assert.equal(started.status, 200);
       const game = await started.json();
       assert.equal(game.game.status, "playing");
-      assert.equal(Object.keys(game.game.hands).length, 9);
+      assert.equal(Object.keys(game.game.hands).length, humans);
       assert.equal(game.game.order, undefined);
       assert.equal(game.deck, undefined);
-      assert.equal(game.members.filter((m: any) => m.bot).length, 9 - humans);
+      assert.equal(game.members.filter((m: any) => m.bot).length, 0);
     } finally {
       a.server.close();
     }
@@ -190,6 +190,7 @@ test("two independent HTTP clients share motion, cards, flags, bots, host transf
         })
       ).json(),
       id = created.id;
+    await one.call("rooms/"+id+"/action","POST",{type:"bots",count:7});
     const joined = await (
       await two.call("rooms/" + id + "/join", "POST", profile(2))
     ).json();
@@ -295,7 +296,7 @@ test("two independent HTTP clients share motion, cards, flags, bots, host transf
     const resolved = await (await one.call("rooms/" + id)).json();
     assert.ok(
       resolved.members.some(
-        (m: any) => m.bot && resolved.game.hands[m.id].matched.length === 1,
+        (m: any) => resolved.game.hands[m.id].matched.length === 1,
       ),
     );
     assert.deepEqual(
@@ -308,13 +309,13 @@ test("two independent HTTP clients share motion, cards, flags, bots, host transf
     assert.equal(successor.hostId, joined.selfId);
     assert.deepEqual(successor.game.hands, oldHands);
     assert.equal(successor.members.length, 9);
-    assert.equal(successor.members.filter((m: any) => m.bot).length, 8);
+    assert.equal(successor.members.filter((m: any) => m.bot).length, 7);
   } finally {
     a.server.close();
     b.server.close();
   }
 });
-test("lobby leave refills one bot; room isolation and audio-only voice grants enforce membership", async () => {
+test("lobby leave keeps slot empty; room isolation and audio-only voice grants enforce membership", async () => {
   const f = fixture(),
     a = await serve(f),
     one = a.client(),
@@ -356,7 +357,7 @@ test("lobby leave refills one bot; room isolation and audio-only voice grants en
       (await (await one.call("rooms/" + id)).json()).members.filter(
         (m: any) => m.bot,
       ).length,
-      8,
+      0,
     );
     delete process.env.LIVEKIT_URL;
     delete process.env.LIVEKIT_API_KEY;
@@ -403,7 +404,7 @@ test("avatar/name validation excludes forged admins and arbitrary client geometr
   assert.equal(cleanName("Bạn Hội An"), "Bạn Hội An");
 });
 
-test("bot replacement and late reconnect keep all nine slot identities and the original dealt cards", async () => {
+test("disconnect reserves existing identity and hand without spawning bots", async () => {
   const f = fixture(),
     a = await serve(f),
     one = a.client(),
@@ -437,19 +438,19 @@ test("bot replacement and late reconnect keep all nine slot identities and the o
     const rejoin = await (
       await two.call("rooms/" + id + "/join", "POST", profile(2))
     ).json();
-    assert.equal(rejoin.members.filter((m: any) => m.bot).length, 7);
+    assert.equal(rejoin.members.filter((m: any) => m.bot).length, 0);
     assert.deepEqual(rejoin.game.hands[joined.selfId], hand);
     f.advance(44000);
     await one.call("rooms/" + id);
     f.advance(2000);
     const replaced = await (await one.call("rooms/" + id)).json();
-    assert.equal(replaced.members.filter((m: any) => m.bot).length, 8);
+    assert.equal(replaced.members.filter((m: any) => m.bot).length, 0);
     const back = await (
       await two.call("rooms/" + id + "/join", "POST", profile(2))
     ).json();
-    assert.equal(back.members.length, 9);
-    assert.equal(new Set(back.members.map((m: any) => m.id)).size, 9);
-    assert.equal(back.members.filter((m: any) => m.bot).length, 7);
+    assert.equal(back.members.length, 2);
+    assert.equal(new Set(back.members.map((m: any) => m.id)).size, 2);
+    assert.equal(back.members.filter((m: any) => m.bot).length, 0);
     assert.deepEqual(back.game.hands[joined.selfId], hand);
   } finally {
     a.server.close();
@@ -469,6 +470,7 @@ test("bots receive flags from the same authoritative calls and can win a complet
         })
       ).json(),
       id = room.id;
+    await one.call("rooms/"+id+"/action","POST",{type:"bots",count:8});
     await one.call("rooms/" + id + "/action", "POST", {
       type: "ready",
       ready: true,
@@ -527,7 +529,7 @@ test("room and guest session survive an independent local adapter restart, clean
     const state = await (await restored.call("rooms/" + created.id)).json();
     assert.equal(state.id, created.id);
     assert.equal(state.selfId, created.selfId);
-    assert.equal(state.members.length, 9);
+    assert.equal(state.members.length, 1);
     await second.put("mp-room:expired-fixture", { expiresAt: Date.now() - 1 });
     assert.equal(await second.cleanup(), 1);
     assert.equal(await second.get("mp-room:expired-fixture"), null);
@@ -572,7 +574,7 @@ test("leaving and closing request voice removal only for the correct room", asyn
         .status,
       200,
     );
-    assert.deepEqual(removed, [["choioi-" + id, joined.selfId]]);
+    assert.deepEqual(removed, [["choioi-" + id, joined.selfId],["choioi-"+id,"pose-"+joined.selfId]]);
     assert.equal(
       (await one.call("rooms/" + id + "/action", "POST", { type: "close" }))
         .status,
@@ -606,8 +608,8 @@ test("concurrent joins allocate different slots and duplicate next-call requests
     ]);
     assert.ok(joins.every((r) => r.status === 200));
     const view = await (await host.call("rooms/" + id)).json();
-    assert.equal(view.members.filter((m: any) => m.bot).length, 6);
-    assert.equal(new Set(view.members.map((m: any) => m.seat)).size, 9);
+    assert.equal(view.members.filter((m: any) => m.bot).length, 0);
+    assert.equal(new Set(view.members.map((m: any) => m.seat)).size, 3);
     await Promise.all(
       [host, two, three].map((c) =>
         c.call("rooms/" + id + "/action", "POST", {
@@ -728,7 +730,7 @@ test("same authenticated create request is idempotent across retries and concurr
     assert.ok(responses.every((r) => r.ok));
     const rooms = await Promise.all(responses.map((r) => r.json()));
     assert.equal(rooms[0].id, rooms[1].id);
-    assert.equal(rooms[0].members.length, 9);
+    assert.equal(rooms[0].members.length, 1);
     const retry = await (await one.call("rooms", "POST", body)).json();
     assert.equal(retry.id, rooms[0].id);
     assert.equal(
@@ -798,4 +800,40 @@ test("Binh Dinh missing published three-card plaque and exhausted CAS retries ea
   } finally {
     a.server.close();
   }
+});
+
+test("only host controls bots, capacity is enforced, joins preserve bots, empty seats stay empty", async()=>{
+ const f=fixture(),a=await serve(f),host=a.client(),guest=a.client(),extra=a.client();
+ try{
+  const initial=await(await host.call("rooms","POST",{...profile(1),name:"Bot tùy chọn",mode:"hoi_an"})).json(),path="rooms/"+initial.id;
+  assert.equal(initial.members.length,1);assert.equal(initial.members[0].bot,false);
+  await guest.call(path+"/join","POST",profile(2));
+  assert.equal((await guest.call(path+"/action","POST",{type:"bots",count:3})).status,403);
+  let r=await host.call(path+"/action","POST",{type:"bots",count:3});assert.equal(r.status,200);
+  let v=await r.json();assert.equal(v.members.length,5);assert.equal(v.members.filter((m:any)=>m.bot).length,3);
+  assert.equal((await host.call(path+"/action","POST",{type:"bots",count:8})).status,400);
+  await extra.call(path+"/join","POST",profile(3));v=await(await host.call(path)).json();assert.equal(v.members.filter((m:any)=>m.bot).length,3);
+  await extra.call(path+"/action","POST",{type:"leave"});v=await(await host.call(path)).json();assert.equal(v.members.length,5);
+  await host.call(path+"/action","POST",{type:"bots",count:7});assert.equal((await extra.call(path+"/join","POST",profile(3))).status,409);
+  await host.call(path+"/action","POST",{type:"bots",count:2});assert.equal((await extra.call(path+"/join","POST",profile(3))).status,200);
+  await extra.call(path+"/action","POST",{type:"leave"});
+  await host.call(path+"/action","POST",{type:"ready",ready:true});await guest.call(path+"/action","POST",{type:"ready",ready:true});
+  r=await host.call(path+"/action","POST",{type:"start"});assert.equal(r.status,200);assert.equal((await r.json()).members.length,4);
+  assert.equal((await host.call(path+"/action","POST",{type:"bots",count:0})).status,409);
+ }finally{a.server.close();}
+});
+
+test("realtime token is membership-scoped and data-enabled; voice remains optional and separately scoped",async()=>{
+ const f=fixture(),a=await serve(f),one=a.client(),outsider=a.client(),old={...process.env};
+ try{
+  const room=await(await one.call('rooms','POST',{...profile(1),name:'Transport quyền',mode:'hoi_an'})).json();
+  await outsider.call('rooms','POST',{...profile(2),name:'Phòng khác',mode:'hoi_an'});
+  assert.equal((await outsider.call('rooms/'+room.id+'/realtime-token','POST',{})).status,403);
+  process.env.LIVEKIT_URL='ws://127.0.0.1:7880';process.env.LIVEKIT_API_KEY='fixture-key';process.env.LIVEKIT_API_SECRET='fixture-secret-only-for-tests';
+  const response=await one.call('rooms/'+room.id+'/realtime-token','POST',{});assert.equal(response.status,200);
+  const {token}=await response.json(),claims=await new TokenVerifier('fixture-key','fixture-secret-only-for-tests').verify(token);
+  assert.equal(claims.sub,'pose-'+room.selfId);assert.equal(claims.video?.room,'choioi-'+room.id);assert.equal(claims.video?.canPublishData,true);
+  assert.equal(claims.video?.canPublish,true); // Required by LiveKit participant/publisher discovery.
+  assert.equal(room.members.length,1);assert.equal(room.members[0].bot,false);
+ }finally{for(const k of ['LIVEKIT_URL','LIVEKIT_API_KEY','LIVEKIT_API_SECRET']){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}a.server.close();}
 });

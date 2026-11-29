@@ -41,32 +41,13 @@ const shuffle = <T>(v: T[]) => {
   }
   return a;
 };
-export function fillBots(room: RoomState, now: number) {
-  const humans = room.members.filter((m) => !m.bot);
-  if (
-    humans.length > REQUIRED_PLAYERS ||
-    new Set(humans.map((m) => m.seat)).size !== humans.length
-  )
+/** Validate occupied slots; empty seats stay empty. Bots are host-managed only. */
+export function validateSlots(room: RoomState, _now: number) {
+  if (room.members.length > REQUIRED_PLAYERS ||
+      new Set(room.members.map(m => m.seat)).size !== room.members.length ||
+      new Set(room.members.map(m => m.id)).size !== room.members.length ||
+      room.members.some(m => !Number.isInteger(m.seat) || m.seat < 0 || m.seat >= REQUIRED_PLAYERS))
     throw Error("Invalid slot state");
-  const members: Member[] = [];
-  for (let seat = 0; seat < REQUIRED_PLAYERS; seat++) {
-    const human = humans.find((m) => m.seat === seat),
-      bot = room.members.find((m) => m.bot && m.seat === seat);
-    members.push(
-      human ||
-        bot || {
-          id: "bot-" + seat,
-          name: "Bạn hội " + (seat + 1) + " · BOT",
-          seat,
-          bot: true,
-          ready: true,
-          lastSeen: now,
-          avatar: { ...defaultAvatar, gender: seat % 2 ? "female" : "male" },
-          pose: seatPoses[seat],
-        },
-    );
-  }
-  room.members = members;
 }
 export function settleRoom(room: RoomState, now: number) {
   // Seats survive the grace interval; a deterministic successor prevents two hosts.
@@ -77,20 +58,20 @@ export function settleRoom(room: RoomState, now: number) {
     if (room.game.status === "lobby") {
       room.members = room.members.filter((m) => m.id !== member.id);
     } else {
-      member.bot = true;
-      member.name += " · BOT thay thế";
-      member.ready = true;
+      // Keep identity and dealt hand reserved for reconnect; never spawn a bot.
+      member.ready = false;
+      member.departed = true;
     }
   }
   const humans = room.members
-    .filter((m) => !m.bot)
+    .filter((m) => !m.bot && !m.departed && now - m.lastSeen <= GRACE_MS)
     .sort((a, b) => a.seat - b.seat);
   if (!humans.length) {
     room.closed = true;
     return;
   }
   if (!humans.some((m) => m.id === room.hostId)) room.hostId = humans[0].id;
-  fillBots(room, now);
+  validateSlots(room, now);
   const game = room.game,
     call = game.call;
   if (game.status !== "playing" || !call) return;
@@ -263,7 +244,7 @@ export function installMultiplayer(
   const presenceKey = (roomId: string, playerId: string) =>
     "mp-presence:" + roomId + ":" + playerId;
   async function presence(room: RoomState) {
-    const humans = room.members.filter((m) => !m.bot),
+    const humans = room.members.filter((m) => !m.bot && !m.departed),
       keys = humans.map((m) => presenceKey(room.id, m.id));
     const bulk = (db as any).getMany;
     const values = bulk
@@ -315,25 +296,15 @@ export function installMultiplayer(
       room.revision++;
       if (await db.compareAndSet("mp-room:" + id, old, room)) {
         const removed = old.members.filter(
-          (m) => !m.bot && !room.members.some((n) => n.id === m.id && !n.bot),
+          (m) => !m.bot && !room.members.some((n) => n.id === m.id && !n.bot && !n.departed),
         );
         if (removed.length) {
           const service = voiceService();
-          if (service)
-            for (const member of removed) {
-              try {
-                await service.removeParticipant("choioi-" + id, member.id);
-              } catch (e) {
-                if (
-                  (e as any).code !== "not_found" &&
-                  (e as any).status !== 404
-                )
-                  throw error(
-                    503,
-                    "Đã thu hồi slot; chưa xác nhận ngắt voice phía dịch vụ.",
-                  );
-              }
-            }
+          if (service) for (const member of removed) for (const identity of [member.id, "pose-"+member.id]) {
+            try { await service.removeParticipant("choioi-" + id, identity); }
+            catch (e) { if ((e as any).code !== "not_found" && (e as any).status !== 404)
+              throw error(503, "Đã thu hồi slot; chưa xác nhận ngắt kết nối phía dịch vụ."); }
+          }
         }
         return room;
       }
@@ -380,7 +351,7 @@ export function installMultiplayer(
         : crypto.randomBytes(9).toString("base64url");
       const replay = async () => {
         const existing = await read(roomId);
-        const member = existing.members.find((m) => m.id === id && !m.bot);
+        const member = existing.members.find((m) => m.id === id && !m.bot && !m.departed);
         if (
           existing.hostId !== id ||
           !member ||
@@ -442,7 +413,7 @@ export function installMultiplayer(
           ],
           game: emptyGame(),
         };
-      fillBots(room, now);
+      validateSlots(room, now);
       if (!(await db.compareAndSet("mp-room:" + roomId, null, room))) {
         if (requestId) {
           r.json(await replay());
@@ -482,31 +453,17 @@ export function installMultiplayer(
         if (old) {
           old.lastSeen = now;
           old.bot = false;
+          old.departed = false;
           old.name = name;
           return;
         }
         if (room.game.status === "finished")
           throw error(409, "Ván đã kết thúc. Chờ chủ phòng mở ván mới.");
-        const bot = room.members.find((m) => m.bot);
-        if (!bot) throw error(409, "Phòng đã đầy.");
-        if (room.game.hands[bot.id]) {
-          room.game.hands[id] = room.game.hands[bot.id];
-          if (bot.id !== id) delete room.game.hands[bot.id];
-        }
-        room.members = room.members.filter((m) => m.id !== bot.id);
-        room.members.push({
-          id,
-          name,
-          avatar,
-          bot: false,
-          ready: false,
-          seat: bot.seat,
-          lastSeen: now,
-          pose:
-            room.game.status === "playing"
-              ? seatPoses[bot.seat]
-              : idlePose(bot.seat),
-        });
+        if (room.game.status !== "lobby") throw error(409, "Ván đang diễn ra; chỉ người cũ được kết nối lại.");
+        const seat = Array.from({length: REQUIRED_PLAYERS}, (_, i) => i)
+          .find(i => !room.members.some(m => m.seat === i));
+        if (seat === undefined) throw error(409, "Phòng đã đầy. Chủ phòng có thể bớt bot trước khi mời thêm người.");
+        room.members.push({id, name, avatar, bot: false, ready: false, seat, lastSeen: now, pose: idlePose(seat)});
         room.members.sort((a, b) => a.seat - b.seat);
       });
       const joined = room.members.find((m) => m.id === id)!;
@@ -520,13 +477,13 @@ export function installMultiplayer(
       const id = await player(q, r);
       await limit("poll:" + id, 300);
       const initial = await read(q.params.id);
-      const own = initial.members.find((m) => m.id === id && !m.bot);
+      const own = initial.members.find((m) => m.id === id && !m.bot && !m.departed);
       if (!own) throw error(403, "Bạn không thuộc phòng.");
       await touch(initial.id, own);
       const room = await change(
         q.params.id,
         (room, now) => {
-          const member = room.members.find((m) => m.id === id && !m.bot);
+          const member = room.members.find((m) => m.id === id && !m.bot && !m.departed);
           if (!member)
             throw error(
               403,
@@ -548,16 +505,32 @@ export function installMultiplayer(
       await limit("action:" + id, 90);
       const action = q.body?.type;
       const initial = await read(q.params.id),
-        active = initial.members.find((m) => m.id === id && !m.bot);
+        active = initial.members.find((m) => m.id === id && !m.bot && !m.departed);
       if (active) await touch(initial.id, active);
       const room = await change(q.params.id, (room, now) => {
-        const me = room.members.find((m) => m.id === id && !m.bot);
+        const me = room.members.find((m) => m.id === id && !m.bot && !m.departed);
         if (!me) throw error(403, "Bạn không thuộc phòng.");
         me.lastSeen = now;
         const host = () => {
           if (room.hostId !== id)
             throw error(403, "Chỉ chủ phòng được thực hiện thao tác này.");
         };
+        if (action === "bots") {
+          host();
+          if (room.game.status !== "lobby") throw error(409, "Chỉ chỉnh bot trước ván.");
+          const count = q.body.count, humans = room.members.filter(m => !m.bot);
+          if (!Number.isInteger(count) || count < 0 || count > REQUIRED_PLAYERS - humans.length)
+            throw error(400, "Số bot vượt số chỗ trống.");
+          const bots = room.members.filter(m => m.bot).sort((a,b) => a.seat-b.seat).slice(0,count);
+          room.members = [...humans, ...bots];
+          for (let seat=0; room.members.filter(m=>m.bot).length<count; seat++) {
+            if (room.members.some(m=>m.seat===seat)) continue;
+            room.members.push({id:"bot-"+seat, name:"Bạn hội "+(seat+1), seat, bot:true, ready:true,
+              lastSeen:now, avatar:{...defaultAvatar,gender:seat%2?"female":"male"},pose:seatPoses[seat]});
+          }
+          room.members.sort((a,b)=>a.seat-b.seat);
+          return;
+        }
         if (action === "ready") {
           if (room.game.status !== "lobby") throw error(409, "Ván đã bắt đầu.");
           me.ready = q.body.ready === true;
@@ -568,6 +541,7 @@ export function installMultiplayer(
             room.members = room.members.filter((m) => m.id !== id);
           else {
             me.lastSeen = 0;
+            me.departed = true;
           }
           settleRoom(room, now);
           return;
@@ -583,11 +557,12 @@ export function installMultiplayer(
             throw error(409, "Chỉ đổi chỗ trước ván.");
           const target = room.members.find((m) => m.id === q.body.memberId),
             other = room.members.find((m) => m.seat === q.body.seat);
-          if (!target || !other || !Number.isInteger(q.body.seat))
+          if (!target || !Number.isInteger(q.body.seat) || q.body.seat < 0 || q.body.seat >= REQUIRED_PLAYERS)
             throw error(400, "Chỗ không hợp lệ.");
-          [target.seat, other.seat] = [other.seat, target.seat];
+          if (other) [target.seat, other.seat] = [other.seat, target.seat];
+          else target.seat = q.body.seat;
           for (const member of [target, other])
-            if (member.bot) member.pose = seatPoses[member.seat];
+            if (member?.bot) member.pose = seatPoses[member.seat];
           return;
         }
         if (action === "start") {
@@ -597,7 +572,7 @@ export function installMultiplayer(
             room.members.some((m) => !m.bot && !m.ready)
           )
             throw error(409, "Mọi người cần sẵn sàng trước khi bắt đầu.");
-          fillBots(room, now);
+          validateSlots(room, now);
           const game = emptyGame();
           game.status = "playing";
           game.round = room.game.round + 1;
@@ -613,6 +588,7 @@ export function installMultiplayer(
               ];
           }
           const dealt = shuffle(room.deck);
+          room.members = room.members.filter(m => !m.departed);
           for (const m of room.members) {
             const plaque = room.plaques.length
               ? shuffle(room.plaques)[0]
@@ -731,7 +707,7 @@ export function installMultiplayer(
       const id = await player(q, r);
       await limit("pose:" + id, 300);
       const room = await read(q.params.id),
-        member = room.members.find((m) => m.id === id && !m.bot);
+        member = room.members.find((m) => m.id === id && !m.bot && !m.departed);
       if (!member) throw error(403, "Bạn không thuộc phòng.");
       if (room.game.status !== "lobby") {
         await touch(room.id, member);
@@ -786,7 +762,7 @@ export function installMultiplayer(
     }),
   );
   app.post(
-    "/api/multiplayer/rooms/:id/voice-token",
+    ["/api/multiplayer/rooms/:id/voice-token", "/api/multiplayer/rooms/:id/realtime-token"],
     wrap(async (q: any, r: any) => {
       const id = await player(q, r);
       await limit("voice:" + id, 10);
@@ -794,7 +770,7 @@ export function installMultiplayer(
       await presence(room);
       if (
         !room.members.some(
-          (m) => m.id === id && !m.bot && clock() - m.lastSeen < GRACE_MS,
+          (m) => m.id === id && !m.bot && !m.departed && clock() - m.lastSeen < GRACE_MS,
         )
       )
         throw error(403, "Chỉ người đang ở phòng được dùng voice.");
@@ -808,16 +784,19 @@ export function installMultiplayer(
           503,
           "Voice chưa được cấu hình LiveKit trên máy chủ. Bạn vẫn có thể chơi.",
         );
+      const dataOnly = q.path.endsWith("/realtime-token");
       const token = new AccessToken(apiKey, secret, {
-        identity: id,
+        identity: dataOnly ? "pose-" + id : id,
         ttl: "5m",
       });
       token.addGrant({
         roomJoin: true,
         room: "choioi-" + room.id,
         canSubscribe: true,
+        // LiveKit needs a publisher connection for data-only participant discovery.
+        // The motion client never requests or publishes media.
         canPublish: true,
-        canPublishData: false,
+        canPublishData: dataOnly,
         canPublishSources: [TrackSource.MICROPHONE],
       });
       r.json({ url, token: await token.toJwt() });

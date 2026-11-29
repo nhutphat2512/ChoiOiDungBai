@@ -77,9 +77,16 @@ test("voice connection failure is optional and keeps mic off", async () => {
   await c.connect();
   assert.equal(c.state.connected, false);
   assert.equal(c.state.mic, false);
-  assert.match(c.state.error, /chưa cấu hình/);
+  assert.match(c.state.error, /Chưa kết nối được voice/);
   c.setListening(false);
   c.setVolume(0.2);
   assert.equal(c.state.mic, false);
   c.dispose();
+});
+
+test('leaving while token is pending cancels connect and never opens the microphone',async()=>{
+ let resolve!:(v:{url:string;token:string})=>void,created=0;
+ const c=new VoiceController(()=>new Promise(r=>resolve=r),()=>{},()=>{created++;return {} as any;});
+ const pending=c.connect();assert.equal(c.state.connecting,true);await c.disconnect();resolve({url:'wss://fixture.invalid',token:'test-only'});await pending;
+ assert.equal(created,0);assert.equal(c.state.connected,false);assert.equal(c.state.mic,false);assert.equal(c.state.connecting,false);
 });

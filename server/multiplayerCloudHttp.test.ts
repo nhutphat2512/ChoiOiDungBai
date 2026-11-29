@@ -142,7 +142,7 @@ test("real CloudStore uses HTTP PostgREST contract across two backend instances;
       displayName: "Khách hai",
       avatar: defaultAvatar,
     });
-    assert.equal(joined.members.filter((m: any) => m.bot).length, 7);
+    assert.equal(joined.members.filter((m: any) => m.bot).length, 0);
     const snapshot = await one(a.url, "rooms/" + room.id);
     assert.deepEqual(
       snapshot.members.map((m: any) => [m.id, m.seat]),
