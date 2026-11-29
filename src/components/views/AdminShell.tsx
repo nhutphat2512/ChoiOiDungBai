@@ -32,6 +32,8 @@ export type AdminNavItem = {
   count?: number;
 };
 const icons: Record<string, typeof House> = {
+  subtitles: BookOpen,
+  analytics: LayoutDashboard,
   users: Users,
   audit: BookOpen,
   overview: LayoutDashboard,

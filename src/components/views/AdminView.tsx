@@ -1,3 +1,5 @@
+import { SubtitlesPanel } from "./SubtitlesPanel.tsx";
+import { ExperienceAnalytics } from "./ExperienceAnalytics.tsx";
 import { AccessManagement } from "./AccessManagement.tsx";
 import { useAdminAccess } from "../../utils/useAdminAccess.ts";
 import type { AdminModule } from "../../utils/permissions.ts";
@@ -20,6 +22,8 @@ interface AdminViewProps {
 }
 
 type AdminTab =
+  | "subtitles"
+  | "analytics"
   | "users"
   | "audit"
   | "overview"
@@ -78,6 +82,8 @@ export const AdminView: React.FC<AdminViewProps> = () => {
 
   const access = useAdminAccess(isAdmin);
   const tabModule: Record<string, AdminModule> = {
+    subtitles: "resources",
+    analytics: "backup",
     users: "users",
     audit: "audit",
     security: "security",
@@ -775,6 +781,18 @@ export const AdminView: React.FC<AdminViewProps> = () => {
     group: string;
   }> = [
     {
+      id: "subtitles",
+      label: "Phụ đề câu thai",
+      short: "PĐ",
+      group: "GAME BÀI CHÒI",
+    },
+    {
+      id: "analytics",
+      label: "Thống kê trải nghiệm",
+      short: "TK",
+      group: "HỆ THỐNG",
+    },
+    {
       id: "users",
       label: "Người dùng & Phân quyền",
       short: "ND",
@@ -886,6 +904,8 @@ export const AdminView: React.FC<AdminViewProps> = () => {
 
   const navOrder = [
     "overview",
+    "analytics",
+    "subtitles",
     "users",
     "audit",
     "hero-cms",
@@ -933,6 +953,10 @@ export const AdminView: React.FC<AdminViewProps> = () => {
           {activeTab === "audit" && (
             <AccessManagement audit identity={access.identity} />
           )}
+          {activeTab === "subtitles" && (
+            <SubtitlesPanel identity={access.identity} />
+          )}
+          {activeTab === "analytics" && <ExperienceAnalytics />}
           <fieldset
             className="cms-permission-scope"
             disabled={
