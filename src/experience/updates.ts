@@ -1,0 +1,4 @@
+export type WebsiteUpdate={id:string;revision:number;title:string;version:string;date:string;summary:string;details:string;features:string;improvements:string;fixes:string;other:string;image:string;status:'draft'|'published'|'hidden';pinned:boolean;updatedAt:string};
+export const changeGroups=[['features','Tính năng mới'],['improvements','Cải tiến'],['fixes','Sửa lỗi'],['other','Thông báo khác']] as const;
+export function orderUpdates(items:WebsiteUpdate[]){return [...items].sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.date.localeCompare(a.date)||b.updatedAt.localeCompare(a.updatedAt));}
+export function emptyUpdate():WebsiteUpdate{return {id:'',revision:0,title:'',version:'',date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date()),summary:'',details:'',features:'',improvements:'',fixes:'',other:'',image:'',status:'draft',pinned:false,updatedAt:''};}
