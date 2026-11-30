@@ -1,3 +1,4 @@
+import {installWebsiteUpdates} from './server/websiteUpdates.ts';
 import {installExperienceApi} from './server/experienceApi.ts';
 import {installMultiplayer} from './server/multiplayer.ts';
 import {jsonDocuments} from './server/jsonDocuments.ts';
@@ -57,6 +58,7 @@ app.use(
 );
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 const multiplayerStore=jsonDocuments(path.resolve(persistentRoot||'data','multiplayer'),()=>[...gameStore.list('hoi_an'),...gameStore.list('binh_dinh')]);
+installWebsiteUpdates(app,multiplayerStore,adminAuth.requireAdmin);
 installExperienceApi(app,multiplayerStore,adminAuth.requireAdmin,{cleanup:multiplayerStore.cleanup});
 installMultiplayer(app,multiplayerStore,{secure:process.env.NODE_ENV==='production',enabled:process.env.MULTIPLAYER_ENABLED==='true',cleanup:multiplayerStore.cleanup});
 app.use('/api', (req, res, next) => {

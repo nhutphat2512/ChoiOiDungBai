@@ -20,14 +20,16 @@
     "server/passwordHash.ts",
     "server/siteOperations.ts",
     "server/socialExtractor.ts",
+    "server/websiteUpdates.ts",
     "src/components/simulator/BaiChoiGameEngine.ts",
     "src/components/simulator/FestivalRewards.ts",
     "src/data/chantAudioTiming.json",
     "src/data/playerHandImages.json",
     "src/experience/types.ts",
+    "src/experience/updates.ts",
     "src/multiplayer/protocol.ts",
     "src/types/gameResources.ts",
     "src/utils/permissions.ts"
   ],
-  "note": "Upload đúng thư mục. Runtime closure đầy đủ; các file đã đúng không cần upload lại. Xem UPLOAD_TO_GITHUB.md cho Create/Replace bắt buộc."
+  "note": "Upload \u0111\u00fang th\u01b0 m\u1ee5c. Runtime closure \u0111\u1ea7y \u0111\u1ee7; c\u00e1c file \u0111\u00e3 \u0111\u00fang kh\u00f4ng c\u1ea7n upload l\u1ea1i. Xem UPLOAD_TO_GITHUB.md cho Create/Replace b\u1eaft bu\u1ed9c."
 }
