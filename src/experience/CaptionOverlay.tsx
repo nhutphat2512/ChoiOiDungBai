@@ -9,9 +9,11 @@ export function CaptionOverlay({
   playback,
   enabled = true,
   size = "medium",
+  onAvailability,
 }: {
   playback: () => CaptionPlayback;
   enabled?: boolean;
+  onAvailability?: (available:boolean)=>void;
   size?: "small" | "medium" | "large";
 }) {
   const [line, setLine] = useState("");
@@ -27,12 +29,13 @@ export function CaptionOverlay({
       if (id !== current) {
         current = id;
         cues = [];
+        onAvailability?.(false);
         setLine("");
         if (id)
           void fetch("/api/experience/subtitles/" + id, { cache: "no-store" })
             .then((r) => (r.ok ? r.json() : null))
             .then((d) => {
-              if (!cancelled && id === current) cues = d?.cues || [];
+              if (!cancelled && id === current) {cues = d?.cues || [];onAvailability?.(cues.length>0);}
             })
             .catch(() => {});
       }
