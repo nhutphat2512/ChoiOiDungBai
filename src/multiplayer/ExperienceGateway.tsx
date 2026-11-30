@@ -442,7 +442,7 @@ function Gateway({
       <h2>{screen === "choose" ? "Vào hội Bài Chòi" : "Chơi với bạn bè"}</h2>
       {screen === "choose" ? (
         <>
-          <p>Chọn cách trải nghiệm. Chơi một mình không cần đăng nhập.</p>
+          <p className="mode-intro">Chọn cách vào hội.</p>
           <div className="mode-cards">
             <button
               onClick={() => {
@@ -451,12 +451,12 @@ function Gateway({
                 setScreen("tutorial");
               }}
             >
-              <span className="mode-icon">◈</span>
-              <strong>CHƠI NGAY</strong>
+              <UserRound className="mode-icon" size={26} aria-hidden="true"/>
+              <strong>Chơi ngay</strong>
               <span>
-                Khám phá hội, nghe hô thai và thử tài. Không cần đăng nhập.
+                Khám phá hội, không cần đăng nhập.
               </span>
-              <b>Vào hội →</b>
+              
             </button>
             <button
               onClick={() => {
@@ -467,12 +467,12 @@ function Gateway({
                 setScreen("tutorial");
               }}
             >
-              <span className="mode-icon">♧</span>
-              <strong>CHƠI VỚI BẠN BÈ</strong>
+              <Users className="mode-icon" size={26} aria-hidden="true"/>
+              <strong>Chơi với bạn bè</strong>
               <span>
-                Tạo phòng riêng hoặc tham gia bằng link mời. Cùng vui một hội.
+                Tạo phòng hoặc tham gia bằng link mời.
               </span>
-              <b>Kết nối bạn bè →</b>
+              
             </button>
           </div>
         </>
