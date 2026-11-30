@@ -1,3 +1,4 @@
+import audioTiming from '../../data/chantAudioTiming.json' with { type: 'json' };
 import handImages from '../../data/playerHandImages.json' with { type: 'json' };
 import {FESTIVAL_REWARDS} from './FestivalRewards.ts';
 /** Introductory game loop. DEMO rules are not verified local festival rules. */
@@ -12,7 +13,7 @@ export interface BaiChoiCard {
   handImageUrl?: string;
   audioUrl?: string;
   isDemo: boolean;
-  calls?: { text: string; audioUrl: string }[];
+  calls?: { text: string; audioUrl: string; audioId?:string; audioRevision?:number; duration?:number }[];
 }
 export const BAI_CHOI_DECK: BaiChoiCard[] = Array.from({ length: 12 }, (_, i) => ({
   id: `demo-${i + 1}`, name: `DEMO ${String(i + 1).padStart(2,'0')}`, suit: 'DEMO',
@@ -27,7 +28,7 @@ export function deckFromResources(resources: GameResource[], mode: GameMode): Ba
   const ready = resources.filter(r => r.mode === mode && r.status === 'published');
   return ready.filter(r => r.kind === 'card' && r.file).flatMap(card => {
     const calls = ready.filter(r => r.kind === 'chant' && r.cardId === card.id && r.isDemo === card.isDemo && ready.some(a => a.id === r.audioId && a.kind === 'audio' && a.file && a.isDemo === card.isDemo))
-      .map(r => ({ text: r.text, audioUrl: `/api/game-resources/files/${r.audioId}` }));
+      .map(r => {const audio=ready.find(a=>a.id===r.audioId)!;const timing=(audioTiming as Record<string,{revision:number;duration:number}>)[audio.id];return { text:r.text,audioUrl:`/api/game-resources/files/${r.audioId}`,audioId:audio.id,audioRevision:audio.revision,duration:timing && timing.revision===audio.revision?timing.duration:undefined };});
     return calls.length ? [{ id: card.id, name: card.title, suit: card.isDemo ? 'DEMO' : 'Tư liệu đã xuất bản', verse: calls[0].text, meaning: card.text, imageUrl: `/api/game-resources/files/${card.id}`, handImageUrl: handImage(card.id), isDemo: card.isDemo, calls }] : [];
   });
 }

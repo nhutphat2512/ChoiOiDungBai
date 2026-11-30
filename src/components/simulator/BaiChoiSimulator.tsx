@@ -1,3 +1,5 @@
+import { safeSeatExit } from "./seatExit.ts";
+import { fullscreenRoot } from "./fullscreenRoot.ts";
 import { useGamePanel, PanelSurface, useActiveGamePanel } from "../../multiplayer/GamePanels.tsx";
 import { Menu, X } from "lucide-react";
 import { Tutorial } from "../../experience/Tutorial.tsx";
@@ -88,6 +90,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
   );
   const onlineRef = useRef(online);
   onlineRef.current = online;
+  const [captionAvailable, setCaptionAvailable] = useState(false);
   const [captionEnabled, setCaptionEnabled] = useState(true);
   const [captionSize, setCaptionSize] = useState<"small" | "medium" | "large">(
     "medium",
@@ -1073,10 +1076,13 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
     const nextState = !isFullscreen;
     setIsFullscreen(nextState);
     if (nextState) {
-      if (containerRef.current?.requestFullscreen) {
-        containerRef.current.requestFullscreen().catch(() => {});
+      if (containerRef.current) {
+        const root=fullscreenRoot(containerRef.current);
+        root.dataset.expanded="true";
+        root.requestFullscreen?.().catch(() => {});
       }
     } else {
+      if(containerRef.current)fullscreenRoot(containerRef.current).dataset.expanded="false";
       if (document.fullscreenElement) {
         document.exitFullscreen().catch(() => {});
       }
@@ -1091,7 +1097,9 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
     }
 
     const handleFullscreenChange = () => {
-      const isNative = Boolean(document.fullscreenElement);
+      const root=containerRef.current?fullscreenRoot(containerRef.current):null;
+      const isNative = document.fullscreenElement === root;
+      if(!isNative&&root)root.dataset.expanded="false";
       if (!isNative && isFullscreen) {
         setIsFullscreen(false);
       }
@@ -1099,6 +1107,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isFullscreen) {
+        if(containerRef.current)fullscreenRoot(containerRef.current).dataset.expanded="false";
         setIsFullscreen(false);
         if (document.fullscreenElement) {
           document.exitFullscreen().catch(() => {});
@@ -1234,9 +1243,16 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
   const handleToggleSit = useCallback(() => {
     const player = playerRef.current;
     if (!player || blockedInput.current) return;
+    if(onlineRef.current && onlineRef.current.view.game.status!=="lobby")return;
 
     if (player.isSitting) {
+      const anchor=player.position.clone(),yaw=player.group.rotation.y;
       player.toggleSitting();
+      const world=worldRef.current;
+      if(world?.isColliding(player.position,undefined,player.group)){
+        const exit=safeSeatExit(anchor,yaw,p=>world.isColliding(p,undefined,player.group),(x,z)=>world.getGroundHeight(x,z));
+        if(exit)player.resetPosition(exit,yaw);
+      }
       audioManagerRef.current?.playBambooBlock();
       return;
     }
@@ -1976,7 +1992,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
       data-playing={isGameActive}
       className={`baichoi-viewport relative select-none overflow-hidden font-sans transition-all duration-300 ${
         isFullscreen
-          ? "fixed inset-0 z-50 w-full h-[100dvh] bg-black"
+          ? "relative w-full h-[100dvh] bg-black"
           : "relative w-full h-[min(760px,88dvh)] rounded-3xl bg-neutral-950 border border-[#1b3829] shadow-2xl"
       }`}
       onContextMenu={(e) => e.preventDefault()}
@@ -2044,6 +2060,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
           {toolsOpen ? <X size={20}/> : <Menu size={20}/>}
         </button>
         {toolsOpen && <PanelSurface className="game-tools" label="Menu trò chơi">
+          {online?.leaveRoom && <button onClick={online.leaveRoom}>Rời phòng</button>}
           {onExit && <button onClick={onExit}>Rời trải nghiệm</button>}
           <button
             onClick={() => {
@@ -2056,12 +2073,13 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
           <label>
             <input
               type="checkbox"
-              checked={captionEnabled}
+              disabled={!captionAvailable}
+              checked={captionAvailable && captionEnabled}
               onChange={(e) => setCaptionEnabled(e.target.checked)}
             />{" "}
-            Phụ đề
+            {captionAvailable?"Phụ đề":"Phụ đề — Đang triển khai"}
           </label>
-          <label>
+          {captionAvailable && <label>
             Cỡ chữ
             <select
               value={captionSize}
@@ -2073,7 +2091,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
               <option value="medium">Vừa</option>
               <option value="large">Lớn</option>
             </select>
-          </label>
+          </label>}
           <button
             onClick={() =>
               settingsMgr.updateSetting(
@@ -2265,6 +2283,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
       )}
       <CaptionOverlay
         playback={captionPlayback}
+        onAvailability={setCaptionAvailable}
         enabled={captionEnabled}
         size={captionSize}
       />

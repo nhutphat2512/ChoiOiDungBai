@@ -1,3 +1,4 @@
+import {safeSeatExit} from './seatExit.ts';
 import {getPhotobooth,isAtPhotobooth} from './photobooth.ts';
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -143,5 +144,14 @@ test('covered bridge can be crossed in both directions without jumping',()=>{
   const p=new PlayerController();p.setFirstPersonMode(firstPerson);const x=direction<0?-32.9:-51.1;p.resetPosition(new THREE.Vector3(x,0,2));
   for(let i=0;i<Math.ceil(8/dt);i++)p.update(dt,{...input,right:direction>0,left:direction<0,sprint,jump:false},new THREE.PerspectiveCamera(),v=>w.isColliding(v),(a,b)=>w.getGroundHeight(a,b),false);
   assert.ok(direction<0?p.position.x<-51.1:p.position.x>-32.9,`blocked ${direction} ${dt} ${firstPerson} ${sprint}: ${p.position.toArray()}`);
+ }
+});
+
+test('safe standing exits avoid hut floors and railings in both maps without changing geometry',()=>{
+ for(const mode of ['hoi_an','binh_dinh'] as const){
+  const world=new HoiAnWorld(new THREE.Scene(),mode);
+  const seat=world.interactiveSpots.find(s=>s.type==='seat'&&s.position.y>1)!;
+  const exit=safeSeatExit(seat.position,Number(seat.data?.rotY||0),p=>world.isColliding(p),(x,z)=>world.getGroundHeight(x,z));
+  assert.ok(exit);assert.ok(exit.y<.3);assert.equal(world.isColliding(exit),false);assert.ok(exit.distanceTo(seat.position)>1.5);
  }
 });

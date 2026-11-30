@@ -34,3 +34,25 @@ test('continuous 48-second opening plus Hương never completes at the former 15
  for(const time of [15,15.3,30,47.9]){media.currentTime=time;media.ontimeupdate();assert.equal(completed,0);assert.equal(media.currentTime,time,'no seeking/trimming');}
  media.onended();media.onended();assert.equal(completed,1);manager.pauseLiveChant();
 });
+
+test('synchronized media checks decoded duration, autoplay and starts at current authoritative offset',async()=>{
+ const manager=new SimulatorAudioManager();let blocked=false;
+ const media:any={src:'',duration:10,currentTime:0,readyState:4,muted:false,load(){},pause(){},play:async()=>{if(blocked)throw Object.assign(Error('denied'),{name:'NotAllowedError'});}};
+ (manager as any).liveAudio=media;(manager as any).audioCache={prepare:async()=>true,source:()=>'/cached.mp3',setActive(){}};(manager as any).initContext=()=>{};
+ assert.equal(await manager.prepareSynchronizedCall('/audio',99),false);
+ blocked=true;assert.equal(await manager.prepareSynchronizedCall('/audio',10),false);assert.equal(manager.needsGesture,true);
+ blocked=false;assert.equal(await manager.prepareSynchronizedCall('/audio',10),true);assert.equal(media.currentTime,0);assert.equal(media.muted,false);
+ assert.equal(await manager.playPublishedCall('/audio',undefined,undefined,()=>2.5),true);assert.equal(media.currentTime,2.5);
+ manager.pauseLiveChant();
+});
+
+test('initial seek waiting does not restart a synchronized call; sustained buffering does',async(t)=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const manager=new SimulatorAudioManager();let blocked=0;
+ const media:any={src:'',currentTime:0,readyState:4,paused:false,pause(){this.paused=true;},play:async()=>{media.paused=false;}};
+ (manager as any).liveAudio=media;(manager as any).initContext=()=>{};
+ await manager.playPublishedCall('/timed',undefined,undefined,()=>0,()=>blocked++);
+ media.onwaiting();t.mock.timers.tick(350);assert.equal(blocked,0);
+ media.readyState=1;media.onwaiting();t.mock.timers.tick(349);assert.equal(blocked,0);t.mock.timers.tick(1);assert.equal(blocked,1);
+ media.onwaiting();manager.pauseLiveChant();t.mock.timers.tick(350);assert.equal(blocked,1,'stale buffering cannot restart another call');
+});

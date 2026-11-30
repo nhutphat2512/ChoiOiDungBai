@@ -76,7 +76,32 @@ export class SimulatorAudioManager {
   }
 
 
-  public async playPublishedCall(url?: string, onEnded?:(failed?:boolean)=>void, onProgress?:(remaining:number)=>void): Promise<boolean> {
+  /** Full-byte preload, decode readiness and autoplay check; no audible preview. */
+  public async prepareSynchronizedCall(url:string, duration:number):Promise<boolean> {
+    this.pauseLiveChant();const preparationEpoch=this.playbackEpoch;
+    if (!(await this.audioCache.prepare(url)) || !this.liveAudio || this.disposed || preparationEpoch!==this.playbackEpoch) return false;
+    const media=this.liveAudio;const source=this.audioCache.source(url);
+    if(media.src!==source){media.src=source;media.load();}
+    if(media.readyState<3) {
+      const ready=await new Promise<boolean>(resolve=>{
+        const done=(ok:boolean)=>{clearTimeout(timer);media.removeEventListener("canplay",yes);media.removeEventListener("error",no);resolve(ok);};
+        const yes=()=>done(true),no=()=>done(false),timer=setTimeout(()=>done(false),12000);
+        media.addEventListener("canplay",yes,{once:true});media.addEventListener("error",no,{once:true});
+      });
+      if(!ready || this.disposed || preparationEpoch!==this.playbackEpoch)return false;
+    }
+    if(!Number.isFinite(media.duration)||Math.abs(media.duration-duration)>.6)return false;
+    this.initContext();const muted=media.muted;
+    try {
+      media.muted=true;
+      const resume=this.ctx?.state==='suspended'?this.ctx.resume():Promise.resolve();
+      await Promise.all([resume,media.play()]);media.pause();media.currentTime=0;
+      if(this.disposed || this.ctx?.state==='suspended')return false;
+      this.gestureRequired=false;return true;
+    }catch{this.gestureRequired=true;return false;}
+    finally{if(preparationEpoch===this.playbackEpoch){media.pause();media.muted=muted;this.isLivePlaying=false;}}
+  }
+  public async playPublishedCall(url?: string, onEnded?:(failed?:boolean)=>void, onProgress?:(remaining:number)=>void, synchronizedOffset?:()=>number, onBlocked?:()=>void): Promise<boolean> {
     this.pauseLiveChant();
     const epoch=this.playbackEpoch;
     if (!url || !this.liveAudio) return false;
@@ -90,7 +115,9 @@ export class SimulatorAudioManager {
     this.liveAudio.onended = () => finish();
     this.liveAudio.onerror = () => {this.audioCache.invalidate(url);finish(true);};
     this.liveAudio.ontimeupdate=()=>{if(epoch!==this.playbackEpoch||!this.liveAudio)return;const remaining=this.liveAudio!.duration-this.liveAudio!.currentTime;if(Number.isFinite(remaining))onProgress?.(remaining);};
-    this.liveAudio.src = this.audioCache.source(url);
+    const source=this.audioCache.source(url);
+    if(!synchronizedOffset || this.liveAudio.src!==source)this.liveAudio.src=source;
+    if(synchronizedOffset){try{this.liveAudio.currentTime=Math.max(0,synchronizedOffset());}catch{return false;}}
     this.audioCache.setActive(this.liveAudio.src);
     this.initContext();
     // Tiny edge ramps suppress clicks without crossfading or shortening a verse.
@@ -102,11 +129,12 @@ export class SimulatorAudioManager {
       if(Number.isFinite(remaining)&&remaining>.03){gain.setValueAtTime(1,now+remaining-.012);gain.linearRampToValueAtTime(0,now+remaining);}
     };
     this.liveAudio.onplaying=envelope;
-    this.liveAudio.onwaiting=()=>{if(this.ctx&&this.clipEnvelope){this.clipEnvelope.gain.cancelScheduledValues(this.ctx.currentTime);this.clipEnvelope.gain.setValueAtTime(1,this.ctx.currentTime);}};
+    this.liveAudio.onwaiting=()=>{if(synchronizedOffset)setTimeout(()=>{if(epoch===this.playbackEpoch && this.liveAudio && !this.liveAudio.paused && this.liveAudio.readyState<3)onBlocked?.();},350);if(this.ctx&&this.clipEnvelope){this.clipEnvelope.gain.cancelScheduledValues(this.ctx.currentTime);this.clipEnvelope.gain.setValueAtTime(1,this.ctx.currentTime);}};
     try {
       await this.liveAudio.play();
       if(epoch!==this.playbackEpoch)return false;
       if(this.ctx?.state==='suspended'){this.liveAudio.pause();this.gestureRequired=true;return false;}
+      if(synchronizedOffset && Math.abs(this.liveAudio.currentTime-synchronizedOffset())>.1)this.seekLiveChant(synchronizedOffset());
       this.isLivePlaying=true;
       return true;
     } catch(error) { this.gestureRequired=(error as {name?:string})?.name==='NotAllowedError'; return false; }

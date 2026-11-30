@@ -1,3 +1,4 @@
+import { safeSeatExit } from "./seatExit.ts";
 import {addWorldExtensions} from './WorldExtensions.ts';
 import {getPhotobooth} from './photobooth.ts';
 import {OBB} from 'three/addons/math/OBB.js';
@@ -81,7 +82,16 @@ export class HoiAnWorld {
   private updateNeighbourhood:((time:number,player?:THREE.Vector3)=>void)|null=null;
   private hutRoofs:{roof:THREE.Object3D;center:THREE.Vector3}[]=[];
   private lastLanternTime=-10;
-  public updateSeatedView(_position:THREE.Vector3,_seated:boolean){for(const h of this.hutRoofs)h.roof.visible=true;}
+  public updateSeatedView(_position:THREE.Vector3,_seated:boolean){
+    for(const h of this.hutRoofs)h.roof.visible=true;
+    for(const npc of this.realisticCrowd){
+      if(npc.role==='seated'||npc.group.position.y>.3)continue;
+      const seat=this.interactiveSpots.find(s=>s.type==='seat'&&s.position.y>1&&Math.hypot(s.position.x-npc.group.position.x,s.position.z-npc.group.position.z)<1.15);
+      if(!seat)continue;
+      const exit=safeSeatExit(seat.position,Number(seat.data?.rotY||0),p=>this.isColliding(p,undefined,npc.group),(x,z)=>this.getGroundHeight(x,z));
+      if(exit){npc.group.position.copy(exit);npc.basePos.copy(exit);npc.targetPos.copy(exit);npc.pauseTimer=1;}
+    }
+  }
   public releaseFestivalLantern(position:THREE.Vector3,color=0xff7c9f){
     if(this.mode!=='hoi_an'||position.z<13||position.z>22||this.waterTime-this.lastLanternTime<1)return false;
     this.lastLanternTime=this.waterTime;this.spawnFloatingLanternAt(position.x,.09,Math.max(22,position.z+2),color);return true;
