@@ -56,3 +56,7 @@ Camera chỉ ẩn headGroup/neck của rig local ngay trước render; tóc/ph�
 - **CHƯA KIỂM CHỨNG** voice người thật/micro hai thiết bị qua LiveKit Cloud, realtime/latency production hoặc Supabase production. Chưa có credential Cloud được sử dụng; không deploy/thay env/SQL. Giữ tách bạch các mức PASS.
 
 QA local: `scripts/preview-multiplayer-local.ts` chỉ bind localhost, kho tạm; có thể truyền LIVEKIT_* của SFU localhost qua process env, không đọc .env production. Công cụ rtc-node chỉ cài bên ngoài source để chạy script QA, không thêm dependency của app/Vercel. Dùng SDK/transport thực nhưng không giả vờ đã kiểm tra lời nói qua microphone.
+
+## Hotfix gameplay/audio 30/11/2026
+
+Chi tiết nguyên nhân, protocol chuẩn bị → lịch server → actual ended/ACK → cửa sổ claim, timing manifest, HUD/fullscreen root, leave/seat và giới hạn QA tại [GAMEPLAY_HOTFIX_2026-11-30.md](GAMEPLAY_HOTFIX_2026-11-30.md). Tài liệu hotfix thay mô tả audio/ACK cũ nếu khác nhau; số đo LiveKit ở trên thuộc lần QA trước, không phải phép thử production trong đợt hotfix. Bản cuối có 194 tests; không nâng ASR nháp thành phụ đề công bố.
