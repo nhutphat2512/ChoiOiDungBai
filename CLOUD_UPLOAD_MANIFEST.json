@@ -22,6 +22,7 @@
     "server/socialExtractor.ts",
     "src/components/simulator/BaiChoiGameEngine.ts",
     "src/components/simulator/FestivalRewards.ts",
+    "src/data/chantAudioTiming.json",
     "src/data/playerHandImages.json",
     "src/experience/types.ts",
     "src/multiplayer/protocol.ts",
