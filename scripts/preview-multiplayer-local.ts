@@ -1,3 +1,5 @@
+import {installWebsiteUpdates} from '../server/websiteUpdates.ts';
+import {roleGrants} from '../src/utils/permissions.ts';
 /** Isolated QA server: localhost only, temporary documents, read-only source media.
  * No dotenv/CloudStore, no Supabase credentials or production writes. Optional local SFU only.
  * node --import tsx scripts/preview-multiplayer-local.ts
@@ -27,6 +29,7 @@ installMultiplayer(app, db, {
   secure: false,
   voiceAdmin: () => null,
 });
+installWebsiteUpdates(app,db,(q:any,_r,n)=>{q.admin={id:'local-qa-admin',username:'QA local',role:'admin',grants:roleGrants.admin};n();});
 installExperienceApi(
   app,
   db,
@@ -68,6 +71,9 @@ app.get("/api/game-resources/files/:id", (q, r) => {
     path.join(root, "data/game/files", path.basename(item.file.storedName)),
   );
 });
+// QA-only capture sink: actual WebGL pixels, local directory outside source, no production access.
+const captureDir=path.join(root,'..','CHOIOI_VISUAL_QA_20261130');
+app.post('/api/qa/capture/:name',express.raw({type:'image/png',limit:'25mb'}),(q,r)=>{if(!/^QA_(hoi_an|binh_dinh)_[A-Za-z0-9_-]+\.png$/.test(String(q.params.name))||!Buffer.isBuffer(q.body))return void r.sendStatus(400);fs.mkdirSync(captureDir,{recursive:true});fs.writeFileSync(path.join(captureDir,String(q.params.name)),q.body);r.json({saved:String(q.params.name)});});
 // QA-only media measurements; bounded RAM, no cookies/secrets recorded or production writes.
 const audioObservations:unknown[]=[];
 app.post("/api/qa/audio-observation",(q,r)=>{const p=q.body;if(typeof p?.origin==="string"&&typeof p?.room==="string"&&[p.start,p.mediaTime,p.duration].every(Number.isFinite)){audioObservations.push({origin:p.origin,room:p.room,start:p.start,mediaTime:p.mediaTime,duration:p.duration});if(audioObservations.length>128)audioObservations.shift();}r.json({ok:true});});
@@ -105,6 +111,8 @@ const vite = await createServer({
   appType: "custom",
 });
 app.use(vite.middlewares);
+app.get('/qa/updates',async(q,r)=>{r.type('html').send(await vite.transformIndexHtml(q.originalUrl,'<!doctype html><html lang="vi"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local CMS updates QA</title><body><h1>CMS QA · Kho tạm · Không ghi Production</h1><div id="root"></div><script type="module">import React from "react";import {createRoot} from "react-dom/client";import {WebsiteUpdatesPanel} from "/src/components/views/WebsiteUpdatesPanel.tsx";import {UpdateHistory} from "/src/experience/UpdateHistory.tsx";import {roleGrants} from "/src/utils/permissions.ts";import "/src/components/views/admin-cms.css";createRoot(document.getElementById("root")).render(React.createElement(WebsiteUpdatesPanel,{identity:{id:"local-qa-admin",role:"admin",grants:roleGrants.admin}}));</script></body></html>'));});
+app.get('/qa/scene',async(q,r)=>{r.type('html').send(await vite.transformIndexHtml(q.originalUrl,'<!doctype html><html lang="vi"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local scene review</title><body style="background:#102d25;color:#fff3d4;font-family:sans-serif"><div id="root"></div><script type="module" src="/scripts/scene-review.ts"></script></body></html>'));});
 app.get("*", async (q, r, next) => {
   try {
     r.type("html").send(
