@@ -94,6 +94,7 @@ export interface Member {
   ready: boolean;
   lastSeen: number;
   departed?: boolean;
+  standingPose?: Pose;
   poseAt?: number;
   pose: Pose;
 }
@@ -107,15 +108,22 @@ export interface OnlineGame {
     { ids: string[]; matched: string[]; plaque?: FestivalPlaque }
   >;
   call: null | {
+    id?: string;
+    audioId?: string;
+    audioRevision?: number;
+    duration?: number;
+    ready?: string[];
+    blocked?: string[];
     card: BaiChoiCard;
     startedAt: number;
     acks: string[];
     claims: string[];
-    phase: "chant" | "claim" | "resolved";
+    phase: "preparing" | "chant" | "claim" | "resolved";
     claimUntil: number;
   };
   winners: string[];
   rewarded: boolean;
+  announced?: string[];
 }
 export interface RoomState {
   id: string;

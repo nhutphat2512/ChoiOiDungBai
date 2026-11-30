@@ -1,3 +1,4 @@
+import { OnlineGameHud } from "./OnlineGameHud.tsx";
 import { GamePanels, useGamePanel, PanelSurface, useActiveGamePanel } from "./GamePanels.tsx";
 import { Users, Mic, MicOff, Volume2, VolumeX, X, Copy, Share2, Bot, UserRound, Check } from "lucide-react";
 import { AvatarCustomizer } from "./AvatarCustomizer.tsx";
@@ -154,7 +155,7 @@ function Gateway({
         "choioi-avatar-v1",
         JSON.stringify({ name: displayName, avatar }),
       );
-    } catch {}
+    } catch {setError("Đã ngắt kết nối trên máy này; chưa xác nhận cập nhật phòng. Slot sẽ hết hạn theo thời gian giữ chỗ.");}
     client.current?.stop();
     setView(v);
     if (create)
@@ -194,7 +195,7 @@ function Gateway({
       await client.current?.action(type, extra);
     });
   }
-  async function leave() {
+  async function leave(destination: "choose"|"room" = "choose") {
     try {
       await client.current?.action("leave");
     } catch {}
@@ -208,7 +209,7 @@ function Gateway({
     createRequestId.current = crypto.randomUUID();
     setInfo(null);
     window.history.replaceState(null, "", "/");
-    setScreen("choose");
+    setScreen(destination);
   }
   if (screen === "tutorial")
     return (
@@ -273,8 +274,8 @@ function Gateway({
       hand = game.hands[view.selfId],
       link = window.location.origin + "/room/" + view.id;
     return (
-      <div className="mp-world">
-        {render({ view, client: client.current }, avatar)}
+      <div className="mp-world" data-game-root>
+        {render({ view, client: client.current, leaveRoom:()=>{if(!host||window.confirm("Rời phòng? Quyền chủ phòng sẽ chuyển cho người còn lại."))void leave("room");} }, avatar, ()=>{if(window.confirm("Rời trải nghiệm và ngắt kết nối phòng?"))void leave();})}
         <div className="mp-quick" aria-label="Công cụ multiplayer">
           <button data-panel-trigger aria-label="Người chơi" aria-expanded={roomOpen} onClick={()=>setRoomOpen(v=>!v)}><Users size={19}/><span>{view.members.filter(m=>!m.bot).length}</span></button>
           <button aria-label={voiceState.connected ? (voiceState.mic ? "Tắt micro" : "Bật micro") : "Kết nối voice"} aria-pressed={voiceState.mic} onClick={()=>void (voiceState.connected?voice.current?.setMic(!voiceState.mic):voice.current?.connect())}>{voiceState.mic?<Mic size={19}/>:<MicOff size={19}/>}</button>
@@ -431,36 +432,8 @@ function Gateway({
           </section>
         </PanelSurface>}
         {!activePanel && (error || voiceState.error) && <p role="status" className="mp-alert">{error || voiceState.error}</p>}
-        {!roomOpen && game.status !== "lobby" && <div className="mp-round-actions">
-          {host && game.status==="playing" && (!game.call || game.call.phase==="resolved") && <button onClick={()=>void action("next")}>Hô lượt tiếp</button>}
-          {game.call?.phase==="claim" && <button disabled={!hand?.ids.includes(game.call.card.id)||game.call.claims.includes(view.selfId)} onClick={()=>void action("claim")}>Báo trúng</button>}
-          {game.call?.phase==="chant" && <button onClick={()=>void run(async()=>{await client.current?.retryAudio?.();})}>Nghe hô thai</button>}
-          {host && game.status==="finished" && <><button onClick={()=>void action("reward")}>Trao thưởng</button><button onClick={()=>void action("again")}>Ván mới</button></>}
-        </div>}
-        {hand && (
-          <section className="mp-hand" aria-label="Thẻ của bạn">
-            {hand.plaque && (
-              <img alt={hand.plaque.name} src={hand.plaque.imageUrl} />
-            )}
-            <div>
-              {hand.ids.map((id) => {
-                const c = view.cards.find((c) => c.id === id);
-                return (
-                  <span key={id} data-matched={hand.matched.includes(id)}>
-                    {c?.imageUrl && <img alt="" src={c.imageUrl} />} {c?.name}{" "}
-                    {hand.matched.includes(id) ? "⚑" : ""}
-                  </span>
-                );
-              })}
-            </div>
-            <strong>
-              {hand.matched.length}/3 cờ · Quân vừa gọi:{" "}
-              {game.call?.phase === "chant"
-                ? "Đang hô…"
-                : game.call?.card.name || "Chưa có"}
-            </strong>
-          </section>
-        )}
+        <OnlineGameHud online={{view,client:client.current}} busy={busy} action={action}/>
+
       </div>
     );
   }

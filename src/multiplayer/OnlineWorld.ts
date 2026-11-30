@@ -1,3 +1,4 @@
+import { ChantSynchronizer } from "./ChantSynchronizer.ts";
 import * as THREE from "three";
 import { ConceptPlayerRig } from "../components/simulator/ConceptPlayerRig.ts";
 import type { PlayerController } from "../components/simulator/PlayerController.ts";
@@ -21,6 +22,7 @@ export class OnlineWorld {
     string,
     { rig: ConceptPlayerRig; label: THREE.Sprite; time: number; name: string }
   >();
+  private readonly chant = new ChantSynchronizer(() => this.audio());
   private callKey = "";
   private selfHandKey = "";
   private festivalPhase = "";
@@ -54,13 +56,6 @@ export class OnlineWorld {
     return sprite;
   }
   update(dt: number, online: OnlineSession) {
-    online.client.retryAudio = async () => {
-      const manager = this.audio();
-      if (!manager || !(await manager.retryPublishedCall()))
-        throw Error(
-          "Chưa phát được audio. Bấm lại để cho phép trình duyệt phát tiếng.",
-        );
-    };
     const view = online.view,
       game = view.game;
     const phase =
@@ -90,7 +85,7 @@ export class OnlineWorld {
     for (const member of view.members) {
       if (member.departed) continue;
       if (member.id === view.selfId) {
-        if (game.status !== "lobby") {
+        if (game.status !== "lobby" && member.pose.action === "sit") {
           const target = new THREE.Vector3(
             member.pose.x,
             member.pose.y,
@@ -112,7 +107,7 @@ export class OnlineWorld {
                 }),
               );
           }
-        } else if (this.player.isSitting) this.player.toggleSitting();
+        } else if (this.player.isSitting) {this.player.toggleSitting();this.player.resetPosition(new THREE.Vector3(member.pose.x,member.pose.y,member.pose.z),member.pose.yaw);}
         continue;
       }
       let item = this.rigs.get(member.id);
@@ -156,7 +151,7 @@ export class OnlineWorld {
         !member.bot &&
         Date.now() - (member.lastSeen + (Date.now() - view.serverNow)) > 2500;
       const action =
-        game.status !== "lobby" ? "sit" : !live && stale ? "idle" : p.action;
+        game.status !== "lobby" && p.action==="sit" ? "sit_floor" : !live && stale ? "idle" : p.action;
       rig.applyPose(action, item.time, p.action !== "jump");
       const hand = game.hands[member.id];
       if (hand?.plaque && !rig.group.getObjectByName("held-festival-plaque"))
@@ -203,34 +198,9 @@ export class OnlineWorld {
                   ? "walk"
                   : "idle",
       });
-    const call = game.call,
-      key = call ? `${game.round}:${call.startedAt}` : "";
-    if (call && key !== this.callKey) {
-      this.callKey = key;
-      this.world.beginStageCall(call.card.imageUrl);
-      if (this.pending) clearTimeout(this.pending);
-      if (call.phase !== "chant") return;
-      const delay = Math.max(0, call.startedAt - view.serverNow);
-      this.pending = setTimeout(() => {
-        if (this.stopped) return;
-        const manager = this.audio();
-        if (!manager) return;
-        void manager
-          .playPublishedCall(call.card.audioUrl, (failed) => {
-            if (!failed && !this.stopped)
-              void online.client.action("ack").catch(() => {});
-          })
-          .then((played) => {
-            if (played) {
-              const elapsed = Math.max(
-                0,
-                (online.client.view.serverNow - call.startedAt) / 1000,
-              );
-              if (elapsed > 1) manager.seekLiveChant(elapsed);
-            }
-          });
-      }, delay);
-    }
+    const call = game.call;
+    if(call?.id && call.id!==this.callKey){this.callKey=call.id;this.world.beginStageCall(call.card.imageUrl);}
+    this.chant.update(online);
     const reward = game.rewarded
       ? `${game.round}:${game.winners.join(",")}`
       : "";
@@ -246,6 +216,7 @@ export class OnlineWorld {
   }
   dispose() {
     this.stopped = true;
+    this.chant.dispose();
     if (this.pending) clearTimeout(this.pending);
     for (const item of this.rigs.values()) {
       item.rig.group.removeFromParent();

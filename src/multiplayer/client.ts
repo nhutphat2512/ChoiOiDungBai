@@ -5,6 +5,7 @@ export async function multiplayerRequest(
   method = "GET",
   body?: unknown,
 ) {
+  const sent = performance.now();
   const r = await fetch("/api/multiplayer/" + path, {
     method,
     credentials: "same-origin",
@@ -17,12 +18,19 @@ export async function multiplayerRequest(
     throw Object.assign(Error(data.message || "Không kết nối được phòng."), {
       status: r.status,
     });
+  Object.defineProperty(data,"__timing",{value:{sent,received:performance.now()},enumerable:false});
   return data;
 }
 export class RoomClient {
   view: RoomView;
   retryAudio?: () => Promise<void>;
   readonly motion: MotionTransport;
+  audioStatus = "";
+  private clockAt = performance.now();
+  private clockValue = 0;
+  private bestRtt = Infinity;
+  serverTime(){return this.clockValue + performance.now()-this.clockAt;}
+  private syncClock(v:RoomView){const t=(v as any).__timing;const now=performance.now(),rtt=t?t.received-t.sent:0;if(this.clockValue===0 || rtt<=this.bestRtt*1.5 || now-this.clockAt>30000){this.bestRtt=Math.min(this.bestRtt,rtt);this.clockValue=v.serverNow+rtt/2;this.clockAt=t?.received||now;}}
   private timer: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
   private waiting = false;
@@ -36,11 +44,13 @@ export class RoomClient {
     private onClosed: () => void = () => {},
   ) {
     this.view = view;
+    this.syncClock(view);
     this.motion = new MotionTransport(() => this.view, () => multiplayerRequest("rooms/"+this.view.id+"/realtime-token", "POST", {}));
     this.poll();
   }
   private accept(v: RoomView) {
     if (!this.stopped && v.revision >= this.view.revision) {
+      this.syncClock(v);
       this.view = { ...v, cards: v.cards.length ? v.cards : this.view.cards };
       this.onUpdate(this.view);
     }
@@ -117,6 +127,7 @@ export class RoomClient {
 }
 export interface OnlineSession {
   view: RoomView;
+  leaveRoom?: () => void;
   retryAudio?: () => Promise<void>;
   client: RoomClient;
 }
