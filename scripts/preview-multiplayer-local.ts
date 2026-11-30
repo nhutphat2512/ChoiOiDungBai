@@ -68,6 +68,10 @@ app.get("/api/game-resources/files/:id", (q, r) => {
     path.join(root, "data/game/files", path.basename(item.file.storedName)),
   );
 });
+// QA-only media measurements; bounded RAM, no cookies/secrets recorded or production writes.
+const audioObservations:unknown[]=[];
+app.post("/api/qa/audio-observation",(q,r)=>{const p=q.body;if(typeof p?.origin==="string"&&typeof p?.room==="string"&&[p.start,p.mediaTime,p.duration].every(Number.isFinite)){audioObservations.push({origin:p.origin,room:p.room,start:p.start,mediaTime:p.mediaTime,duration:p.duration});if(audioObservations.length>128)audioObservations.shift();}r.json({ok:true});});
+app.get("/api/qa/audio-observations",(_q,r)=>r.json(audioObservations));
 app.use("/api", (_q, r) =>
   r.status(404).json({ message: "QA route unavailable" }),
 );
@@ -106,7 +110,7 @@ app.get("*", async (q, r, next) => {
     r.type("html").send(
       await vite.transformIndexHtml(
         q.originalUrl,
-        `<!doctype html><html lang="vi"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LOCAL QA · Bài Chòi</title><body style="margin:0;background:#071d16;padding:16px"><p style="color:#e4cc81">LOCAL QA · Kho tạm · Không ghi Production</p><div id="root"></div><script type="module">import React from 'react';import {createRoot} from 'react-dom/client';import {AppProvider} from '/src/context/AppContext.tsx';import {BaiChoiSimulator} from '/src/components/simulator/BaiChoiSimulator.tsx';import '/src/index.css';import '/src/experience/experience.css';createRoot(document.getElementById('root')).render(React.createElement(AppProvider,null,React.createElement(BaiChoiSimulator)));</script></body></html>`,
+        `<!doctype html><html lang="vi"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LOCAL QA · Bài Chòi</title><body style="margin:0;background:#071d16;padding:16px"><p style="color:#e4cc81">LOCAL QA · Kho tạm · Không ghi Production</p><div id="root"></div><script type="module">import '/scripts/qa-audio-monitor.ts';import React from 'react';import {createRoot} from 'react-dom/client';import {AppProvider} from '/src/context/AppContext.tsx';import {BaiChoiSimulator} from '/src/components/simulator/BaiChoiSimulator.tsx';import '/src/index.css';import '/src/experience/experience.css';createRoot(document.getElementById('root')).render(React.createElement(AppProvider,null,React.createElement(BaiChoiSimulator)));</script></body></html>`,
       ),
     );
   } catch (e) {

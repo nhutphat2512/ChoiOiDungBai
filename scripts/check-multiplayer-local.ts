@@ -44,9 +44,12 @@ try {
   for (let i = 0; i < 12 && v.game.status === "playing"; i++) {
     v = await one("rooms/" + id + "/action", { type: "next" });
     if (v.game.status === "finished") break;
-    await new Promise((r) => setTimeout(r, 2200));
+    const callId=v.game.call.id;
+    for(const c of [one,two])await c("rooms/"+id+"/action",{type:"audio-ready",callId});
+    v=await one("rooms/"+id);
+    await new Promise(r=>setTimeout(r,Math.max(0,v.game.call.startedAt+v.game.call.duration*1000-v.serverNow)+250));
     for (const c of [one, two])
-      await c("rooms/" + id + "/action", { type: "ack" });
+      await c("rooms/" + id + "/action", { type: "ack", callId });
     v = await one("rooms/" + id);
     const state = await two("rooms/" + id);
     assert.equal(state.game.call.card.id, v.game.call.card.id);
