@@ -39,6 +39,7 @@ test("all existing CMS modules remain navigable, with labelled icon-only collaps
   assert.deepEqual(
     items.map((i) => i.id).sort(),
     [
+      "updates",
       "subtitles",
       "analytics",
       "users",

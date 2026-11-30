@@ -9,5 +9,5 @@ test('three named cards, flags and claim controls always render; backend phase g
 test('fullscreen selects common game root containing sibling HUD, without invoking game reset',()=>{
  const root={} as HTMLElement,child={closest:(selector:string)=>{assert.equal(selector,'[data-game-root]');return root;}} as HTMLElement;
  assert.equal(fullscreenRoot(child),root);const solo={closest:()=>null} as any;assert.equal(fullscreenRoot(solo),solo);
- const source=fs.readFileSync(new URL('../components/simulator/BaiChoiSimulator.tsx',import.meta.url),'utf8');assert.match(source,/fullscreenRoot\(containerRef.current\)/);assert.match(source,/disabled=\{!captionAvailable\}/);assert.match(source,/Phụ đề — Đang triển khai/);
+ const source=fs.readFileSync(new URL('../components/simulator/BaiChoiSimulator.tsx',import.meta.url),'utf8');assert.match(source,/fullscreenRoot\(containerRef.current\)/);assert.match(source,/button disabled className="game-subtitles-pending"/);assert.match(source,/Đang triển khai/);assert.doesNotMatch(source,/disabled=\{!captionAvailable\}/);
 });

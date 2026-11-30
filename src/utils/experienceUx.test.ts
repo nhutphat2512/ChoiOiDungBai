@@ -17,9 +17,10 @@ test("mode chooser renders two actionable experience cards and invitation enters
     const html = renderToStaticMarkup(
       React.createElement(ExperienceGateway, { render: () => null }),
     );
-    assert.match(html, /CHƠI NGAY/);
-    assert.match(html, /CHƠI VỚI BẠN BÈ/);
+    assert.match(html, /Chơi ngay/);
+    assert.match(html, /Chơi với bạn bè/);
     assert.match(html, /mode-cards/);
+    assert.match(html,/lucide-user-round/);assert.match(html,/lucide-users/);assert.doesNotMatch(html,/◈|♧/);
     (globalThis as any).window = {
       location: { pathname: "/room/abcdefghijkl" },
     };
@@ -91,4 +92,11 @@ test("caption controls live in the menu and public statistics UI is absent", () 
   assert.match(game, /setCaptionSize/);
   assert.match(game, /getPhotobooth/);
   assert.doesNotMatch(game, /<Tutorial[^>]*autoStart=\{/);
+});
+
+test('start modal keeps concise copy and original start handler; menus hide seat and exploration launchers while active',()=>{
+ const simulator=source('components/simulator/BaiChoiSimulator.tsx'),hud=source('components/simulator/FestivalHUD.tsx');
+ const enroll=simulator.slice(simulator.indexOf('{enrolling && ('),simulator.indexOf('<div className="game-toolbar"'));
+ assert.match(enroll,/Nhận 3 quân bài và bắt đầu trải nghiệm/);assert.match(enroll,/onClick=\{startRandomGame\}/);assert.match(enroll,/disabled=\{!resourcesReady\}/);assert.doesNotMatch(enroll,/resourceNotice|quy trình thử nghiệm|Tự xếp chỗ/);
+ assert.match(simulator,/hideSeatAction=\{!!activeGamePanel\}/);assert.match(hud,/!hideSeatAction&&/);assert.match(simulator,/!showModeChooser && !activeGamePanel/);assert.match(simulator,/isFullscreen && !activeGamePanel/);
 });
