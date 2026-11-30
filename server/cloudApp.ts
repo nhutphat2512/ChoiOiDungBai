@@ -1,3 +1,4 @@
+import {installWebsiteUpdates} from './websiteUpdates.ts';
 import {installExperienceApi} from './experienceApi.ts';
 import {installMultiplayer} from './multiplayer.ts';
 import {installSiteOperations} from './siteOperations.ts';
@@ -12,6 +13,7 @@ export function createCloudApp(db:CloudStore){
  const wrap=(fn:any)=>(req:any,res:any,next:any)=>Promise.resolve(fn(req,res,next)).catch(next);
  const accounts=installCloudAdminAuth(app,db),auth=accounts.requireAdmin;
  installSiteOperations(app,db,auth,accounts.authenticated);
+ installWebsiteUpdates(app,db,auth);
  installExperienceApi(app,db,auth,{cleanup:()=>db.request('/rest/v1/rpc/cleanup_experience_analytics',{method:'POST',body:'{}'})});
  installMultiplayer(app,db,{enabled:process.env.MULTIPLAYER_ENABLED==='true',cleanup:()=>db.request('/rest/v1/rpc/cleanup_multiplayer_documents',{method:'POST',body:'{}'})});
  app.get('/api/health',(_q,r)=>r.json({success:true,storage:'supabase'}));
