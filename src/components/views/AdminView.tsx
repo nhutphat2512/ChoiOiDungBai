@@ -1,3 +1,4 @@
+import {WebsiteUpdatesPanel} from './WebsiteUpdatesPanel.tsx';
 import { SubtitlesPanel } from "./SubtitlesPanel.tsx";
 import { ExperienceAnalytics } from "./ExperienceAnalytics.tsx";
 import { AccessManagement } from "./AccessManagement.tsx";
@@ -22,6 +23,7 @@ interface AdminViewProps {
 }
 
 type AdminTab =
+  | "updates"
   | "subtitles"
   | "analytics"
   | "users"
@@ -780,6 +782,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
     count?: number;
     group: string;
   }> = [
+    {id:"updates",label:"Quản lý cập nhật",short:"CN",group:"NỘI DUNG WEBSITE"},
     {
       id: "subtitles",
       label: "Phụ đề câu thai",
@@ -903,6 +906,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
   ];
 
   const navOrder = [
+    "updates",
     "overview",
     "analytics",
     "subtitles",
@@ -957,6 +961,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
             <SubtitlesPanel identity={access.identity} />
           )}
           {activeTab === "analytics" && <ExperienceAnalytics />}
+          {activeTab === "updates" && <WebsiteUpdatesPanel identity={access.identity}/>}
           <fieldset
             className="cms-permission-scope"
             disabled={

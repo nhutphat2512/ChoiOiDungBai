@@ -1,3 +1,4 @@
+import {UpdateHistory} from '../../experience/UpdateHistory.tsx';
 import React from 'react';
 import { useApp } from '../../context/AppContext.tsx';
 import { OFFICIAL_LINKS } from '../../data/initialData.ts';
@@ -32,6 +33,7 @@ export const AboutView: React.FC<AboutViewProps> = ({ onOpenLightbox }) => {
         </p>
       </section>
 
+      <UpdateHistory compact/>
       {/* EDITORIAL CHAPTER 1: BÀI CHÒI LÀ GÌ & GIÁ TRỊ VĂN HÓA */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
         <div className="lg:col-span-7 space-y-5 text-[#3A2D23] leading-relaxed text-sm sm:text-base">
