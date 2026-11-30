@@ -1,3 +1,4 @@
+import {applyFloorLegs} from './floorSeating.ts';
 import * as THREE from "three";
 import { HumanoidRig, type HumanoidAction } from "./HumanoidRig.ts";
 
@@ -145,6 +146,7 @@ export class ConceptPlayerRig extends HumanoidRig {
     this.chest.material = shirt;
     for (const child of this.pelvis.children)
       if (child instanceof THREE.Mesh) child.visible = false;
+    const seatContact=oval(this.pelvis,pants,0,-.04,0,.145,.10,.125);seatContact.name='seated-pelvis-contact';seatContact.visible=false;
     for (const arm of [this.leftUpperArm, this.rightUpperArm]) {
       clearMeshes(arm);
       mesh(
@@ -207,7 +209,9 @@ export class ConceptPlayerRig extends HumanoidRig {
         ),
         style.shorts ? skin : pants,
       );
-      oval(leg, shoe, 0, -0.405, 0.035, 0.073, 0.054, 0.115);
+      const knee=oval(leg,pants,0,0,0,.07,.07,.07);knee.name='closed-knee-joint';
+      const cuff=mesh(leg,new THREE.CircleGeometry(.063,14),style.shorts?skin:pants,0,-.395,0);cuff.rotation.x=Math.PI/2;cuff.scale.y=.85;cuff.name='closed-trouser-cuff';
+      const sole=oval(leg, shoe, 0, -0.405, 0.035, 0.073, 0.054, 0.115);sole.name="concept-shoe";
     }
     this.neckMesh.material = skin;
     this.headGroup.clear();
@@ -437,6 +441,10 @@ export class ConceptPlayerRig extends HumanoidRig {
   }
   override applyPose(action: HumanoidAction, time: number, grounded = true) {
     super.applyPose(action, time, grounded);
+    const contact=this.pelvis.getObjectByName('seated-pelvis-contact');if(contact)contact.visible=action==='sit_floor';
+    if(action==='sit_floor')applyFloorLegs(this);
+    else for(const calf of [this.leftCalf,this.rightCalf]){const sole=calf.getObjectByName('concept-shoe');if(sole){sole.quaternion.identity();sole.position.set(0,-.405,.035);}}
+
     if (this.frontHem) {
       const seated = action === "sit_floor" || action === "sit";
       this.frontHem.rotation.x = seated ? -Math.PI / 2 : -0.04;

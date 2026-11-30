@@ -1,3 +1,4 @@
+import {UpdateHistory} from '../../experience/UpdateHistory.tsx';
 /**
  * SettingsModal.tsx
  * Driver World-inspired Complete Settings Modal for Hoi An Open World.
@@ -79,8 +80,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Card: Version & Update History */}
           <div className="pt-2 flex items-center justify-between">
             <div>
-              <div className="font-bold text-white text-base">Hội An 3.5.0 Pro</div>
-              <div className="text-xs text-[#8ca395]">Mỗi con phố một câu chuyện</div>
+              <div className="font-bold text-white text-base">Chòi Ơi Đúng Bài</div>
+              
             </div>
             <button
               onClick={() => setShowHistory(true)}
@@ -354,25 +355,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <h3 className="font-bold text-lg text-white">Lịch sử cập nhật</h3>
               <button onClick={() => setShowHistory(false)} className="text-gray-400 hover:text-white text-xs cursor-pointer">Đóng</button>
             </div>
-            <div className="space-y-3 text-xs max-h-72 overflow-y-auto">
-              <div className="p-3 bg-[#152a20] rounded-xl border border-[#214734]">
-                <div className="font-bold text-[#22c55e]">Phiên bản 3.5.0 Pro (Mới nhất)</div>
-                <p className="mt-1 text-gray-300">
-                  - Tái cấu trúc giao diện mở thế giới theo phong cách Driver World chuẩn mực.<br/>
-                  - Bổ sung hệ thống Nhiệm vụ 5 giai đoạn, Minimap định vị và Túi đồ (Backpack).<br/>
-                  - Menu cài đặt 15 mục hoạt động thực tế với đồng bộ âm thanh & chất lượng 3D.<br/>
-                  - Chế độ chụp ảnh Photo Mode cho phép tải ảnh kỷ niệm phố cổ về thiết bị.<br/>
-                  - Tối ưu 60 FPS mượt mà, khử hoàn toàn hiện tượng nhựa ảo của nhân vật.
-                </p>
-              </div>
-              <div className="p-3 bg-[#152a20] rounded-xl border border-[#214734]">
-                <div className="font-bold text-gray-300">Phiên bản 3.4.0</div>
-                <p className="mt-1 text-gray-400">
-                  - Tích hợp mô phỏng sân khấu Bài Chòi dân gian và file MP3 giọng hát 30 quân bài trực tiếp.<br/>
-                  - Âm thanh không gian 3D tương tác theo khoảng cách người chơi.
-                </p>
-              </div>
-            </div>
+            <div className="max-h-[65dvh] overflow-auto"><UpdateHistory/></div>
             <button
               onClick={() => setShowHistory(false)}
               className="w-full py-2.5 bg-[#22c55e] text-[#071d11] font-bold rounded-xl text-xs"

@@ -1,3 +1,5 @@
+import {buildFestivalDrum,buildDanNhi} from './CulturalInstruments.ts';
+import {attachFestivalFlag,createFestivalFlagResources} from './FestivalFlag.ts';
 import { safeSeatExit } from "./seatExit.ts";
 import {addWorldExtensions} from './WorldExtensions.ts';
 import {getPhotobooth} from './photobooth.ts';
@@ -1292,41 +1294,9 @@ export class HoiAnWorld {
       arenaGroup.add(pole);
     });
 
-    // Traditional Festival Drum (Trống Hội) & Bronze Gong Stand (Chiêng Đồng) on Stage
-    const drumStand = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 0.65), this.matDarkWood);
-    drumStand.position.set(-2.5, 0.88, 1.2);
-    arenaGroup.add(drumStand);
-    const drumBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.46, 0.46, 0.62, 16),
-      new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.48 })
-    );
-    drumBody.rotation.x = Math.PI / 2;
-    drumBody.name='festival-drum';
-    drumBody.position.set(-2.5, 1.28, 1.2);
-    arenaGroup.add(drumBody);
-    const drumHead = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.43, 0.43, 0.64, 16),
-      new THREE.MeshStandardMaterial({ color: 0xf4e3c1, roughness: 0.8 })
-    );
-    drumHead.rotation.x = Math.PI / 2;
-    drumHead.position.set(-2.5, 1.28, 1.2);
-    arenaGroup.add(drumHead);
-
-    // Bronze Gong Stand on Right of Stage
-    const gongFrame = new THREE.Mesh(new THREE.BoxGeometry(1.2, .1, 0.14), this.matDarkWood);
-    gongFrame.position.set(2.5, 2.05, 1.2);
-    arenaGroup.add(gongFrame);
-    for(const x of [1.96,3.04]){const post=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,1.45,8),this.matDarkWood);post.position.set(x,1.32,1.2);arenaGroup.add(post);}
-    const gongDisc = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.48, 0.48, 0.06, 20),
-      new THREE.MeshStandardMaterial({ color: 0xd4a020, roughness: 0.24, metalness: 0.88 })
-    );
-    gongDisc.name='festival-gong';
-    gongDisc.rotation.x = Math.PI / 2;
-    gongDisc.position.set(2.5, 1.35, 1.26);
-    arenaGroup.add(gongDisc);
-    for(const x of [2.34,2.66]){const cord=new THREE.Mesh(new THREE.CylinderGeometry(.008,.008,.3,5),this.matDarkWood);cord.position.set(x,1.88,1.26);arenaGroup.add(cord);}
-    const boss=new THREE.Mesh(new THREE.SphereGeometry(.13,12,8),gongDisc.material);boss.scale.z=.45;boss.position.set(2.5,1.35,1.31);arenaGroup.add(boss);
+    // Instrument shapes and contexts are documented in BAI_CHOI_CULTURAL_ASSET_AUDIT.md.
+    const drum=buildFestivalDrum();drum.position.set(-2.5,.6,1.2);arenaGroup.add(drum);
+    const nhi=buildDanNhi();nhi.position.set(2.5,.6,1.2);arenaGroup.add(nhi);
 
     // Woven Reed Mats (Chiếu Cói) in Front of Stage for Spectators (like real photo 4.jpeg)
     const matTex = this.createCanvasTexture('reed_mat');
@@ -1339,18 +1309,14 @@ export class HoiAnWorld {
 
     this.scene.add(arenaGroup);
 
-    for(const [index,x] of [-2.5,2.5].entries()){
-      const rig=new ConceptNpcRig({gender:index?'female':'male',shirtHex:index?0x37695b:0x806344,outfitStyle:'ao_ba_ba',hairStyle:index?'low_bun':'short_part',prop:'none'},'musician');
-      rig.group.position.set(x,.6,-5.4);
-      rig.group.rotation.y=0;
-      this.scene.add(rig.group);
-      for(const arm of index?[rig.rightForearm]:[rig.leftForearm,rig.rightForearm]){
-        const stick=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.36,8),this.matWarmWood);
-        stick.rotation.x=Math.PI/2;stick.position.set(0,-.27,.12);arm.add(stick);
-        if(index){const pad=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),new THREE.MeshStandardMaterial({color:0x655747,roughness:.95}));pad.position.set(0,-.27,.3);arm.add(pad);}
-      }
-      this.realisticCrowd.push({rig,group:rig.group,basePos:rig.group.position.clone(),targetPos:rig.group.position.clone(),walkSpeed:0,animTime:index,yaw:0,name:index?'Người đánh chiêng':'Người đánh trống',role:'musician',idleAction:'idle',pauseTimer:0});
-    }
+    // A resting attendant behind the drum; no invented instrument performance motion.
+    const attendant=new ConceptNpcRig({gender:'male',shirtHex:0x806344,outfitStyle:'ao_ba_ba',prop:'none'},'musician');
+    attendant.group.position.set(-2.5,.6,-5.4);attendant.group.rotation.y=0;this.scene.add(attendant.group);
+    this.realisticCrowd.push({rig:attendant,group:attendant.group,basePos:attendant.group.position.clone(),targetPos:attendant.group.position.clone(),walkSpeed:0,animTime:0,yaw:0,name:'Nhạc công nghỉ bên trống',role:'musician',idleAction:'idle',pauseTimer:0});
+
+    const nhiAttendant=new ConceptNpcRig({gender:'female',shirtHex:0x37695b,prop:'none'},'musician');
+    nhiAttendant.group.position.set(2.5,.6,-5.4);this.scene.add(nhiAttendant.group);
+    this.realisticCrowd.push({rig:nhiAttendant,group:nhiAttendant.group,basePos:nhiAttendant.group.position.clone(),targetPos:nhiAttendant.group.position.clone(),walkSpeed:0,animTime:0,yaw:0,name:'Nhạc công nghỉ bên đàn nhị',role:'musician',idleAction:'idle',pauseTimer:0});
 
     // Articulated 3D Stage Performers: Anh Hiệu & Chị Hiệu (NO HATS, distinct outfits & props)
     const stagePerformers: Array<{
@@ -1437,8 +1403,11 @@ export class HoiAnWorld {
     ];
 
     hutLayouts.forEach(hut=>{hut.x*=1.2;hut.z*=1.2;});
+    const festivalFlags=createFestivalFlagResources();
     hutLayouts.forEach((hut) => {
       const hutObj = this.buildRealisticBambooHut();
+      hutObj.name="bamboo-hut";
+      attachFestivalFlag(hutObj,festivalFlags,this.matBamboo);
       hutObj.position.set(hut.x, 0, hut.z);
       this.hutRoofs.push({roof:hutObj.getObjectByName('hut-roof')!,center:hutObj.position.clone()});
       hutObj.rotation.y = hut.rotY;
@@ -1608,14 +1577,6 @@ export class HoiAnWorld {
     roof.position.set(0, 3.32, 0);
     roof.castShadow = true;
     roof.name='hut-roof';hutObj.add(roof);
-
-    // Red Chòi Pennant Hanging Sign at Front Eave
-    const pennant = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.52, 0.04),
-      new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.75 })
-    );
-    pennant.position.set(0.85, 2.45, 1.25);
-    hutObj.add(pennant);
 
     // Warm Hanging Lantern Inside Chòi
     this.addSilkLantern(hutObj, -1.08, 2.85, -.85, 0xff9900, 0.14);
@@ -2103,17 +2064,7 @@ export class HoiAnWorld {
       // Distant stationary spectators need less frequent pose updates.
       if(npc.role!=='performer' && npc.role!=='walker' && npc.group.position.distanceToSquared(playerPos)>625 && (this.crowdFrame+i)%3!==0)continue;
       if(npc.role==='musician'){
-        npc.animTime+=delta;
-        npc.rig.applyPose('idle',npc.animTime,true);
-        const playing=['opening','round_drawn'].includes(this.festivalState);
-        const rhythm=npc.animTime*7.5;
-        const beat=playing?Math.max(0,Math.sin(rhythm)):0;
-        npc.rig.spine.rotation.z=Math.sin(npc.animTime*1.7)*.025;
-        npc.rig.headGroup.rotation.x=playing?Math.sin(rhythm)*.035:0;
-        npc.rig.leftUpperArm.rotation.x=-.7-beat*.5;
-        npc.rig.rightUpperArm.rotation.x=-.7-Math.max(0,Math.sin(rhythm+Math.PI))*.5*Number(playing);
-        npc.rig.leftForearm.rotation.x=-.65+beat*.25;npc.rig.rightForearm.rotation.x=-.65+(playing?Math.max(0,Math.sin(rhythm+Math.PI))*.25:0);
-        continue;
+        npc.animTime+=delta;npc.rig.applyPose('idle',npc.animTime,true);continue;
       }
       if (npc.role === 'static_vendor'&&npc.pauseTimer>0){npc.pauseTimer-=delta;if(npc.pauseTimer<=0)npc.idleAction='idle';}
       if (npc.role === 'seated' || npc.role === 'performer' || npc.role === 'static_vendor') {

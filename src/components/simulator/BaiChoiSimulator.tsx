@@ -1,7 +1,7 @@
 import { safeSeatExit } from "./seatExit.ts";
 import { fullscreenRoot } from "./fullscreenRoot.ts";
 import { useGamePanel, PanelSurface, useActiveGamePanel } from "../../multiplayer/GamePanels.tsx";
-import { Menu, X } from "lucide-react";
+import { Menu, X, LogOut, BookOpen, Captions, Camera, Gamepad2, Maximize, Settings, Armchair } from "lucide-react";
 import { Tutorial } from "../../experience/Tutorial.tsx";
 import { CaptionOverlay } from "../../experience/CaptionOverlay.tsx";
 import { trackExperience } from "../../experience/analytics.ts";
@@ -1087,7 +1087,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
         document.exitFullscreen().catch(() => {});
       }
     }
-  }, [isFullscreen]);
+  }, [isFullscreen, activeGamePanel]);
 
   useEffect(() => {
     if (isFullscreen) {
@@ -1106,7 +1106,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isFullscreen) {
+      if (e.key === "Escape" && isFullscreen && !activeGamePanel) {
         if(containerRef.current)fullscreenRoot(containerRef.current).dataset.expanded="false";
         setIsFullscreen(false);
         if (document.fullscreenElement) {
@@ -1147,7 +1147,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
       clearTimeout(t3);
       clearTimeout(t4);
     };
-  }, [isFullscreen]);
+  }, [isFullscreen, activeGamePanel]);
 
   // Trigger Interaction Handler
   const triggerInteraction = useCallback(() => {
@@ -2014,22 +2014,18 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
     >
       {enrolling && (
         <div className="absolute inset-0 z-40 bg-black/85 flex items-center justify-center p-4">
-          <div className="bg-[#14271e] text-white rounded-2xl p-5 max-h-full overflow-y-auto max-w-lg space-y-3">
+          <div className="festival-enroll">
             <h2 className="text-xl font-bold">
               Vào hội · {HERITAGE_MODES[heritageMode].title}
             </h2>
-            <p className="text-xs text-amber-200">{resourceNotice}</p>
-            <p>
-              Ngồi vào chỗ để nhận ngẫu nhiên một thẻ gồm 3 quân. Chỉ dùng thẻ
-              có đủ audio. Đây là quy trình thử nghiệm, chưa phải luật địa
-              phương đã kiểm chứng.
-            </p>
+            <p>Nhận 3 quân bài và bắt đầu trải nghiệm.</p>
+            {!resourcesReady && <p role="status" className="text-sm">Đang chuẩn bị quân bài…</p>}
             <button
               onClick={startRandomGame}
               disabled={!resourcesReady}
               className="p-3 rounded-lg bg-emerald-800"
             >
-              Bắt đầu · Tự xếp chỗ và phát thẻ
+              Bắt đầu
             </button>
             <button
               onClick={() => setEnrolling(false)}
@@ -2060,25 +2056,17 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
           {toolsOpen ? <X size={20}/> : <Menu size={20}/>}
         </button>
         {toolsOpen && <PanelSurface className="game-tools" label="Menu trò chơi">
-          {online?.leaveRoom && <button onClick={online.leaveRoom}>Rời phòng</button>}
-          {onExit && <button onClick={onExit}>Rời trải nghiệm</button>}
+          {online?.leaveRoom && <button onClick={online.leaveRoom}><LogOut size={18}/>Rời phòng</button>}
+          {onExit && <button onClick={onExit}><LogOut size={18}/>Rời trải nghiệm</button>}
           <button
             onClick={() => {
               setRulesOpen(true);
               setToolsOpen(false);
             }}
           >
-            Luật chơi Bài Chòi
+            <BookOpen size={18}/>Luật chơi
           </button>
-          <label>
-            <input
-              type="checkbox"
-              disabled={!captionAvailable}
-              checked={captionAvailable && captionEnabled}
-              onChange={(e) => setCaptionEnabled(e.target.checked)}
-            />{" "}
-            {captionAvailable?"Phụ đề":"Phụ đề — Đang triển khai"}
-          </label>
+          {captionAvailable ? <button role="switch" aria-checked={captionEnabled} onClick={()=>setCaptionEnabled(v=>!v)}><Captions size={18}/>Phụ đề <small>{captionEnabled?'Bật':'Tắt'}</small></button> : <button disabled className="game-subtitles-pending"><Captions size={18}/>Phụ đề <small>Đang triển khai</small></button>}
           {captionAvailable && <label>
             Cỡ chữ
             <select
@@ -2100,20 +2088,20 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
               )
             }
           >
-            {settings.cameraMode === "1st" ? "Góc 1" : "Góc 3"}
+            <Camera size={18}/>Góc nhìn <small>{settings.cameraMode === "1st" ? "Thứ nhất" : "Thứ ba"}</small>
           </button>
           <button onClick={() => setShowHelp((v) => !v)}>
-            {label("Điều khiển", "Controls")}
+            <Gamepad2 size={18}/>{label("Điều khiển", "Controls")}
           </button>
           <button
             onClick={toggleFullscreen}
             aria-label="Toàn màn hình"
             title="Toàn màn hình"
           >
-            ⛶
+            <Maximize size={18}/>Toàn màn hình
           </button>
           <button onClick={() => setShowSettingsModal(true)}>
-            {label("Cài đặt", "Settings")}
+            <Settings size={18}/>{label("Cài đặt", "Settings")}
           </button>
         </PanelSurface>}
       </div>
@@ -2182,6 +2170,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
         !showModeChooser &&
         !isGameActive &&
         !enrolling &&
+        !activeGamePanel &&
         !showHelp &&
         !riding &&
         !dialogueData && (
@@ -2193,7 +2182,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
             {label("Bắt đầu chơi", "Start playing")}
           </button>
         )}
-      {!online && !isGameActive && !showModeChooser && (
+      {!online && !isGameActive && !showModeChooser && !activeGamePanel && (
         <button
           className="game-photobooth-link"
           onClick={() => {
@@ -2664,6 +2653,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
 
       {isGameActive && gameState && (
         <FestivalHUD
+          hideSeatAction={!!activeGamePanel}
           opening={opening}
           delivering={deliveringMarks}
           state={gameState}

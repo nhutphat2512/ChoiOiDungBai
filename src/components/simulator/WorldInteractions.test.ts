@@ -158,12 +158,12 @@ test('outer roads are driveable and moving traffic avoids the player in both map
   const car=cars[0],before=car.position.clone();w.updateWorld(.1,before.clone());assert.ok(car.position.equals(before),'yield to nearby player');
  }
 });
-test('audience details and instrumental gestures follow their mode and activity',()=>{
+test('audience follows mode; reviewed instruments stay supported without invented playing gestures',()=>{
  for(const mode of ['hoi_an','binh_dinh'] as const){
   const w=new HoiAnWorld(new THREE.Scene(),mode),sandals:THREE.Object3D[]=[];w.scene.traverse(o=>{if(o.name==='audience-sandals')sandals.push(o);});assert.equal(sandals.length,mode==='hoi_an'?6:0);
   const musicians=w.realisticCrowd.filter(n=>n.role==='musician');
   w.setFestivalState('opening');w.updateWorld(.1,new THREE.Vector3(0,0,-4));const arms=musicians.map(n=>n.rig.rightUpperArm.rotation.x);
-  let moved=false;for(let i=0;i<8;i++){w.updateWorld(.1,new THREE.Vector3(0,0,-4));moved ||= musicians.some((n,j)=>Math.abs(n.rig.rightUpperArm.rotation.x-arms[j])>.01);}assert.ok(moved);
-  assert.ok(w.scene.getObjectByName('festival-drum'));assert.ok(w.scene.getObjectByName('festival-gong'));
+  let moved=false;for(let i=0;i<8;i++){w.updateWorld(.1,new THREE.Vector3(0,0,-4));moved ||= musicians.some((n,j)=>Math.abs(n.rig.rightUpperArm.rotation.x-arms[j])>.01);}assert.equal(moved,false);
+  assert.ok(w.scene.getObjectByName('festival-drum'));assert.ok(w.scene.getObjectByName('festival-dan-nhi'));assert.equal(w.scene.getObjectByName('festival-gong'),undefined);
  }
 });
