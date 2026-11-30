@@ -68,6 +68,7 @@ function fixture() {
   return {
     db,
     data,
+    cookies: new Map<string,string>(),
     clock: () => now,
     advance: (ms: number) => {
       now += ms;
@@ -80,6 +81,7 @@ async function serve(f: ReturnType<typeof fixture>, options: any = {}) {
   installMultiplayer(app, f.db, {
     secure: false,
     clock: f.clock,
+    durationForAudio:()=>1, // Fixture recordings have a one-second test duration, never a production fallback.
     voiceAdmin: () => null,
     ...options,
   });
@@ -93,6 +95,7 @@ async function serve(f: ReturnType<typeof fixture>, options: any = {}) {
     return {
       getCookie: () => cookie,
       call: async (path: string, method = "GET", body?: any) => {
+        if(!options.manualAudio && body?.type==='ack') {const state=await f.db.get('mp-room:'+path.split('/')[1]);body={...body,callId:state?.game.call?.id};}
         const r = await fetch(base + "/api/multiplayer/" + path, {
           method,
           headers: { cookie, "Content-Type": "application/json" },
@@ -100,6 +103,17 @@ async function serve(f: ReturnType<typeof fixture>, options: any = {}) {
         });
         if (r.headers.get("set-cookie"))
           cookie = r.headers.get("set-cookie")!.split(";")[0];
+        const snapshot=await r.clone().json().catch(()=>null);
+        if(snapshot?.selfId)f.cookies.set(snapshot.selfId,cookie);
+        // Legacy gameplay tests use real HTTP preparation, with a controlled clock. Dedicated barrier tests opt out.
+        if(!options.manualAudio && r.ok && body?.type==='next' && snapshot?.game.call?.phase==='preparing') {
+          for(const m of snapshot.members.filter((m:any)=>!m.bot&&!m.departed)) {
+            const ready=await fetch(base+'/api/multiplayer/rooms/'+snapshot.id+'/action',{method:'POST',headers:{cookie:f.cookies.get(m.id)||'', 'Content-Type':'application/json'},body:JSON.stringify({type:'audio-ready',callId:snapshot.game.call.id})});
+            assert.equal(ready.status,200);
+          }
+          f.advance(4000);
+          return fetch(base+'/api/multiplayer/rooms/'+snapshot.id,{headers:{cookie}});
+        }
         return r;
       },
     };
@@ -836,4 +850,35 @@ test("realtime token is membership-scoped and data-enabled; voice remains option
   assert.equal(claims.video?.canPublish,true); // Required by LiveKit participant/publisher discovery.
   assert.equal(room.members.length,1);assert.equal(room.members[0].bot,false);
  }finally{for(const k of ['LIVEKIT_URL','LIVEKIT_API_KEY','LIVEKIT_API_SECRET']){if(old[k]===undefined)delete process.env[k];else process.env[k]=old[k];}a.server.close();}
+});
+
+test('audio barrier waits for slow/autoplay-blocked clients, schedules one server clock, and refuses early/stale claims',async()=>{
+ const f=fixture(),a=await serve(f,{manualAudio:true}),one=a.client(),two=a.client();
+ try{
+  let v=await(await one.call('rooms','POST',{...profile(1),name:'Audio công bằng',mode:'hoi_an'})).json();const path='rooms/'+v.id;
+  const guest=await(await two.call(path+'/join','POST',profile(2))).json();
+  for(const c of [one,two])await c.call(path+'/action','POST',{type:'ready',ready:true});
+  await one.call(path+'/action','POST',{type:'start'});
+  v=await(await one.call(path+'/action','POST',{type:'next'})).json();let id=v.game.call.id;
+  assert.equal(v.game.call.phase,'preparing');assert.equal(v.game.call.startedAt,0);assert.equal(v.game.call.duration,1);
+  await one.call(path+'/action','POST',{type:'audio-ready',callId:id});
+  f.advance(15000);assert.equal((await(await two.call(path)).json()).game.call.phase,'preparing');
+  await two.call(path+'/action','POST',{type:'audio-blocked',callId:id});
+  assert.equal((await one.call(path+'/action','POST',{type:'claim'})).status,409);
+  v=await(await two.call(path+'/action','POST',{type:'audio-ready',callId:id})).json();assert.equal(v.game.call.phase,'chant');assert.equal(v.game.call.startedAt,f.clock()+4000);
+  assert.equal((await one.call(path+'/action','POST',{type:'ack',callId:id})).status,409);
+  f.advance(4500);assert.equal((await one.call(path+'/action','POST',{type:'ack',callId:id})).status,409);
+  v=await(await two.call(path+'/action','POST',{type:'audio-blocked',callId:id})).json();assert.equal(v.game.call.phase,'preparing');assert.notEqual(v.game.call.id,id);
+  assert.equal((await one.call(path+'/action','POST',{type:'ack',callId:id})).status,409);id=v.game.call.id;
+  for(const c of [one,two])await c.call(path+'/action','POST',{type:'audio-ready',callId:id});
+  const hand=v.game.hands[guest.selfId];v=await(await two.call(path+'/join','POST',profile(2))).json();assert.deepEqual(v.game.hands[guest.selfId],hand);assert.equal(v.game.call.phase,'preparing');id=v.game.call.id;
+  for(const c of [one,two])await c.call(path+'/action','POST',{type:'audio-ready',callId:id});
+  f.advance(5000);await one.call(path+'/action','POST',{type:'ack',callId:id});assert.equal((await(await one.call(path)).json()).game.call.phase,'chant');
+  v=await(await two.call(path+'/action','POST',{type:'ack',callId:id})).json();assert.equal(v.game.call.phase,'claim');assert.equal(v.game.call.claimUntil,f.clock()+5000);
+  const snapshot=await(await one.call(path)).json(),target=snapshot.game.hands[snapshot.selfId].ids.includes(v.game.call.card.id)?one:two;
+  assert.equal((await target.call(path+'/action','POST',{type:'claim'})).status,200);
+  assert.equal((await target.call(path+'/action','POST',{type:'toi'})).status,409);
+  f.advance(5001);const result=await(await one.call(path)).json();assert.equal(result.game.call.phase,'resolved');assert.deepEqual((await(await two.call(path)).json()).game,result.game);
+  assert.equal((await target.call(path+'/action','POST',{type:'claim'})).status,409);
+ }finally{a.server.close();}
 });

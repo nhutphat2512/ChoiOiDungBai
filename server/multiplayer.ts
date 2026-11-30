@@ -75,10 +75,14 @@ export function settleRoom(room: RoomState, now: number) {
   const game = room.game,
     call = game.call;
   if (game.status !== "playing" || !call) return;
+  if(!call.id){Object.assign(call,{id:crypto.randomUUID(),phase:"preparing",ready:[],blocked:[],acks:[],claims:[],startedAt:0,duration:0});}
+  const activeIds=new Set(humans.map(m=>m.id));
+  if(call.phase==="preparing" && call.duration && humans.every(m=>call.ready?.includes(m.id))){call.phase="chant";call.startedAt=now+4000;}
+  if(call.blocked)call.blocked=call.blocked.filter(id=>activeIds.has(id));
+
   if (
-    call.phase === "chant" &&
-    (humans.every((m) => call.acks.includes(m.id)) ||
-      now > call.startedAt + 600000)
+    call.phase === "chant" && now >= call.startedAt + (call.duration || 0)*1000 &&
+    humans.every((m) => call.acks.includes(m.id))
   ) {
     call.phase = "claim";
     call.claimUntil = now + 5000;
@@ -154,10 +158,12 @@ export function installMultiplayer(
     clock = Date.now,
     cleanup,
     voiceAdmin,
+    durationForAudio,
   }: {
     secure?: boolean;
     enabled?: boolean;
     clock?: () => number;
+    durationForAudio?: (id:string, revision?:number)=>number|undefined;
     cleanup?: () => Promise<unknown>;
     voiceAdmin?: () => {
       removeParticipant: (room: string, id: string) => Promise<unknown>;
@@ -455,6 +461,9 @@ export function installMultiplayer(
           old.bot = false;
           old.departed = false;
           old.name = name;
+          if (room.game.call && !["resolved"].includes(room.game.call.phase)) {
+            Object.assign(room.game.call,{id:crypto.randomUUID(),phase:"preparing",startedAt:0,ready:[],blocked:[],acks:[],claims:[],claimUntil:0});
+          }
           return;
         }
         if (room.game.status === "finished")
@@ -600,6 +609,7 @@ export function installMultiplayer(
               matched: [],
               ...(plaque ? { plaque } : {}),
             };
+            m.standingPose={...m.pose};
             m.pose = { ...seatPoses[m.seat], seq: m.pose.seq + 1 };
           }
           room.game = game;
@@ -620,26 +630,53 @@ export function installMultiplayer(
             return;
           }
           const call = card.calls?.length ? shuffle(card.calls)[0] : null;
+          const duration = call?.duration || durationForAudio?.(call?.audioId||"",call?.audioRevision) || 0;
+          if (!duration || !Number.isFinite(duration) || duration > 600) {game.cursor--;throw error(503,"Audio chưa có thời lượng đã kiểm tra ở đúng phiên bản. Chưa bắt đầu lượt.");}
           game.call = {
+            id: crypto.randomUUID(), audioId:call?.audioId, audioRevision:call?.audioRevision, duration, ready:[], blocked:[],
             card: {
               ...card,
               verse: call?.text || card.verse,
               audioUrl: call?.audioUrl || card.audioUrl,
             },
-            startedAt: now + 1000,
+            startedAt: 0,
             acks: [],
             claims: [],
-            phase: "chant",
+            phase: "preparing",
             claimUntil: 0,
           };
           return;
         }
+        if (["audio-ready","audio-blocked"].includes(action)) {
+          const call = game.call;
+          if(call && (!call.duration || call.duration<=0))throw error(503,"Audio chưa có thông tin thời lượng. Hãy tạo phòng mới để nạp tài nguyên đã kiểm tra.");
+          if (!call || q.body.callId !== call.id || !["preparing","chant"].includes(call.phase)) throw error(409,"Lượt nghe đã thay đổi.");
+          if (action === "audio-blocked") {
+            if (call.phase === "chant") {call.id=crypto.randomUUID();call.phase="preparing";call.startedAt=0;call.ready=[];call.acks=[];call.claims=[];}
+            call.blocked=[...new Set([...(call.blocked||[]),id])];
+            call.ready=(call.ready||[]).filter(p=>p!==id);
+          } else {
+            call.blocked=(call.blocked||[]).filter(p=>p!==id);
+            call.ready=[...new Set([...(call.ready||[]),id])];
+            const listeners=room.members.filter(m=>!m.bot&&!m.departed);
+            if (call.phase==="preparing" && listeners.every(m=>call.ready!.includes(m.id))) {call.phase="chant";call.startedAt=now+4000;}
+          }
+          return;
+        }
         if (action === "ack") {
-          if (game.call?.phase !== "chant" || now < game.call.startedAt + 500)
+          if (game.call?.phase !== "chant" || q.body.callId !== game.call.id || now < game.call.startedAt + (game.call.duration || 0)*1000)
             throw error(409, "Chưa kết thúc lượt hô.");
           if (!game.call.acks.includes(id)) game.call.acks.push(id);
           settleRoom(room, now);
           return;
+        }
+        if (action === "stand") {
+          if(game.status!=="finished")throw error(409,"Chờ kết thúc ván trước khi đứng dậy.");
+          me.pose={...(me.standingPose||idlePose(me.seat)),action:"idle"};return;
+        }
+        if (action === "toi") {
+          if (game.status!=="finished" || !game.winners.includes(id) || game.hands[id]?.matched.length!==3) throw error(409,"Chưa đủ điều kiện hô Tới.");
+          game.announced=[...new Set([...(game.announced||[]),id])];return;
         }
         if (action === "claim") {
           const call = game.call,
