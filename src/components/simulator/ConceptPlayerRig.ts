@@ -37,6 +37,9 @@ export interface ConceptAppearance {
   shorts?: boolean;
 }
 export class ConceptPlayerRig extends HumanoidRig {
+  /** Geometry is shared; release only instance materials and owned held-card assets. */
+  dispose(){this.setHeldCards([]);const materials=new Set<THREE.Material>();this.group.traverse(o=>{if(o instanceof THREE.Mesh)for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);});for(const m of materials)m.dispose();this.group.removeFromParent();}
+
   private frontHem!: THREE.Mesh;
   private backHem!: THREE.Mesh;
   constructor(

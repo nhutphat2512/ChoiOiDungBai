@@ -61,7 +61,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   masterVolume: 85,
   musicVolume: 65,
   sfxVolume: 80,
-  graphicsQuality: 'high',
+  graphicsQuality: typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || ((navigator as any).deviceMemory && (navigator as any).deviceMemory<=4)) ? 'low' : 'high',
   fpsLimit: 60,
   showFPS: true,
   brightness: 1.12,

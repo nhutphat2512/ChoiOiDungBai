@@ -1,3 +1,5 @@
+import {GameOrientationHint} from "../../multiplayer/GameOrientationHint.tsx";
+import {createNameplate,disposeNameplate} from "../../multiplayer/nameplate.ts";
 import { safeSeatExit } from "./seatExit.ts";
 import { fullscreenRoot } from "./fullscreenRoot.ts";
 import { useGamePanel, PanelSurface, useActiveGamePanel } from "../../multiplayer/GamePanels.tsx";
@@ -67,6 +69,7 @@ interface BaiChoiSimulatorProps {
   avatar?: Avatar;
   onClose?: () => void;
   onExit?: () => void;
+  displayName?:string;
   isFullscreenDefault?: boolean;
 }
 
@@ -80,6 +83,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
   avatar,
   onExit,
   isFullscreenDefault = false,
+  displayName="",
 }) => {
   const { lang } = useApp();
   const activeGamePanel = useActiveGamePanel();
@@ -574,7 +578,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
     if (isSoftwareGl) {
       initialDpr = 0.75;
     } else if (isMobile) {
-      initialDpr = Math.min(dpr, 1.15);
+      initialDpr = settingsRef.current.graphicsQuality==='low'?.9:Math.min(dpr, 1.15);
     } else if (isTablet) {
       initialDpr = Math.min(dpr, 1.35);
     } else {
@@ -639,6 +643,8 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
       cameraOrbit.current.yaw = restoredPose.yaw;
     } else player.position.set(0, 0, 3.8);
     scene.add(player.group);
+    const localNameplate=!onlineRef.current&&displayName?createNameplate(displayName):null;
+    if(localNameplate)scene.add(localNameplate);
     const rainCape = new THREE.Mesh(
       new THREE.CylinderGeometry(0.17, 0.34, 0.58, 20, 1, true),
       new THREE.MeshStandardMaterial({
@@ -863,6 +869,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
       boothVisitRef.current = inBooth;
       world.updateWorld(delta, player.position);
       const wasSeated = player.isSitting;
+      if(localNameplate){localNameplate.visible=!player.isFirstPerson;player.rig.headGroup.getWorldPosition(localNameplate.position);localNameplate.position.y+=.34;}
       if (onlineWorld && onlineRef.current)
         onlineWorld.update(delta, onlineRef.current);
       if (!wasSeated && player.isSitting) {
@@ -1045,6 +1052,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
       delete (window as unknown as { __HOIAN_DEBUG__?: unknown })
         .__HOIAN_DEBUG__;
       onlineWorld?.dispose();
+      if(localNameplate)disposeNameplate(localNameplate);
       lighting.dispose();
       const geometries = new Set<THREE.BufferGeometry>();
       const materials = new Set<THREE.Material>();
@@ -2055,6 +2063,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
         >
           {toolsOpen ? <X size={20}/> : <Menu size={20}/>}
         </button>
+        <GameOrientationHint/>
         {toolsOpen && <PanelSurface className="game-tools" label="Menu trò chơi">
           {online?.leaveRoom && <button onClick={online.leaveRoom}><LogOut size={18}/>Rời phòng</button>}
           {onExit && <button onClick={onExit}><LogOut size={18}/>Rời trải nghiệm</button>}
@@ -2757,12 +2766,13 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
 
 export const BaiChoiSimulator: React.FC<BaiChoiSimulatorProps> = (props) => (
   <ExperienceGateway
-    render={(online, avatar, onExit) => (
+    render={(online, avatar, onExit, displayName) => (
       <SimulatorCore
         {...props}
         online={online}
         avatar={avatar}
         onExit={onExit}
+        displayName={displayName}
       />
     )}
   />

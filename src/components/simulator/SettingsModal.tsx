@@ -80,7 +80,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* Card: Version & Update History */}
           <div className="pt-2 flex items-center justify-between">
             <div>
-              <div className="font-bold text-white text-base">Chòi Ơi Đúng Bài</div>
+              <div className="font-bold text-white text-base">Chòi Oi Đúng Bài</div>
               
             </div>
             <button

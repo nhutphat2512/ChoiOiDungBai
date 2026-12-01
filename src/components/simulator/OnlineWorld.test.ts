@@ -7,7 +7,7 @@ import {
   emptyGame,
   idlePose,
 } from "../../multiplayer/protocol.ts";
-test("remote name sprites follow interpolated poses, fade at distance, skip self and disappear on leave", () => {
+test("remote name sprites follow interpolated poses, fade at distance, include own third-person name and hide it in first person", () => {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "document"),
     labels: string[] = [];
   const ctx = new Proxy(
@@ -66,23 +66,28 @@ test("remote name sprites follow interpolated poses, fade at distance, skip self
       client: { motion: { samples }, pose: async () => {} },
     };
     renderer.update(0.1, session);
-    assert.equal(scene.children.length, 1);
+    assert.equal(scene.children.length, 2);
     assert.ok(labels.includes("remote"));
-    assert.ok(!labels.includes("self"));
-    const rig = scene.children[0],
+    assert.ok(labels.includes("self"));
+    const own=scene.children.find(c=>c instanceof THREE.Sprite) as THREE.Sprite;assert.equal(own.visible,true);
+    player.isFirstPerson=true;renderer.update(.1,session);assert.equal(own.visible,false);
+    player.isFirstPerson=false;player.isSitting=true;view.members[0].ready=true;view.members[0].pose.action="sit";renderer.update(.1,session);assert.equal(own.visible,true);assert.equal(own.position.y,player.position.y+1.4);
+    const rig = scene.children.find(c=>!(c instanceof THREE.Sprite))!,
       label = rig.children.find(
         (c) => c instanceof THREE.Sprite,
       ) as THREE.Sprite;
     assert.ok(label);
     assert.ok(rig.position.x > 0);
     assert.equal(label.visible, true);
+    view.members[0].ready=false;player.isSitting=false;
     player.position.set(100, 0, 100);
     renderer.update(0.1, session);
     assert.equal(label.visible, false);
     view.members = view.members.slice(0, 1);
     renderer.update(0.1, session);
-    assert.equal(scene.children.length, 0);
+    assert.equal(scene.children.length, 1);
     renderer.dispose();
+    assert.equal(scene.children.length,0);
   } finally {
     if (descriptor) Object.defineProperty(globalThis, "document", descriptor);
     else delete (globalThis as any).document;
