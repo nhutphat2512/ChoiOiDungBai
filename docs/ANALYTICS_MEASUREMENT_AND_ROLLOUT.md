@@ -1,5 +1,7 @@
 # Thống kê thật: phương pháp đo và đưa vào vận hành
 
+> **Cập nhật mới nhất 01/12/2026:** Admin mặc định hiển thị bộ đếm tổng hợp tự động không gắn định danh, tách khỏi luồng tùy chọn mô tả bên dưới. Xem [AGGREGATE_TRAFFIC_AND_PERFORMANCE.md](AGGREGATE_TRAFFIC_AND_PERFORMANCE.md) cho endpoint, cách đếm lượt, default bật riêng, giới hạn, cache và kiểm chứng. Các đoạn browser/session/HMAC/consent dưới đây chỉ áp dụng luồng tùy chọn cũ; không áp vào bộ đếm tự động. Không gọi số lượt tổng hợp là số người/phiên duy nhất.
+
 Bản triển khai 01/12/2026, policy `experience-analytics-v2-2026-11-30`. Không tự bật tracking Production. Đơn vị vận hành theo xác nhận người dùng: Chòi Oi Đúng Bài. Email có sẵn trong source: choioidungbai@gmail.com; cần xác nhận đây là đầu mối tiếp nhận quyền dữ liệu và người chịu trách nhiệm pháp lý.
 
 ## Kiến trúc và cấu hình

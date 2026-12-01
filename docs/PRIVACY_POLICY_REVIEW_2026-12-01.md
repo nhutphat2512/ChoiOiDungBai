@@ -1,5 +1,7 @@
 # Chính sách quyền riêng tư — đối chiếu nội dung và việc cần hoàn thiện
 
+> **Bổ sung 01/12/2026:** Có thêm kênh cộng số lượt theo ngày, không cookie/ID/IP/URL/tên hoặc lịch sử cá nhân trong nội dung ứng dụng lưu. Trang chính sách mục 4 đã cập nhật; lựa chọn cho luồng có định danh nằm trong phần mở rộng. Xem [AGGREGATE_TRAFFIC_AND_PERFORMANCE.md](AGGREGATE_TRAFFIC_AND_PERFORMANCE.md). Các kết luận guard/consent dưới đây vẫn áp luồng tùy chọn; không coi bản rà soát trước là xác nhận pháp lý cho mọi xử lý của hạ tầng. Các mục danh tính/bên nhận/quốc gia/log/backup/trẻ em còn cần hoàn thiện.
+
 Rà soát ngày 01/12/2026, source ChoiOiDungBai_V2. Đây là ghi nhận rà soát source và nguồn luật, không phải chứng nhận tuân thủ hoặc xác nhận cấu hình Production. Nội dung công khai nằm tại `/quyen-rieng-tu`, email `choioidungbai@gmail.com` do chủ dự án cung cấp. Không tự điền tên trường, tổ chức bảo trợ, pháp nhân hoặc cá nhân chịu trách nhiệm chưa được xác nhận.
 
 ## Nguồn pháp luật đã đối chiếu
