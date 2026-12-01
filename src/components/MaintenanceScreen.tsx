@@ -39,7 +39,7 @@ export function MaintenanceScreen({
         <span className="site-maintenance__eyebrow">HẸN BẠN TRỞ LẠI</span>
         <img
           src={siteImage(OFFICIAL_LINKS.logoUrl)}
-          alt="Chòi Ơi Đúng Bài"
+          alt="Chòi Oi Đúng Bài"
           width="260"
           height="206"
         />

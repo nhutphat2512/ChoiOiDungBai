@@ -1,3 +1,4 @@
+import { publicContent } from "../utils/publicContent.ts";
 import { MaintenanceScreen } from "./MaintenanceScreen.tsx";
 import { useConfirmation, useUnsavedChanges } from "./views/ConfirmDialog.tsx";
 import { useDialogFocus } from "../utils/useDialogFocus.ts";
@@ -96,7 +97,7 @@ export function SiteOperations({
         !Array.isArray(data.notifications)
       )
         throw Error("Phản hồi cấu hình không hợp lệ.");
-      setState(data);
+      setState(admin ? data : publicContent(data));
       setBaseline(JSON.stringify(data));
       setError("");
     } catch (e) {
@@ -132,7 +133,7 @@ export function SiteOperations({
       });
       const data = await r.json();
       if (!r.ok) throw Error(data.message || "Chưa lưu được.");
-      setState(data);
+      setState(admin ? data : publicContent(data));
       setBaseline(JSON.stringify(data));
       setError("Đã lưu trên máy chủ.");
     } catch (e) {
@@ -418,7 +419,7 @@ export function SiteOperations({
       >
         <div className="cms-recovery-panel">
           <header>
-            <strong>CHÒI ƠI ĐÚNG BÀI · CMS</strong>
+            <strong>CHÒI OI ĐÚNG BÀI · CMS</strong>
             <button
               onClick={() =>
                 void allowCmsNavigation().then((ok) => {

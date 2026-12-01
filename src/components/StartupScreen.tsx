@@ -43,7 +43,7 @@ export function StartupScreen({
           <img
             className="brand-startup__logo"
             src={siteImage(OFFICIAL_LINKS.logoUrl)}
-            alt="Chòi Ơi Đúng Bài"
+            alt="Chòi Oi Đúng Bài"
             width="320"
             height="254"
             fetchPriority="high"
@@ -76,7 +76,7 @@ export function StartupScreen({
             <span className="brand-startup__track" aria-hidden="true">
               <span />
             </span>
-            <span className="brand-startup__sr">Đang mở Chòi Ơi Đúng Bài</span>
+            <span className="brand-startup__sr">Đang mở Chòi Oi Đúng Bài</span>
           </div>
         )}
       </div>
