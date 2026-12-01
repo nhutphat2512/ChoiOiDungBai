@@ -1,37 +1,18 @@
-import { initializeApp } from 'firebase/app';
-import type {Auth} from 'firebase/auth';
+import type {Auth,User} from 'firebase/auth';
 import type {Firestore} from 'firebase/firestore';
-import {
-  getAuth,
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-  User,
-} from 'firebase/auth';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  getFirestore,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-} from 'firebase/firestore';
+let authSdk:typeof import('firebase/auth'),storeSdk:typeof import('firebase/firestore');
 import firebaseConfig from '../../firebase-applet-config.json';
 import type { SiteContent, SocialPost } from '../types/index.ts';
 
 export let db: Firestore;
 export let auth: Auth;
-function initializeAdminCloud(){
+let initialization:Promise<void>|undefined;
+async function initializeAdminCloud(){
  if(auth)return;
- const app=initializeApp(firebaseConfig);
- db=getFirestore(app,firebaseConfig.firestoreDatabaseId);
- auth=getAuth(app);
+ if(!initialization)initialization=Promise.all([import('firebase/app'),import('firebase/auth'),import('firebase/firestore')]).then(([appSdk,a,d])=>{
+  authSdk=a;storeSdk=d;const app=appSdk.initializeApp(firebaseConfig);db=d.getFirestore(app,firebaseConfig.firestoreDatabaseId);auth=a.getAuth(app);
+ }).catch(e=>{initialization=undefined;throw e;});
+ await initialization;
 }
 
 export enum OperationType {
@@ -71,21 +52,22 @@ export function handleFirestoreError(
 }
 
 
-export function onFirebaseAuthChange(callback: (user: User | null) => void) {
-  initializeAdminCloud();
-  return onAuthStateChanged(auth, callback);
+export function onFirebaseAuthChange(callback:(user:User|null)=>void){
+ let cancelled=false,unsubscribe:(()=>void)|undefined;
+ void initializeAdminCloud().then(()=>{if(!cancelled)unsubscribe=authSdk.onAuthStateChanged(auth,callback);}).catch(()=>{if(!cancelled)callback(null);});
+ return()=>{cancelled=true;unsubscribe?.();};
 }
 
 export async function signInWithGoogleAdmin(): Promise<User> {
-  initializeAdminCloud();
-  const provider = new GoogleAuthProvider();
+  await initializeAdminCloud();
+  const provider = new authSdk.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const cred = await signInWithPopup(auth, provider);
+  const cred = await authSdk.signInWithPopup(auth, provider);
   return cred.user;
 }
 
 export async function signOutFirebase(): Promise<void> {
-  if(auth) await signOut(auth);
+  if(auth) await authSdk.signOut(auth);
 }
 
 export function sanitizeFirestoreId(raw: string): string {
@@ -123,7 +105,7 @@ export async function saveSectionToFirestore(
   if (!canWriteToFirestore() || !auth.currentUser) return;
   const safeId = sanitizeFirestoreId(sectionId).slice(0, 64);
   const path = `site_content/${safeId}`;
-  const docRef = doc(db, 'site_content', safeId);
+  const docRef = storeSdk.doc(db, 'site_content', safeId);
 
   const cleanFields = stripUndefinedDeep(fields || {});
   const cleanItems = (items || [])
@@ -133,26 +115,26 @@ export async function saveSectionToFirestore(
   const uid = auth.currentUser.uid;
 
   try {
-    const existing = await getDoc(docRef);
+    const existing = await storeSdk.getDoc(docRef);
     if (existing.exists()) {
-      await updateDoc(docRef, {
+      await storeSdk.updateDoc(docRef, {
         title: safeTitle,
         fields: cleanFields,
         items: cleanItems,
         isPublic: true,
         updatedBy: uid,
-        updatedAt: serverTimestamp(),
+        updatedAt: storeSdk.serverTimestamp(),
       });
     } else {
-      await setDoc(docRef, {
+      await storeSdk.setDoc(docRef, {
         sectionId: safeId,
         title: safeTitle,
         fields: cleanFields,
         items: cleanItems,
         isPublic: true,
         updatedBy: uid,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+        createdAt: storeSdk.serverTimestamp(),
+        updatedAt: storeSdk.serverTimestamp(),
       });
     }
   } catch (error) {
@@ -164,7 +146,7 @@ export async function savePostToFirestore(post: SocialPost): Promise<void> {
   if (!canWriteToFirestore() || !auth.currentUser) return;
   const safeId = sanitizeFirestoreId(post.id);
   const path = `social_posts/${safeId}`;
-  const docRef = doc(db, 'social_posts', safeId);
+  const docRef = storeSdk.doc(db, 'social_posts', safeId);
   const uid = auth.currentUser.uid;
 
   const validPlatform = post.platform === 'tiktok' ? 'tiktok' : 'facebook';
@@ -193,18 +175,18 @@ export async function savePostToFirestore(post: SocialPost): Promise<void> {
     is_featured: Boolean(post.isFeatured),
     isPublic: true,
     updatedBy: uid,
-    updatedAt: serverTimestamp(),
+    updatedAt: storeSdk.serverTimestamp(),
   };
 
   try {
-    const existing = await getDoc(docRef);
+    const existing = await storeSdk.getDoc(docRef);
     if (existing.exists()) {
-      await updateDoc(docRef, payloadFields);
+      await storeSdk.updateDoc(docRef, payloadFields);
     } else {
-      await setDoc(docRef, {
+      await storeSdk.setDoc(docRef, {
         id: safeId,
         ...payloadFields,
-        createdAt: serverTimestamp(),
+        createdAt: storeSdk.serverTimestamp(),
       });
     }
   } catch (error) {
@@ -217,7 +199,7 @@ export async function deletePostFromFirestore(postId: string): Promise<void> {
   const safeId = sanitizeFirestoreId(postId);
   const path = `social_posts/${safeId}`;
   try {
-    await deleteDoc(doc(db, 'social_posts', safeId));
+    await storeSdk.deleteDoc(storeSdk.doc(db, 'social_posts', safeId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -305,13 +287,13 @@ export async function fetchPublicFirestoreData(): Promise<{
   siteContentPatch: Partial<SiteContent>;
   posts: SocialPost[];
 }> {
-  initializeAdminCloud();
+  await initializeAdminCloud();
   const siteContentPatch: Partial<SiteContent> = {};
   const posts: SocialPost[] = [];
 
   try {
-    const sectionsSnap = await getDocs(
-      query(collection(db, 'site_content'), where('isPublic', '==', true))
+    const sectionsSnap = await storeSdk.getDocs(
+      storeSdk.query(storeSdk.collection(db, 'site_content'), storeSdk.where('isPublic', '==', true))
     );
     sectionsSnap.forEach((docSnap) => {
       const data = docSnap.data();
@@ -346,8 +328,8 @@ export async function fetchPublicFirestoreData(): Promise<{
   }
 
   try {
-    const postsSnap = await getDocs(
-      query(collection(db, 'social_posts'), where('isPublic', '==', true))
+    const postsSnap = await storeSdk.getDocs(
+      storeSdk.query(storeSdk.collection(db, 'social_posts'), storeSdk.where('isPublic', '==', true))
     );
     postsSnap.forEach((docSnap) => {
       const r = docSnap.data();
