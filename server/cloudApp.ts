@@ -18,11 +18,11 @@ export function createCloudApp(db:CloudStore){
  installMultiplayer(app,db,{adminAuth:auth,enabled:process.env.MULTIPLAYER_ENABLED==='true',cleanup:()=>db.request('/rest/v1/rpc/cleanup_multiplayer_documents',{method:'POST',body:'{}'})});
  app.get('/api/health',(_q,r)=>r.json({success:true,storage:'supabase'}));
  app.use('/api/cms-images',cloudCmsImages(db,auth));
- app.get('/api/site-content',wrap(async(_q:any,r:any)=>r.json({success:true,data:await db.get('site-content')})));
+ app.get('/api/site-content',wrap(async(q:any,r:any)=>{const data=await db.get('site-content');if(!q.query.fresh)r.setHeader('Cache-Control','public, max-age=0, s-maxage=15');r.json({success:true,data});}));
  app.put('/api/site-content',auth,wrap(async(q:any,r:any)=>{const patch=q.body?.content??q.body;if(!patch||typeof patch!=='object'||Array.isArray(patch))return r.status(400).json({message:'Nội dung không hợp lệ.'});const value={...await db.get('site-content'),...patch,updatedAt:new Date().toISOString()};await db.put('site-content',value);r.json({success:true,data:value});}));
  app.get('/uploads/:name',wrap(async(q:any,r:any)=>{const signed=await db.request('/storage/v1/object/sign/game/import/uploads/'+encodeURIComponent(q.params.name),{method:'POST',body:JSON.stringify({expiresIn:120})});r.redirect(db.url+'/storage/v1'+signed.signedURL);}));
  app.use('/api/posts',cloudSocial(db,auth));
- app.get('/api/posts',wrap(async(_q:any,r:any)=>{const data=await db.get('posts')||[];r.json({success:true,data,count:data.length});}));
+ app.get('/api/posts',wrap(async(q:any,r:any)=>{const data=await db.get('posts')||[];if(!q.query.fresh)r.setHeader('Cache-Control','public, max-age=0, s-maxage=15');r.json({success:true,data,count:data.length});}));
  app.get('/api/sync/status',(_q,r)=>r.json({success:true,enabled:false,message:'Use platform webhooks or scheduled sync; no background interval.'}));
  app.get('/api/realtime',(_q,r)=>r.json({transport:'polling',intervalMs:15000}));
  app.get('/api/game-resources/public/:mode',wrap(async(q:any,r:any)=>{if(!['hoi_an','binh_dinh'].includes(q.params.mode))return r.sendStatus(400);const all=await db.get('game-resources')||[];r.json(all.filter((x:any)=>x.mode===q.params.mode&&x.status==='published'&&(x.kind!=='chant'||[x.cardId,x.audioId].every(id=>all.some((y:any)=>y.id===id&&y.mode===x.mode&&y.status==='published')))));}));

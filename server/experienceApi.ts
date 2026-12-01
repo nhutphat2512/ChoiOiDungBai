@@ -28,12 +28,14 @@ export function installExperienceApi(
     privacyReviewed = process.env.ANALYTICS_PRIVACY_REVIEWED === "true",
     clock = Date.now,
     cleanup,
+    aggregateEnabled = process.env.AGGREGATE_ANALYTICS_ENABLED !== "false",
   }: {
     analyticsEnabled?: boolean;
     privacyReviewed?: boolean;
     salt?: string;
     clock?: () => number;
     cleanup?: () => Promise<unknown>;
+    aggregateEnabled?: boolean;
   } = {},
 ) {
   const wrap =
@@ -128,9 +130,27 @@ export function installExperienceApi(
         .json({ message: "Nguồn yêu cầu không hợp lệ." });
     n();
   });
+  // Daily counters only: never read cookies/address or store user/session/event IDs here.
+  app.post('/api/experience/aggregate',wrap(async(q:any,r:any)=>{
+    if(!aggregateEnabled)throw fail(503,'Bộ đếm tổng hợp đang tạm dừng.');
+    if(/bot|crawler|spider|headless|lighthouse|pagespeed/i.test(q.get('user-agent')||''))return void r.status(202).json({success:true,ignored:true});
+    const body=q.body,counts=body?.counts;
+    if(!body||Object.keys(body).length!==1||!counts||typeof counts!=='object'||Array.isArray(counts))throw fail(400,'Dữ liệu đếm không hợp lệ.');
+    const entries=Object.entries(counts);let amount=0;
+    if(!entries.length||entries.length>32)throw fail(400,'Số nhóm không hợp lệ.');
+    for(const [key,value]of entries){const[e,m,p,...extra]=key.split('|');if(extra.length||!eventNames.includes(e as any)||!['none','hoi_an','binh_dinh'].includes(m)||!['none','single','multiplayer'].includes(p)||!Number.isSafeInteger(value)||(value as number)<1||(value as number)>20)throw fail(400,'Nhóm đếm không hợp lệ.');amount+=value as number;}
+    if(amount>100)throw fail(400,'Gói đếm quá lớn.');
+    const date=day(clock());await cas('analytics-day:aggregate:'+date,v=>{
+      const total=Object.values(v.counts).reduce((n:number,x:any)=>n+Number(x),0);
+      if(Number(total)+amount>200000)throw fail(429,'Đã đạt giới hạn ghi nhận trong ngày.');
+      for(const[k,n]of entries)v.counts[k]=(v.counts[k]||0)+(n as number);
+    },{revision:0,date,counts:{},expiresAt:Date.parse(date+'T00:00:00+07:00')+90*86400000});
+    r.status(202).json({success:true});
+  }));
   app.get("/api/experience/config", (_q, r) =>
     r.json({
       analyticsEnabled: analyticsEnabled && privacyReviewed && salt.length >= 32,
+      aggregateEnabled,
       policy: ANALYTICS_POLICY,
     }),
   );
@@ -237,8 +257,12 @@ export function installExperienceApi(
     "/api/admin/analytics",
     auth,
     wrap(async (q: any, r: any) => {
-      const dates = dateRange(q.query.from, q.query.to),
-        records = await bulk(dates.map((d) => "analytics-day:" + d)),
+      const dates = dateRange(q.query.from, q.query.to);
+      if(q.query.scope==='aggregate'){
+        const values=await bulk(dates.map(d=>'analytics-day:aggregate:'+d));
+        return void r.json({enabled:aggregateEnabled,method:'aggregate-counters-v1',timezone:'Asia/Ho_Chi_Minh',days:values.flatMap((v,i)=>v?[{date:dates[i],counts:v.counts}]:[]),sessions:null,uniqueBrowsers:null,retentionDays:90});
+      }
+      const records = await bulk(dates.map((d) => "analytics-day:" + d)),
         visitors = new Set<string>(),
         sessions = new Set<string>();
       const days = records.flatMap((v, i) => {

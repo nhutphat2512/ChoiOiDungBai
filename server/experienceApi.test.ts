@@ -547,3 +547,23 @@ test("analytics privacy review gate stays closed, crawler ignored and withdrawn 
   assert.equal((await a.call('/api/experience/analytics','POST',{...body,eventId:crypto.randomUUID()})).status,403);
  }finally{a.server.closeAllConnections(); await new Promise<void>(r=>a.server.close(()=>r()));}
 });
+
+test('automatic aggregate counters persist only daily counts; optional consent gate remains closed',async()=>{
+ const a=await serve(false,false);
+ try{
+  const config=await(await a.call('/api/experience/config')).json();assert.equal(config.analyticsEnabled,false);assert.equal(config.aggregateEnabled,true);
+  const post=await a.call('/api/experience/aggregate','POST',{counts:{'page_view|none|none':2,'game_start|hoi_an|single':1}});assert.equal(post.status,202);
+  const stored=a.data.get('analytics-day:aggregate:2026-11-29');assert.deepEqual(Object.keys(stored).sort(),['counts','date','expiresAt','revision']);assert.equal(stored.counts['page_view|none|none'],2);
+  // Use the fixture's authenticated account (same helper as other report tests).
+  const owner=await a.login("owner");
+  const response=await a.call('/api/admin/analytics?scope=aggregate&from=2026-11-29&to=2026-11-29','GET',undefined,owner);assert.equal(response.status,200);const report=await response.json();assert.equal(report.days[0].counts['game_start|hoi_an|single'],1);assert.equal(report.sessions,null);assert.equal(report.uniqueBrowsers,null);assert.equal(report.method,'aggregate-counters-v1');
+  const parallel=await Promise.all(Array.from({length:10},()=>a.call('/api/experience/aggregate','POST',{counts:{'page_view|none|none':1}})));assert.ok(parallel.every(r=>r.status===202));assert.equal(a.data.get('analytics-day:aggregate:2026-11-29').counts['page_view|none|none'],12);
+  assert.equal((await a.call('/api/admin/analytics?scope=aggregate')).status,401);
+  assert.equal((await a.call('/api/experience/aggregate','POST',{counts:{'page_view|none|none':1},visitorId:crypto.randomUUID()})).status,400);
+  assert.equal((await a.call('/api/experience/aggregate','POST',{counts:{'page_view|none|none':999}})).status,400);
+  assert.equal((await a.call('/api/experience/aggregate','POST',{counts:{'name|private-room|person':1}})).status,400);
+  assert.equal((await a.call('/api/experience/aggregate','POST',{counts:{'page_view|none|none':1}},'','https://evil.invalid')).status,403);
+  assert.equal((await a.call('/api/experience/analytics','POST',{})).status,503);
+  assert.equal([...a.data.keys()].filter(k=>k.startsWith('analytics-limit:')).length,0);
+ }finally{a.server.closeAllConnections();await new Promise<void>(r=>a.server.close(()=>r()));}
+});
