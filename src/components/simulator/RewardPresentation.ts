@@ -4,7 +4,7 @@ import type {GameMode} from '../../types/gameResources.ts';
 /** Illustrative offering tableau, not a reconstruction of a complete ritual. */
 export function createRewardPresentation(mode:GameMode,position:THREE.Vector3,yaw:number){
  const root=new THREE.Group();root.name=`reward-${mode}`;
- root.position.copy(position).add(new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)));
+ root.position.copy(position).add(new THREE.Vector3(Math.sin(yaw)*2,0,Math.cos(yaw)*2));
  root.rotation.y=yaw+Math.PI;
  const host=new ConceptNpcRig({gender:'female'},'chi_hieu');
  host.applyPose('sit_floor',0);host.leftUpperArm.rotation.set(-.7,0,.1);host.rightUpperArm.rotation.set(-.7,0,-.1);host.leftForearm.rotation.set(-.9,0,0);host.rightForearm.rotation.set(-.9,0,0);root.add(host.group);
@@ -20,5 +20,14 @@ export function createRewardPresentation(mode:GameMode,position:THREE.Vector3,ya
   const lantern=new THREE.Mesh(new THREE.SphereGeometry(.16,12,8),new THREE.MeshStandardMaterial({color:0xd64f2d,emissive:0xb74519,emissiveIntensity:.3}));lantern.name='hoi-an-souvenir-lantern';lantern.scale.y=1.15;lantern.position.set(0,.64,.43);root.add(lantern);
   const handle=new THREE.Mesh(new THREE.TorusGeometry(.055,.008,6,16),gold);handle.position.set(0,.85,.43);root.add(handle);
  }
+ const target=root.position.clone();root.position.add(new THREE.Vector3(Math.sin(yaw)*1.4,0,Math.cos(yaw)*1.4));root.userData.approach={target,host,time:0};
  return root;
+}
+
+/** A short shared approach before offering the souvenir; no drinking animation. */
+export function updateRewardPresentation(root:THREE.Group,dt:number){
+ const a=root.userData.approach;if(!a)return;
+ a.time+=dt;root.position.lerp(a.target,Math.min(1,dt*3));
+ if(root.position.distanceTo(a.target)>.025){a.host.applyPose('walk',a.time*5,true);return;}
+ root.position.copy(a.target);a.host.applyPose('sit_floor',0);a.host.leftUpperArm.rotation.set(-.7,0,.1);a.host.rightUpperArm.rotation.set(-.7,0,-.1);a.host.leftForearm.rotation.set(-.9,0,0);a.host.rightForearm.rotation.set(-.9,0,0);delete root.userData.approach;
 }

@@ -9,7 +9,7 @@ import {LanternGlow} from './LanternGlow.ts';
 import {FestivalPresentation} from './FestivalPresentation.ts';
 import type {GameState} from './BaiChoiGameEngine.ts';
 import {StageCardRoutine} from './StageCardRoutine.ts';
-import {createRewardPresentation} from './RewardPresentation.ts';
+import {createRewardPresentation,updateRewardPresentation} from './RewardPresentation.ts';
 import {addOsmScenery} from './OsmScenery.ts';
 import {addNeighbourhood,signTexture} from './Neighbourhood.ts';
 /**
@@ -78,6 +78,8 @@ export class HoiAnWorld {
   private festivalState = 'idle';
   private festivalPresentation:FestivalPresentation|null=null;
   public get deliveringMarks(){return this.festivalPresentation?.busy||false;}
+  private onlineFestivalRound=-1;
+  public syncOnlineFestival(round:number,recipients:import('./FestivalPresentation.ts').FestivalRecipient[]){if(this.onlineFestivalRound!==round){this.festivalPresentation?.clear();this.onlineFestivalRound=round;}this.festivalPresentation?.syncRecipients(recipients);}
   public syncFestival(state:GameState,player:THREE.Vector3){this.festivalPresentation?.sync(state,player);}
   private stageCards:StageCardRoutine|null=null;
   public beginStageCall(imageUrl?:string){this.stageCards?.begin(imageUrl);}
@@ -2134,6 +2136,7 @@ export class HoiAnWorld {
     }
     this.stageCards?.update(delta);
     this.festivalPresentation?.update(delta);
+    if(this.rewardPresentation)updateRewardPresentation(this.rewardPresentation,delta);
     for(const spot of this.interactiveSpots)if(spot.type==='vehicle'){const vehicle=this.scene.getObjectByProperty('uuid',String(spot.data?.vehicleId));if(vehicle)spot.position.copy(vehicle.position);}
   }
 

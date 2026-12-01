@@ -167,3 +167,46 @@ test('audience follows mode; reviewed instruments stay supported without invente
   assert.ok(w.scene.getObjectByName('festival-drum'));assert.ok(w.scene.getObjectByName('festival-dan-nhi'));assert.equal(w.scene.getObjectByName('festival-gong'),undefined);
  }
 });
+
+test('online and solo use the same Hiệu flag delivery, including self, without duplicate flags on refresh',()=>{
+ for(const mode of ['hoi_an','binh_dinh'] as const){
+  const w=new HoiAnWorld(new THREE.Scene(),mode),seats=w.interactiveSpots.filter(s=>s.type==='seat');
+  const recipients=[{key:'online-self',position:seats[0].position,count:1},{key:'online-friend',position:seats[1].position,count:1}];
+  w.syncOnlineFestival(1,recipients);assert.equal(w.deliveringMarks,true);
+  for(let i=0;i<260;i++)w.updateWorld(.05,seats[0].position);
+  assert.equal(w.deliveringMarks,false,mode+' delivery must finish before server advances');
+  const flags=w.scene.getObjectByName('festival-hit-marks')!;
+  assert.equal(flags.children.length,2);assert.ok(flags.getObjectByName('hit-online-self-1'));assert.ok(flags.getObjectByName('hit-online-friend-1'));
+  w.syncOnlineFestival(1,recipients);assert.equal(w.deliveringMarks,false);assert.equal(flags.children.length,2);
+  w.syncOnlineFestival(1,[{...recipients[0],count:3},recipients[1]]);
+  for(let i=0;i<260;i++)w.updateWorld(.05,seats[0].position);
+  assert.equal(flags.children.length,4);assert.ok(flags.getObjectByName('hit-online-self-3'));
+  w.presentReward(seats[0].position,0);
+  assert.ok(w.scene.getObjectByName(mode==='hoi_an'?'hoi-an-souvenir-lantern':'bau-da-ceremonial-cup'));
+  w.syncOnlineFestival(2,recipients.map(r=>({...r,count:0})));assert.equal(flags.children.length,0);
+ }
+});
+
+test('shared reward ceremony approaches the winner and presents the correct local souvenir',async()=>{
+ const {createRewardPresentation,updateRewardPresentation}=await import('./RewardPresentation.ts');
+ for(const mode of ['hoi_an','binh_dinh'] as const){
+  const p=new THREE.Vector3(8,1.46,3),yaw=.4,root=createRewardPresentation(mode,p,yaw);
+  const target=p.clone().add(new THREE.Vector3(Math.sin(yaw)*2,0,Math.cos(yaw)*2));
+  assert.ok(root.position.distanceTo(target)>1);
+  for(let i=0;i<120;i++)updateRewardPresentation(root,1/60);
+  assert.ok(root.position.distanceTo(target)<.025);assert.equal(root.userData.approach,undefined);
+  assert.ok(root.getObjectByName(mode==='hoi_an'?'hoi-an-souvenir-lantern':'bau-da-ceremonial-cup'));
+ }
+});
+
+test('souvenir stays clear of the actual seated first-person camera on both maps',async()=>{
+ const {createRewardPresentation,updateRewardPresentation}=await import('./RewardPresentation.ts');
+ const {ConceptPlayerRig}=await import('./ConceptPlayerRig.ts');
+ for(const gender of ['male','female'] as const)for(const mode of ['hoi_an','binh_dinh'] as const)for(const yaw of [0,Math.PI/4,-Math.PI/2,Math.PI]){
+  const p=new THREE.Vector3(8,1.46,3),rig=new ConceptPlayerRig(gender);rig.group.position.copy(p);rig.group.rotation.y=yaw;rig.applyPose('sit_floor',0,true);rig.group.updateWorldMatrix(true,true);
+  const eye=rig.headGroup.localToWorld(new THREE.Vector3(0,.019,.105));
+  const reward=createRewardPresentation(mode,p,yaw);for(let i=0;i<180;i++)updateRewardPresentation(reward,1/60);reward.updateWorldMatrix(true,true);
+  const gift=reward.getObjectByName(mode==='hoi_an'?'hoi-an-souvenir-lantern':'bau-da-ceremonial-cup')!;
+  assert.ok(gift.getWorldPosition(new THREE.Vector3()).distanceTo(eye)>.65,gender+' '+mode+' '+yaw);
+ }
+});
