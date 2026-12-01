@@ -109,7 +109,7 @@ export function SiteOperations({
   useEffect(() => {
     void load();
     if (admin) return;
-    const id = setInterval(load, 15000);
+    const id = setInterval(()=>{if(document.visibilityState==='visible')void load();}, 15000);
     return () => clearInterval(id);
   }, [admin, isAdmin]);
   const save = async () => {
