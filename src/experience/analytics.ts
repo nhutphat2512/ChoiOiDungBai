@@ -60,7 +60,7 @@ export async function flushAggregate(){
  try{await fetch('/api/experience/aggregate',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json'},body:JSON.stringify({counts})});}catch{/* Best effort: do not retry an ambiguously delivered batch or block UI. */}
 }
 export async function trackExperience(event:ExperienceEvent,options:{map?:'hoi_an'|'binh_dinh'|'none';mode?:'single'|'multiplayer'|'none';once?:string;shared?:string}={}){
- void trackOptionalExperience(event,options);
+ // Identified optional collection is retired; prior consent never reactivates it.
  if(navigator.webdriver||/bot|crawler|spider|headless|lighthouse|pagespeed/i.test(navigator.userAgent)||navigator.doNotTrack==='1'||(navigator as any).globalPrivacyControl===true)return;
  await analyticsConfigured();if(!aggregateEnabled)return;
  const map=options.map||'none',mode=options.mode||'none';
