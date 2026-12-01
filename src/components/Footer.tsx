@@ -78,7 +78,8 @@ export const Footer: React.FC<FooterProps> = () => {
         </div>
 
         {/* Bottom bar */}
-        <div className="mt-10 pt-6 border-t border-white/10 flex items-center justify-center text-center text-xs text-[#A89482]">
+        <div className="mt-10 pt-6 border-t border-white/10 flex items-center justify-center flex-wrap gap-x-5 gap-y-2 text-center text-xs text-[#A89482]">
+          <a href="/quyen-rieng-tu" className="hover:underline">Quyền riêng tư</a>
           <p>© 2026 Chòi Oi Đúng Bài. All rights reserved.</p>
         </div>
       </div>
