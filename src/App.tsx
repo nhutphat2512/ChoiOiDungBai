@@ -18,7 +18,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { Header } from "./components/Header.tsx";
 import { Footer } from "./components/Footer.tsx";
 import { AnimatedSection, FadeInItem } from "./components/AnimatedSection.tsx";
-import { AdminView } from "./components/views/AdminView.tsx";
+const AdminView=React.lazy(()=>import("./components/views/AdminView.tsx").then(m=>({default:m.AdminView})));
 import { AppProvider, useApp } from "./context/AppContext.tsx";
 import { translations } from "./data/translations.ts";
 const BaiChoiSimulator = React.lazy(() =>
@@ -253,6 +253,7 @@ export function MainApp() {
                 <div className="flex flex-col items-center">
                   <img
                     src={siteImage(hero.logoImg)}
+                    fetchPriority="high"
                     decoding="async"
                     alt="Logo Chòi Oi Đúng Bài"
                     className="h-32 sm:h-40 md:h-44 w-auto object-contain filter drop-shadow-md transition-transform duration-300 hover:scale-102"
@@ -1004,7 +1005,7 @@ export function MainApp() {
                   : "overflow-y-auto p-4 sm:p-6"
               } bg-[#FFFDF5]/50 dark:bg-[#0A1812]/60`}
             >
-              <AdminView onCloseModal={() => void closeAdmin()} />
+              <React.Suspense fallback={<p role="status">Đang mở quản trị…</p>}><AdminView onCloseModal={() => void closeAdmin()} /></React.Suspense>
             </div>
           </div>
         </div>
@@ -1020,7 +1021,7 @@ export function App() {
   return (
     <AppProvider>
       <ExperienceTracking />
-      {window.location.pathname.replace(/\/$/, "") === "/quyen-rieng-tu" ? <><PrivacyChoice /><Footer /></> : <SiteOperations adminAccess={<AdminView />}>
+      {window.location.pathname.replace(/\/$/, "") === "/quyen-rieng-tu" ? <><PrivacyChoice /><Footer /></> : <SiteOperations adminAccess={<React.Suspense fallback={<p role="status">Đang mở quản trị…</p>}><AdminView /></React.Suspense>}>
         <MainApp />
       </SiteOperations>}
     </AppProvider>
