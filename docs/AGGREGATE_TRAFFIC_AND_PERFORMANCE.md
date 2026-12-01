@@ -1,5 +1,7 @@
 # Bộ đếm truy cập tự động và tối ưu hiệu năng
 
+> **Cập nhật giao diện cuối:** Đã xóa hoàn toàn khung lựa chọn thống kê, các nút và trạng thái. Luồng trackExperience không gọi kênh có mã trình duyệt nữa, kể cả có đồng ý cũ; chỉ đếm tổng hợp. Hàm/API rút đồng ý cũ giữ để xử lý dữ liệu đã gửi và quyền yêu cầu qua email trong chính sách. Không bật lại thu thập có định danh khi không có UI lựa chọn.
+
 01/12/2026 — thay đổi source V2, không deploy hoặc đổi môi trường Production trong task này.
 
 ## Hai luồng thống kê được phân biệt
