@@ -5,9 +5,10 @@ export interface ReportRange {
 }
 export interface AnalyticsData {
   enabled?: boolean;
+  method?: string;
   days: { date: string; counts: Record<string, number> }[];
-  sessions: number;
-  uniqueBrowsers: number;
+  sessions: number | null;
+  uniqueBrowsers: number | null;
 }
 export interface ReportRow {
   date: string;
@@ -144,7 +145,7 @@ export async function createAnalyticsWorkbook(
     ["Phiên trong khoảng ngày", data.sessions],
     ["Trình duyệt ước tính", data.uniqueBrowsers],
   ] as const)
-    if (Number.isSafeInteger(value) && value >= 0)
+    if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0)
       overview.addRow([label, value]);
   daily.addRow([
     "Ngày",

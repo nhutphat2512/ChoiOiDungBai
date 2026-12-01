@@ -1,10 +1,10 @@
 import { ANALYTICS_POLICY, type ExperienceEvent } from './types.ts';
 const choiceKey='choioi.analytics.choice.v1', visitorKey='choioi.analytics.visitor.v1', sessionKey='choioi.analytics.session.v2';
-let enabled=false, configuration:Promise<void>|null=null;
+let aggregateEnabled=false,enabled=false, configuration:Promise<void>|null=null;
 export const publicTrackingSuspended=()=>!enabled;
 export function analyticsConfigured(){
   if(!configuration) configuration=fetch('/api/experience/config',{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(8000)})
-    .then(r=>r.ok?r.json():null).then(d=>{enabled=d?.analyticsEnabled===true&&d?.policy===ANALYTICS_POLICY;}).catch(()=>{enabled=false;});
+    .then(r=>r.ok?r.json():null).then(d=>{enabled=d?.analyticsEnabled===true&&d?.policy===ANALYTICS_POLICY;aggregateEnabled=d?.aggregateEnabled===true;}).catch(()=>{enabled=false;});
   return configuration;
 }
 export function analyticsChoice(){try{const c=JSON.parse(localStorage.getItem(choiceKey)||'null');return c?.allowed===true&&c?.policy===ANALYTICS_POLICY;}catch{return false;}}
@@ -25,8 +25,8 @@ export async function chooseAnalytics(allowed:boolean){
     }
   }
 }
-export async function trackExperience(event:ExperienceEvent,{map='none',mode='none',once,shared}:{map?:'hoi_an'|'binh_dinh'|'none';mode?:'single'|'multiplayer'|'none';once?:string;shared?:string}={}){
-  if(!analyticsChoice()||/bot|crawler|spider|headless|lighthouse|pagespeed/i.test(navigator.userAgent)||navigator.webdriver)return;
+export async function trackOptionalExperience(event:ExperienceEvent,{map='none',mode='none',once,shared}:{map?:'hoi_an'|'binh_dinh'|'none';mode?:'single'|'multiplayer'|'none';once?:string;shared?:string}={}){
+  if(navigator.doNotTrack==='1'||(navigator as any).globalPrivacyControl===true||!analyticsChoice()||/bot|crawler|spider|headless|lighthouse|pagespeed/i.test(navigator.userAgent)||navigator.webdriver)return;
   await analyticsConfigured();if(!enabled||!analyticsChoice())return;
   try{
     const send=async()=>{
@@ -48,4 +48,27 @@ export async function trackExperience(event:ExperienceEvent,{map='none',mode='no
     // Serialize session creation across tabs where Web Locks is supported.
     if(navigator.locks)await navigator.locks.request('choioi-analytics-send',send);else await send();
   }catch{/* Optional statistics cannot block gameplay. */}
+}
+
+// No persistent storage, cookie, URL, identifier or per-person history in this channel.
+let pending:Record<string,number>={},timer:ReturnType<typeof setTimeout>|undefined;
+const seen=new Set<string>();
+export async function flushAggregate(){
+ if(timer){clearTimeout(timer);timer=undefined;}
+ if(!Object.keys(pending).length)return;
+ const counts=pending;pending={};
+ try{await fetch('/api/experience/aggregate',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,signal:AbortSignal.timeout(8000),headers:{'Content-Type':'application/json'},body:JSON.stringify({counts})});}catch{/* Best effort: do not retry an ambiguously delivered batch or block UI. */}
+}
+export async function trackExperience(event:ExperienceEvent,options:{map?:'hoi_an'|'binh_dinh'|'none';mode?:'single'|'multiplayer'|'none';once?:string;shared?:string}={}){
+ void trackOptionalExperience(event,options);
+ if(navigator.webdriver||/bot|crawler|spider|headless|lighthouse|pagespeed/i.test(navigator.userAgent)||navigator.doNotTrack==='1'||(navigator as any).globalPrivacyControl===true)return;
+ await analyticsConfigured();if(!aggregateEnabled)return;
+ const map=options.map||'none',mode=options.mode||'none';
+ const once=event==='page_view'?'page:'+location.pathname:options.shared||options.once;
+ const key=[event,map,mode].join('|'),dedup=once?key+':'+once:'';
+ if(dedup&&seen.has(dedup))return;
+ if(dedup){if(seen.size>=1000)seen.clear();seen.add(dedup);}
+ if(Object.keys(pending).length>=32||pending[key]>=20||Object.values(pending).reduce((n,v)=>n+v,0)>=100)void flushAggregate();
+ pending[key]=(pending[key]||0)+1;
+ if(!timer)timer=setTimeout(()=>void flushAggregate(),2000);
 }

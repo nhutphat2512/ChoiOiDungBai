@@ -1,14 +1,15 @@
 import React,{useEffect,useState} from 'react';
-import {analyticsChoice,analyticsConfigured,chooseAnalytics,publicTrackingSuspended,trackExperience} from './analytics.ts';
-/** Consent-gated measurement lifecycle; renders no public controls or overlays. */
+import {analyticsChoice,analyticsConfigured,chooseAnalytics,publicTrackingSuspended,trackExperience,trackOptionalExperience,flushAggregate} from './analytics.ts';
+/** Aggregate counters plus consent-gated optional measurement; no public controls or overlays. */
 export function ExperienceTracking(){
  useEffect(()=>{
   void analyticsConfigured().then(()=>{void trackExperience('page_view');});
   const page=()=>void trackExperience('page_view');window.addEventListener('popstate',page);
   const assetError=(event:Event)=>{if(event.target instanceof HTMLImageElement||event.target instanceof HTMLScriptElement||event.target instanceof HTMLMediaElement)void trackExperience('asset_load_error');};
   const loadSample=()=>{const nav=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined;if(nav&&nav.duration>0)void trackExperience(nav.duration<3000?'page_load_fast':'page_load_slow',{once:'page-load-sample'});};
+  const flush=()=>{if(document.visibilityState==='hidden')void flushAggregate();};window.addEventListener('pagehide',flushAggregate);document.addEventListener('visibilitychange',flush);
   window.addEventListener('error',assetError,true);window.addEventListener('load',loadSample);loadSample();
-  return()=>{window.removeEventListener('error',assetError,true);window.removeEventListener('load',loadSample);window.removeEventListener('popstate',page);};
+  return()=>{window.removeEventListener('pagehide',flushAggregate);document.removeEventListener('visibilitychange',flush);window.removeEventListener('error',assetError,true);window.removeEventListener('load',loadSample);window.removeEventListener('popstate',page);};
  },[]);
  return null;
 }
@@ -16,7 +17,7 @@ export function PrivacyChoice(){
  useEffect(()=>{const previous=document.title;document.title="Chính sách quyền riêng tư | Chòi Oi Đúng Bài";return()=>{document.title=previous;};},[]);
  const [allowed,setAllowed]=useState(false),[configured,setConfigured]=useState(false),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
  useEffect(()=>{const sync=()=>setAllowed(analyticsChoice());sync();void analyticsConfigured().then(()=>setConfigured(!publicTrackingSuspended()));window.addEventListener('storage',sync);window.addEventListener('choioi-analytics-choice',sync);return()=>{window.removeEventListener('storage',sync);window.removeEventListener('choioi-analytics-choice',sync);};},[]);
- async function choose(value:boolean){setBusy(true);try{await chooseAnalytics(value);setMessage(value?(configured?'Đã lưu lựa chọn Đồng ý.':'Đã lưu lựa chọn Đồng ý. Thống kê hiện chưa hoạt động.'):'Đã lưu lựa chọn Từ chối và dừng thống kê tùy chọn.');if(value&&configured)void trackExperience('page_view');}catch(e){setMessage((e as Error).message);}finally{setAllowed(analyticsChoice());setBusy(false);}}
+ async function choose(value:boolean){setBusy(true);try{await chooseAnalytics(value);setMessage(value?(configured?'Đã lưu lựa chọn Đồng ý.':'Đã lưu lựa chọn Đồng ý. Thống kê tùy chọn có phân biệt trình duyệt chưa được mở.'):'Đã lưu lựa chọn Từ chối và dừng thống kê tùy chọn.');if(value&&configured)void trackOptionalExperience('page_view');}catch(e){setMessage((e as Error).message);}finally{setAllowed(analyticsChoice());setBusy(false);}}
  return <main className="privacy-page"><a className="privacy-back" href="/">← Về trang chủ</a><article aria-labelledby="privacy-title">
   <header className="privacy-header"><p className="privacy-eyebrow">CHÒI OI ĐÚNG BÀI</p><h1 id="privacy-title">Chính sách quyền riêng tư</h1><p className="privacy-date">Cập nhật ngày <time dateTime="2026-12-01">01 tháng 12 năm 2026</time></p></header>
   <div className="privacy-intro">
@@ -41,10 +42,11 @@ export function PrivacyChoice(){
   </section>
   <section aria-labelledby="privacy-statistics"><h2 id="privacy-statistics">4. Thống kê và quyền lựa chọn</h2>
    <p>Thông tin cần cho kết nối, bảo vệ website và duy trì tính năng được phân biệt với thống kê tùy chọn. Cookie và phần ghi nhớ trên trình duyệt có thể được dùng để giữ phiên tham gia, lựa chọn nhân vật hoặc trạng thái đăng nhập của người quản trị.</p>
-   <p>Thống kê tùy chọn chỉ được gửi khi chức năng này được mở và bạn chủ động đồng ý. Việc tiếp tục truy cập, im lặng hoặc không chọn một nút không được coi là đồng ý. Từ chối không làm mất quyền tìm hiểu nội dung hoặc chơi.</p>
-   <p>Khi được sử dụng, thống kê có thông tin phân biệt trình duyệt và phiên truy cập, nên không được coi là hoàn toàn ẩn danh. Số trình duyệt ước tính không tương đương với số người thực tế. Tên nhân vật, nội dung giọng nói và ảnh photobooth không nằm trong thông tin thống kê được gửi.</p>
-   <p>Bạn có thể đồng ý, từ chối hoặc rút lại tại đây trên trình duyệt đang sử dụng. Khi rút lại, việc gửi mới dừng lại; website gửi yêu cầu loại bỏ liên kết thống kê với trình duyệt của bạn. Nếu chưa thực hiện được do mất kết nối, bạn sẽ được thông báo để thử lại. Các số đếm đã tổng hợp có thể được giữ lại.</p>
-   <div className="privacy-preferences" aria-label="Lựa chọn thống kê tùy chọn"><p role="status">{allowed?'Lựa chọn hiện tại: Đồng ý.':'Lựa chọn hiện tại: Từ chối.'}{!configured&&' Thống kê hiện chưa hoạt động.'}</p><div className="privacy-choice-actions"><button disabled={busy} onClick={()=>void choose(true)}>Đồng ý</button><button disabled={busy} onClick={()=>void choose(false)}>Từ chối</button></div>{message&&<p role="status">{message}</p>}</div>
+   <p>Website tự động cộng số lượt truy cập và hoạt động theo ngày để đánh giá nội dung. Bộ đếm này không lưu tên, địa chỉ mạng, thông tin phòng, mã trình duyệt hay lịch sử của từng người; số lượt không phải số người khác nhau. Tín hiệu yêu cầu không theo dõi của trình duyệt được tôn trọng. Thông tin kết nối cần thiết vẫn có thể được bên vận hành đường truyền xử lý như nêu tại mục 6.</p>
+   <p>Thống kê tùy chọn có thông tin phân biệt trình duyệt chỉ được gửi khi chức năng này được mở và bạn chủ động đồng ý. Việc tiếp tục truy cập, im lặng hoặc không chọn một nút không được coi là đồng ý. Từ chối không làm mất quyền tìm hiểu nội dung hoặc chơi.</p>
+   <p>Khi được sử dụng, thống kê tùy chọn có thông tin phân biệt trình duyệt và phiên truy cập, nên không được coi là hoàn toàn ẩn danh. Số trình duyệt ước tính không tương đương với số người thực tế. Tên nhân vật, nội dung giọng nói và ảnh photobooth không nằm trong thông tin thống kê được gửi.</p>
+   <p>Đối với thống kê tùy chọn có thông tin phân biệt trình duyệt, bạn có thể đồng ý, từ chối hoặc rút lại tại đây trên trình duyệt đang sử dụng. Khi rút lại, việc gửi mới dừng lại; website gửi yêu cầu loại bỏ liên kết thống kê với trình duyệt của bạn. Nếu chưa thực hiện được do mất kết nối, bạn sẽ được thông báo để thử lại. Các số đếm đã tổng hợp có thể được giữ lại.</p>
+   <details className="privacy-preferences"><summary>Lựa chọn thống kê tùy chọn</summary><p role="status">{allowed?'Lựa chọn hiện tại: Đồng ý.':'Lựa chọn hiện tại: Từ chối.'}{!configured&&' Thống kê tùy chọn có phân biệt trình duyệt chưa được mở.'}</p><div className="privacy-choice-actions"><button disabled={busy} onClick={()=>void choose(true)}>Đồng ý</button><button disabled={busy} onClick={()=>void choose(false)}>Từ chối</button></div>{message&&<p role="status">{message}</p>}</details>
   </section>
   <section aria-labelledby="privacy-retention"><h2 id="privacy-retention">5. Bảo vệ và lưu giữ thông tin</h2>
    <p>Dự án giới hạn việc tiếp cận thông tin theo nhiệm vụ quản trị và sử dụng các biện pháp bảo vệ phù hợp với hoạt động của website. Không có phương thức truyền hoặc lưu trữ nào bảo đảm an toàn tuyệt đối; vui lòng báo cho chúng tôi nếu phát hiện dấu hiệu sử dụng thông tin trái phép.</p>
