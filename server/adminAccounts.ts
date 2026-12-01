@@ -101,6 +101,7 @@ export function requiredPermissions(
 ): Array<[AdminModule, AdminAction]> | null {
   const p = q.originalUrl.split("?")[0],
     method = q.method;
+  if (p.startsWith("/api/admin/multiplayer-access")) return [["operations", "edit"]];
   if (p === "/api/admin/analytics")
     return q.method === "GET" ? [["backup", "view"]] : null;
   if (p === "/api/admin/subtitles")

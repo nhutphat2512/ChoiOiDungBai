@@ -38,6 +38,7 @@ test("voice mic defaults off, listening and volume are independent, leaving stop
   assert.equal(c.state.mic, false);
   await c.connect();
   assert.deepEqual(micCalls, [false]);
+  assert.equal(c.state.listening,true);
   await c.setMic(true);
   assert.equal(c.state.mic, true);
   c.setListening(false);
@@ -89,4 +90,9 @@ test('leaving while token is pending cancels connect and never opens the microph
  const c=new VoiceController(()=>new Promise(r=>resolve=r),()=>{},()=>{created++;return {} as any;});
  const pending=c.connect();assert.equal(c.state.connecting,true);await c.disconnect();resolve({url:'wss://fixture.invalid',token:'test-only'});await pending;
  assert.equal(created,0);assert.equal(c.state.connected,false);assert.equal(c.state.mic,false);assert.equal(c.state.connecting,false);
+});
+
+test('blocked voice playback keeps connected listening state and never opens mic',async()=>{
+ const micCalls:boolean[]=[];const room:any={on(){},connect:async()=>{},disconnect:async()=>{},startAudio:async()=>{throw Error('autoplay blocked');},localParticipant:{audioTrackPublications:new Map(),setMicrophoneEnabled:async(v:boolean)=>{micCalls.push(v);}}};
+ const c=new VoiceController(async()=>({url:'wss://fixture.invalid',token:'fixture'}),()=>{},()=>room);await c.connect();assert.equal(c.state.connected,true);assert.equal(c.state.listening,true);assert.equal(c.state.mic,false);assert.deepEqual(micCalls,[false]);assert.match(c.state.error,/Bật nghe/);c.dispose();
 });

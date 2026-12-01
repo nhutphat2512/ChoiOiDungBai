@@ -78,13 +78,14 @@ function fixture() {
   };
   return { data, db, password };
 }
-async function serve(enabled = true) {
+async function serve(enabled = true, privacyReviewed = true) {
   const f = fixture(),
     app = express();
   app.use(express.json());
   const auth = installAccountAuth(app, f.db, { secure: false });
   installExperienceApi(app, f.db, auth.requireAdmin, {
     analyticsEnabled: enabled,
+    privacyReviewed,
     salt: "s".repeat(64),
     clock: () => Date.parse("2026-11-29T10:00:00Z"),
   });
@@ -532,4 +533,17 @@ test("generated ASR is visible only to CMS, import creates review drafts and nev
   } finally {
     a.server.close();
   }
+});
+
+
+test("analytics privacy review gate stays closed, crawler ignored and withdrawn visitor cannot resume", async()=>{
+ const closed=await serve(true,false);
+ try{assert.equal((await (await closed.call('/api/experience/config')).json()).analyticsEnabled,false);assert.equal((await closed.call('/api/experience/analytics','POST',{})).status,503);}finally{closed.server.closeAllConnections(); await new Promise<void>(r=>closed.server.close(()=>r()));}
+ const a=await serve();
+ try{
+  const body={event:'page_view',eventId:crypto.randomUUID(),visitorId:crypto.randomUUID(),sessionId:crypto.randomUUID(),map:'none',mode:'none',consent:true,policy:ANALYTICS_POLICY};
+  assert.equal((await a.call('/api/experience/analytics','POST',body)).status,202);
+  assert.equal((await a.call('/api/experience/analytics/withdraw','POST',{visitorId:body.visitorId})).status,200);
+  assert.equal((await a.call('/api/experience/analytics','POST',{...body,eventId:crypto.randomUUID()})).status,403);
+ }finally{a.server.closeAllConnections(); await new Promise<void>(r=>a.server.close(()=>r()));}
 });

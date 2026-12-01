@@ -1,4 +1,5 @@
 import test from "node:test";
+import crypto from "node:crypto";
 import assert from "node:assert/strict";
 import express from "express";
 import { CloudStore } from "./cloudStore.ts";
@@ -48,6 +49,8 @@ test("real CloudStore uses HTTP PostgREST contract across two backend instances;
     ]),
     rest = express();
   rest.use(express.json({ limit: "2mb" }));
+  const accessSecret=crypto.randomBytes(32).toString("hex"),pin=String(crypto.randomInt(1000000)).padStart(6,"0");
+  documents.set("mp-access-codes-v1",{revision:0,audit:[],items:[{id:"test-code",version:0,status:"active",expiresAt:null,uses:0,digest:crypto.createHmac("sha256",accessSecret).update("pin:"+pin).digest("base64url")}]});
   let requests = 0;
   rest.all("/rest/v1/app_documents", (q, r) => {
     requests++;
@@ -105,7 +108,7 @@ test("real CloudStore uses HTTP PostgREST contract across two backend instances;
       installMultiplayer(
         app,
         new CloudStore(storage.url, "local-only-service-key"),
-        { enabled: true, secure: false, voiceAdmin: () => null },
+        { accessSecret,enabled: true, secure: false, durationForAudio:()=>1,voiceAdmin: () => null },
       );
       app.use((e: any, _q: any, r: any, _n: any) =>
         r.status(503).json({ message: e.message }),
@@ -117,13 +120,14 @@ test("real CloudStore uses HTTP PostgREST contract across two backend instances;
   const client = () => {
     let cookie = "";
     return async (url: string, path: string, body?: any) => {
+      if(!cookie){const access=await fetch(url+"/api/multiplayer/access",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:pin})});assert.equal(access.status,200);cookie=access.headers.get("set-cookie")!.split(";")[0];}
       const r = await fetch(url + "/api/multiplayer/" + path, {
         method: body ? "POST" : "GET",
         headers: { cookie, "content-type": "application/json" },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
       if (r.headers.get("set-cookie"))
-        cookie = r.headers.get("set-cookie")!.split(";")[0];
+        cookie = [cookie.split("; ").filter(x=>!x.startsWith("choioi_player=")).join("; "),r.headers.get("set-cookie")!.split(";")[0]].filter(Boolean).join("; ");
       assert.ok(r.ok, await r.clone().text());
       return r.json();
     };
@@ -150,17 +154,19 @@ test("real CloudStore uses HTTP PostgREST contract across two backend instances;
     );
     await one(a.url, "rooms/" + room.id + "/action", {
       type: "ready",
-      ready: true,
+      ready: true,audioUnlocked:true,
     });
     await two(b.url, "rooms/" + room.id + "/action", {
       type: "ready",
-      ready: true,
+      ready: true,audioUnlocked:true,
     });
     const playing = await one(a.url, "rooms/" + room.id + "/action", {
       type: "start",
     });
     const other = await two(b.url, "rooms/" + room.id);
-    assert.deepEqual(other.game.hands, playing.game.hands);
+    assert.deepEqual(other.game.scores, playing.game.scores);
+    assert.deepEqual(Object.keys(other.game.hands),[other.selfId]);
+    assert.deepEqual(Object.keys(playing.game.hands),[playing.selfId]);
     assert.equal(other.game.status, "playing");
     assert.ok(requests > 20);
   } finally {

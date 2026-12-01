@@ -81,6 +81,7 @@ export class CloudStore {
     if (
       key.startsWith("mp-room:") ||
       key.startsWith("analytics-day:") ||
+      key === "mp-access-codes-v1" ||
       key === "experience-subtitles" ||
       key === "admin-access-v1"
     ) {

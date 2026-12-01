@@ -25,10 +25,12 @@ export function installExperienceApi(
   {
     analyticsEnabled = process.env.ANALYTICS_ENABLED === "true",
     salt = process.env.ANALYTICS_SALT || "",
+    privacyReviewed = process.env.ANALYTICS_PRIVACY_REVIEWED === "true",
     clock = Date.now,
     cleanup,
   }: {
     analyticsEnabled?: boolean;
+    privacyReviewed?: boolean;
     salt?: string;
     clock?: () => number;
     cleanup?: () => Promise<unknown>;
@@ -71,7 +73,7 @@ export function installExperienceApi(
     );
   }
   const configured = () => {
-    if (!analyticsEnabled || salt.length < 32)
+    if (!analyticsEnabled || !privacyReviewed || salt.length < 32)
       throw fail(503, "Thống kê chưa được bật/cấu hình trên máy chủ.");
   };
   const dateRange = (from: any, to: any) => {
@@ -128,7 +130,7 @@ export function installExperienceApi(
   });
   app.get("/api/experience/config", (_q, r) =>
     r.json({
-      analyticsEnabled: analyticsEnabled && salt.length >= 32,
+      analyticsEnabled: analyticsEnabled && privacyReviewed && salt.length >= 32,
       policy: ANALYTICS_POLICY,
     }),
   );
@@ -161,11 +163,14 @@ export function installExperienceApi(
         !["single", "multiplayer", "none"].includes(b.mode)
       )
         throw fail(400, "Sự kiện hoặc lựa chọn đồng ý không hợp lệ.");
+      if (/bot|crawler|spider|headless|lighthouse|pagespeed/i.test(q.get('user-agent') || '')) return void r.status(202).json({success:true, ignored:true});
       await limit(q, b.visitorId);
       const date = day(clock()),
         visitor = hash("visitor:" + b.visitorId),
         session = hash("session:" + b.sessionId),
         event = hash("event:" + b.eventId);
+      const revokedKey = "analytics-limit:withdrawn:" + visitor;
+      if (await db.get(revokedKey)) throw fail(403, "Mã thống kê đã rút đồng ý.");
       await cas(
         "analytics-day:" + date,
         (v) => {
@@ -196,6 +201,8 @@ export function installExperienceApi(
           expiresAt: Date.parse(date + "T00:00:00+07:00") + 90 * 86400000,
         },
       );
+      // Withdrawal wins even if it raced a daily write.
+      if (await db.get(revokedKey)) await cas("analytics-day:" + date, v => { delete v.visitors[visitor]; }, {});
       r.status(202).json({ success: true });
     }),
   );
@@ -208,6 +215,7 @@ export function installExperienceApi(
       await limit(q, q.body.visitorId, 12, "withdraw");
       const id = hash("visitor:" + q.body.visitorId),
         dates = dateRange(day(clock() - 89 * 86400000), day(clock()));
+      await db.put("analytics-limit:withdrawn:" + id, {until: clock() + 90 * 86400000});
       const records = await bulk(dates.map((d) => "analytics-day:" + d));
       for (let i = 0; i < records.length; i++)
         if (records[i]?.visitors?.[id])
@@ -243,7 +251,9 @@ export function installExperienceApi(
         return [{ date: dates[i], counts: v.counts }];
       });
       r.json({
-        enabled: analyticsEnabled && salt.length >= 32,
+        enabled: analyticsEnabled && privacyReviewed && salt.length >= 32,
+        method: "consented-pseudonymous-v2",
+        timezone: "Asia/Ho_Chi_Minh",
         days,
         uniqueBrowsers: visitors.size,
         sessions: sessions.size,

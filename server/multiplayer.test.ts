@@ -68,6 +68,8 @@ function fixture() {
   return {
     db,
     data,
+    accessSecret:crypto.randomBytes(32).toString("hex"),
+    pin:String(crypto.randomInt(1000000)).padStart(6,"0"),
     cookies: new Map<string,string>(),
     clock: () => now,
     advance: (ms: number) => {
@@ -78,7 +80,9 @@ function fixture() {
 async function serve(f: ReturnType<typeof fixture>, options: any = {}) {
   const app = express();
   app.use(express.json());
+  if(options.enabled!==false && !await f.db.get("mp-access-codes-v1"))await f.db.put("mp-access-codes-v1",{revision:0,audit:[],items:[{id:"fixture-code",digest:crypto.createHmac("sha256",f.accessSecret).update("pin:"+f.pin).digest("base64url"),version:0,status:"active",expiresAt:null,uses:0}]});
   installMultiplayer(app, f.db, {
+    accessSecret:f.accessSecret,
     secure: false,
     clock: f.clock,
     durationForAudio:()=>1, // Fixture recordings have a one-second test duration, never a production fallback.
@@ -95,6 +99,8 @@ async function serve(f: ReturnType<typeof fixture>, options: any = {}) {
     return {
       getCookie: () => cookie,
       call: async (path: string, method = "GET", body?: any) => {
+        if(options.enabled!==false&&!cookie.includes("choioi_mp_access=")){const access=await fetch(base+"/api/multiplayer/access",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:f.pin})});cookie=[cookie,access.headers.get("set-cookie")?.split(";")[0]].filter(Boolean).join("; ");}
+        if(body?.type==='ready'&&body.ready)body={...body,audioUnlocked:true};
         if(!options.manualAudio && body?.type==='ack') {const state=await f.db.get('mp-room:'+path.split('/')[1]);body={...body,callId:state?.game.call?.id};}
         const r = await fetch(base + "/api/multiplayer/" + path, {
           method,
@@ -102,7 +108,7 @@ async function serve(f: ReturnType<typeof fixture>, options: any = {}) {
           ...(body ? { body: JSON.stringify(body) } : {}),
         });
         if (r.headers.get("set-cookie"))
-          cookie = r.headers.get("set-cookie")!.split(";")[0];
+          cookie = [cookie.split("; ").filter(c=>!c.startsWith("choioi_player=")).join("; "),r.headers.get("set-cookie")!.split(";")[0]].filter(Boolean).join("; ");
         const snapshot=await r.clone().json().catch(()=>null);
         if(snapshot?.selfId)f.cookies.set(snapshot.selfId,cookie);
         // Legacy gameplay tests use real HTTP preparation, with a controlled clock. Dedicated barrier tests opt out.
@@ -180,7 +186,7 @@ for (let humans = 1; humans <= 9; humans++)
       assert.equal(started.status, 200);
       const game = await started.json();
       assert.equal(game.game.status, "playing");
-      assert.equal(Object.keys(game.game.hands).length, humans);
+      assert.equal(Object.keys(game.game.hands).length, 1);
       assert.equal(game.game.order, undefined);
       assert.equal(game.deck, undefined);
       assert.equal(game.members.filter((m: any) => m.bot).length, 0);
@@ -296,7 +302,7 @@ test("two independent HTTP clients share motion, cards, flags, bots, host transf
       [one, created.selfId],
       [two, joined.selfId],
     ] as const) {
-      if (claiming.game.hands[idp].ids.includes(claiming.game.call.card.id))
+      if ((await f.db.get("mp-room:"+id)).game.hands[idp].ids.includes(claiming.game.call.card.id))
         assert.equal(
           (
             await client.call("rooms/" + id + "/action", "POST", {
@@ -310,18 +316,18 @@ test("two independent HTTP clients share motion, cards, flags, bots, host transf
     const resolved = await (await one.call("rooms/" + id)).json();
     assert.ok(
       resolved.members.some(
-        (m: any) => resolved.game.hands[m.id].matched.length === 1,
+        (m: any) => resolved.game.scores[m.id] === 1,
       ),
     );
     assert.deepEqual(
-      (await (await two.call("rooms/" + id)).json()).game,
-      resolved.game,
+      (await (await two.call("rooms/" + id)).json()).game.scores,
+      resolved.game.scores,
     );
-    const oldHands = structuredClone(resolved.game.hands);
+    const oldHands = structuredClone((await f.db.get("mp-room:"+id)).game.hands[joined.selfId]);
     await one.call("rooms/" + id + "/action", "POST", { type: "leave" });
     const successor = await (await two.call("rooms/" + id)).json();
     assert.equal(successor.hostId, joined.selfId);
-    assert.deepEqual(successor.game.hands, oldHands);
+    assert.deepEqual(successor.game.hands[joined.selfId], oldHands);
     assert.equal(successor.members.length, 9);
     assert.equal(successor.members.filter((m: any) => m.bot).length, 7);
   } finally {
@@ -446,7 +452,7 @@ test("disconnect reserves existing identity and hand without spawning bots", asy
     const start = await (
         await one.call("rooms/" + id + "/action", "POST", { type: "start" })
       ).json(),
-      hand = structuredClone(start.game.hands[joined.selfId]);
+      hand = structuredClone((await f.db.get("mp-room:"+id)).game.hands[joined.selfId]);
     f.advance(44000);
     await one.call("rooms/" + id);
     const rejoin = await (
@@ -506,7 +512,7 @@ test("bots receive flags from the same authoritative calls and can win a complet
     assert.equal(view.game.status, "finished");
     assert.ok(view.game.winners.length, JSON.stringify(view.game));
     for (const id of view.game.winners) {
-      assert.equal(view.game.hands[id].matched.length, 3);
+      assert.equal(view.game.scores[id], 3);
       assert.ok(view.members.find((m: any) => m.id === id)?.bot);
     }
     assert.equal(
@@ -642,7 +648,7 @@ test("concurrent joins allocate different slots and duplicate next-call requests
       host.call("rooms/" + id + "/action", "POST", { type: "next" }),
       resumedHost.call("rooms/" + id + "/action", "POST", { type: "next" }),
     ]);
-    assert.deepEqual(draws.map((r) => r.status).sort(), [200, 409]);
+    assert.deepEqual(draws.map((r) => r.status).sort(), [200, 200]);
     const snapshot = await (await three.call("rooms/" + id)).json();
     assert.equal(snapshot.game.cursor, 1);
     assert.ok(snapshot.game.call.card.id);
@@ -792,8 +798,8 @@ test("Binh Dinh missing published three-card plaque and exhausted CAS retries ea
   );
   const a = await serve(f);
   try {
-    const missing = await a
-      .client()
+    const authorizedClient=a.client();
+    const missing = await authorizedClient
       .call("rooms", "POST", {
         ...profile(1),
         name: "Kiểm tra thẻ lớn",
@@ -802,8 +808,7 @@ test("Binh Dinh missing published three-card plaque and exhausted CAS retries ea
     assert.equal(missing.status, 503);
     assert.match((await missing.json()).message, /thẻ lớn/);
     f.db.compareAndSet = async () => false;
-    const busy = await a
-      .client()
+    const busy = await authorizedClient
       .call("rooms", "POST", {
         ...profile(2),
         name: "Kiểm tra CAS",
@@ -875,10 +880,34 @@ test('audio barrier waits for slow/autoplay-blocked clients, schedules one serve
   for(const c of [one,two])await c.call(path+'/action','POST',{type:'audio-ready',callId:id});
   f.advance(5000);await one.call(path+'/action','POST',{type:'ack',callId:id});assert.equal((await(await one.call(path)).json()).game.call.phase,'chant');
   v=await(await two.call(path+'/action','POST',{type:'ack',callId:id})).json();assert.equal(v.game.call.phase,'claim');assert.equal(v.game.call.claimUntil,f.clock()+5000);
-  const snapshot=await(await one.call(path)).json(),target=snapshot.game.hands[snapshot.selfId].ids.includes(v.game.call.card.id)?one:two;
-  assert.equal((await target.call(path+'/action','POST',{type:'claim'})).status,200);
+  const state=await f.db.get('mp-room:'+v.id),eligible=state.members.find((m:any)=>!m.bot&&state.game.hands[m.id].ids.includes(v.game.call.card.id)),target=eligible?.id===v.members.find((m:any)=>!m.bot&&m.id!==guest.selfId)?.id?one:two;
+  assert.equal((await target.call(path+'/action','POST',{type:'claim'})).status,eligible?200:409);
   assert.equal((await target.call(path+'/action','POST',{type:'toi'})).status,409);
-  f.advance(5001);const result=await(await one.call(path)).json();assert.equal(result.game.call.phase,'resolved');assert.deepEqual((await(await two.call(path)).json()).game,result.game);
+  f.advance(5001);const result=await(await one.call(path)).json();assert.equal(result.game.call.phase,'resolved');assert.deepEqual((await(await two.call(path)).json()).game.scores,result.game.scores);
   assert.equal((await target.call(path+'/action','POST',{type:'claim'})).status,409);
+ }finally{a.server.close();}
+});
+
+test('host kick frees a slot without spawning a bot, blocks old session/link, removes voice and realtime, preserves remaining hand',async()=>{
+ const f=fixture(),removed:string[]=[],a=await serve(f,{voiceAdmin:()=>({removeParticipant:async(_room:string,id:string)=>{removed.push(id);},deleteRoom:async()=>{}})}),one=a.client(),two=a.client();
+ try{const room=await(await one.call('rooms','POST',{...profile(1),name:'Kick fixture',mode:'hoi_an'})).json(),p='rooms/'+room.id,guest=await(await two.call(p+'/join','POST',profile(2))).json();
+ assert.equal((await two.call(p+'/action','POST',{type:'kick',memberId:room.selfId})).status,403);
+ assert.equal((await one.call(p+'/action','POST',{type:'kick',memberId:room.selfId})).status,400);
+ for(const c of [one,two])await c.call(p+'/action','POST',{type:'ready',ready:true});const hand=structuredClone((await f.db.get('mp-room:'+room.id)).game.hands[room.selfId]);
+ const result=await one.call(p+'/action','POST',{type:'kick',memberId:guest.selfId});assert.equal(result.status,200);const view=await result.json();assert.equal(view.members.length,1);assert.equal(view.members[0].bot,false);assert.equal(view.game.status,'playing');assert.deepEqual(view.game.hands[room.selfId],hand);assert.deepEqual(removed,[guest.selfId,'pose-'+guest.selfId]);
+ assert.equal((await two.call(p+'/join','POST',profile(2))).status,403);for(const suffix of ['', '/voice-token','/realtime-token'])assert.equal((await two.call(p+suffix,suffix?'POST':'GET',suffix?{}:undefined)).status,403);
+ await one.call(p);assert.equal(removed.length,2);
+ }finally{a.server.close();}
+});
+test('admin code revocation removes all bound-room members and both SFU identities; stored PIN is never exposed',async()=>{
+ const f=fixture(),removed:string[]=[],a=await serve(f,{adminAuth:(q:any,_r:any,n:any)=>{q.admin={id:'fixture-admin',role:'super_admin',grants:{}};n();},voiceAdmin:()=>({removeParticipant:async(room:string,id:string)=>{removed.push(room+':'+id);},deleteRoom:async()=>{}})}),one=a.client(),two=a.client();
+ try{const rooms=[];for(const [i,c] of [one,two].entries())rooms.push(await(await c.call('rooms','POST',{...profile(i),name:'Revocation '+i,mode:'hoi_an'})).json());const server=a.server.address() as any,registry=await f.db.get('mp-access-codes-v1');const response=await fetch('http://127.0.0.1:'+server.port+'/api/admin/multiplayer-access/fixture-code',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({status:'revoked',revision:registry.revision})});assert.equal(response.status,200);const body=await response.json();assert.equal(body.items[0].digest,undefined);
+ for(const [i,c] of [one,two].entries()){assert.equal((await c.call('rooms/'+rooms[i].id)).status,403);for(const identity of [rooms[i].selfId,'pose-'+rooms[i].selfId])assert.ok(removed.includes('choioi-'+rooms[i].id+':'+identity));}
+ assert.equal(removed.length,4);
+ }finally{a.server.close();}
+});
+test('failed provider kick is persisted and retried idempotently without duplicating slots or touching remaining hands',async()=>{
+ const f=fixture();let fail=true;const removed:string[]=[],a=await serve(f,{voiceAdmin:()=>({removeParticipant:async(_room:string,id:string)=>{if(fail)throw Error('test provider down');removed.push(id);},deleteRoom:async()=>{}})}),one=a.client(),two=a.client();
+ try{const room=await(await one.call('rooms','POST',{...profile(1),name:'Retry kick',mode:'hoi_an'})).json(),p='rooms/'+room.id,guest=await(await two.call(p+'/join','POST',profile(2))).json();assert.equal((await one.call(p+'/action','POST',{type:'kick',memberId:guest.selfId})).status,503);assert.equal((await two.call(p+'/join','POST',profile(2))).status,403);const state=await f.db.get('mp-room:'+room.id);assert.equal(state.mediaRemovals.length,1);fail=false;assert.equal((await one.call(p+'/action','POST',{type:'kick',memberId:guest.selfId})).status,200);assert.deepEqual(removed,[guest.selfId,'pose-'+guest.selfId]);assert.equal((await f.db.get('mp-room:'+room.id)).mediaRemovals.length,0);assert.equal((await f.db.get('mp-room:'+room.id)).members.length,1);
  }finally{a.server.close();}
 });

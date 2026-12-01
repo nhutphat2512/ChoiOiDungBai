@@ -5,7 +5,7 @@ export const defaultOperations = {
   maintenance: {
     enabled: false,
     title: "Website đang được bảo trì",
-    message: "Chòi Ơi Đúng Bài đang cập nhật. Hẹn bạn quay lại sau.",
+    message: "Chòi Oi Đúng Bài đang cập nhật. Hẹn bạn quay lại sau.",
     accent: "#0A3C2E",
   },
   notifications: [] as any[],

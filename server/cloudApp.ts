@@ -15,7 +15,7 @@ export function createCloudApp(db:CloudStore){
  installSiteOperations(app,db,auth,accounts.authenticated);
  installWebsiteUpdates(app,db,auth);
  installExperienceApi(app,db,auth,{cleanup:()=>db.request('/rest/v1/rpc/cleanup_experience_analytics',{method:'POST',body:'{}'})});
- installMultiplayer(app,db,{enabled:process.env.MULTIPLAYER_ENABLED==='true',cleanup:()=>db.request('/rest/v1/rpc/cleanup_multiplayer_documents',{method:'POST',body:'{}'})});
+ installMultiplayer(app,db,{adminAuth:auth,enabled:process.env.MULTIPLAYER_ENABLED==='true',cleanup:()=>db.request('/rest/v1/rpc/cleanup_multiplayer_documents',{method:'POST',body:'{}'})});
  app.get('/api/health',(_q,r)=>r.json({success:true,storage:'supabase'}));
  app.use('/api/cms-images',cloudCmsImages(db,auth));
  app.get('/api/site-content',wrap(async(_q:any,r:any)=>r.json({success:true,data:await db.get('site-content')})));
