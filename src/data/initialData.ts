@@ -70,7 +70,7 @@ export const COLOR_SWATCHES: ColorSwatch[] = [
 export const INITIAL_ABOUT_CONTENT: AboutContent = {
   headline: 'Giới thiệu nghệ thuật Bài Chòi Trung Bộ thông qua thiết kế thị giác và tương tác số',
   baiChoiHeritage:
-    'Ngày 07/12/2017, Nghệ thuật Bài Chòi Trung Bộ Việt Nam được UNESCO ghi danh là Di sản Văn hóa Phi vật thể đại diện của nhân loại. Đây là loại hình nghệ thuật tổng hợp kết hợp âm nhạc, thơ ca, diễn xướng dân gian và sinh hoạt cộng đồng.',
+    'Ngày 07/12/2017, Nghệ thuật Bài Chòi Trung Bộ Việt Nam được UNESCO ghi danh là Di sản Văn hóa Phi vật thể đại diện của nhân loại. Đây là loại hình nghệ thuật tổng hợp kết hợp âm nhạc, thơ ca, biểu diễn dân gian và sinh hoạt cộng đồng.',
   culturalValue:
     'Mỗi canh Bài Chòi là không gian giao lưu văn hóa qua các câu thai lục bát, điệu lý và vè đối đáp của Anh Hiệu, Chị Hiệu. Nội dung câu hô phản ánh đời sống sinh hoạt, kinh nghiệm dân gian và tinh thần gắn kết xóm làng.',
   groupMotivation:
@@ -96,14 +96,14 @@ export const INITIAL_CHARACTERS: CharacterItem[] = [
       'Đứng tại chòi trung tâm với ống thẻ tre trên tay, Anh Hiệu thực hiện nghi thức xóc ống thẻ, rút quân bài và hô câu thai gợi ý để người chơi tại các chòi đối chiếu kết quả.',
     signatureSong: 'Gió đưa bụi chuối sau hè / Nghe hô Bài Chòi mời ghé cùng chơi!',
     prop: 'Ống thẻ tre nẹp đỏ, micro cầm tay, khăn đóng cách điệu',
-    tag: 'Chủ khảo diễn xướng',
+    tag: 'Người dẫn hội',
     socialLink: 'https://www.tiktok.com/@choioidungbai_',
   },
   {
     id: 'char-chi-hieu',
     name: 'Chị Hiệu',
-    title: 'Người Đồng Diễn Xướng',
-    role: 'Người đồng diễn xướng & hòa giọng đối đáp',
+    title: 'Người Cùng Biểu Diễn',
+    role: 'Người cùng biểu diễn & hòa giọng đối đáp',
     image: '/assets/aistudio/Ba_n_sao_cu_a_CHO_I_OI__U_NG_BA_I__3__a36ea88b.png',
     personality: 'Duyên dáng, khéo léo trong từng điệu lý, phối hợp nhịp nhàng cùng Anh Hiệu giữ nhịp sân chơi.',
     story:
@@ -138,7 +138,7 @@ export const INITIAL_CHARACTERS: CharacterItem[] = [
       'Âm thanh mõ tre và trống hội là tín hiệu mở đầu và kết thúc mỗi lượt rút thẻ. Khi có chòi đủ 3 thẻ trùng khớp, bác gõ mõ vang lên ba hồi xác nhận trao cờ.',
     signatureSong: 'Cắc cùm cum — chòi nào trúng bài bước ra lãnh cờ!',
     prop: 'Chiếc mõ gỗ mít và dùi gõ bọc vải',
-    tag: 'Giữ nhịp diễn xướng',
+    tag: 'Giữ nhịp biểu diễn',
     socialLink: 'https://www.facebook.com/ChoiOiDungBai',
   },
 ];
@@ -227,7 +227,7 @@ export const INITIAL_SITE_CONTENT: SiteContent = {
       },
       {
         step: '04',
-        title: 'Diễn Xướng & Nhạc Cụ',
+        title: 'Biểu Diễn & Nhạc Cụ',
         desc: 'Kết hợp hài hòa giữa giọng hô đối đáp và dàn nhạc dân tộc (đàn nhị, trống, mõ tre, sanh tiền), tạo nên hình thức sinh hoạt văn hóa cộng đồng gần gũi.',
       },
     ],
@@ -256,7 +256,7 @@ export const INITIAL_SITE_CONTENT: SiteContent = {
         desc: 'Khi đã báo trúng đủ ba quân khác nhau, bạn được nhận thưởng. Các lượt trúng có thể xen kẽ với những lượt hô quân khác.',
       },
     ],
-    chantTitle: 'Đặc trưng diễn xướng “Hô Thai”',
+    chantTitle: 'Đặc trưng nghệ thuật “Hô Thai”',
     chantDesc:
       '“Hô thai” là phần trọng tâm của hội Bài Chòi: người hô sử dụng các làn điệu xuân nữ, xàng xê, cổ bản kết hợp ca dao, tục ngữ để miêu tả tên quân bài một cách dí dỏm, có vần điệu trước khi xướng đáp án.',
   },
@@ -269,7 +269,7 @@ export const INITIAL_SITE_CONTENT: SiteContent = {
       {
         id: 'card-1',
         title: '1. Bối Cảnh & Mục Tiêu Thực Hiện',
-        text: 'Trong đời sống hiện đại, việc tiếp cận nghệ thuật Bài Chòi truyền thống ở khán giả trẻ còn hạn chế do ít tư liệu trực quan. Dự án “Chòi Oi Đúng Bài” được xây dựng nhằm hệ thống hóa thông tin cơ bản, luật chơi và cách diễn xướng Bài Chòi thành nội dung rõ ràng, dễ tra cứu trên nền tảng số.',
+        text: 'Trong đời sống hiện đại, việc tiếp cận nghệ thuật Bài Chòi truyền thống ở khán giả trẻ còn hạn chế do ít tư liệu trực quan. Dự án “Chòi Oi Đúng Bài” được xây dựng nhằm hệ thống hóa thông tin cơ bản, luật chơi và cách biểu diễn Bài Chòi thành nội dung rõ ràng, dễ tra cứu trên nền tảng số.',
       },
       {
         id: 'card-2',

@@ -45,7 +45,7 @@ export const translations = {
       subtitle: 'Giới thiệu tổng quan mục tiêu dự án, hình ảnh hoạt động nhóm và bộ merchandise.',
       card1Title: '1. Bối Cảnh & Mục Tiêu Thực Hiện',
       card1Text:
-        'Dự án “Chòi Oi Đúng Bài” được xây dựng nhằm hệ thống hóa thông tin, luật chơi và diễn xướng Bài Chòi thành nội dung trực quan, dễ tiếp cận cho khán giả trẻ trên môi trường số.',
+        'Dự án “Chòi Oi Đúng Bài” được xây dựng nhằm hệ thống hóa thông tin, luật chơi và nghệ thuật biểu diễn Bài Chòi thành nội dung trực quan, dễ tiếp cận cho khán giả trẻ trên môi trường số.',
       card2Title: '2. Ý Nghĩa Tên Gọi “Chòi Oi Đúng Bài”',
       card2Text:
         'Tên gọi kết hợp câu cảm thán quen thuộc trong giao tiếp miền Trung với cụm từ “Đúng bài” — tương ứng với khoảnh khắc đối chiếu trùng khớp các quân bài trong ván chơi.',
@@ -78,12 +78,12 @@ export const translations = {
         },
         {
           step: '04',
-          title: 'Diễn Xướng & Nhạc Cụ',
+          title: 'Biểu Diễn & Nhạc Cụ',
           desc: 'Kết hợp giữa giọng hô đối đáp cùng đàn nhị, trống, mõ tre và sanh tiền trong sinh hoạt cộng đồng.',
         },
       ],
-      chantBadge: 'Làn Điệu Diễn Xướng',
-      chantTitle: 'Đặc trưng diễn xướng “Hô Thai”',
+      chantBadge: 'Làn Điệu Biểu Diễn',
+      chantTitle: 'Đặc trưng nghệ thuật “Hô Thai”',
       chantDesc:
         '“Hô thai” là phần trọng tâm của hội Bài Chòi: người hô vận dụng ca dao, tục ngữ và làn điệu dân gian để miêu tả tên quân bài trước khi xướng đáp án.',
     },
