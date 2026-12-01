@@ -1,3 +1,4 @@
+import { publicContent } from "../utils/publicContent.ts";
 import {hasAdminSessionHint,setAdminSessionHint,checkAdminSession} from '../utils/adminSession.ts';
 import { writeCmsContent } from "../utils/cmsWrite.ts";
 import { cmsQueue } from "../utils/cmsSaveQueue.ts";
@@ -240,9 +241,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   });
 
   useEffect(() => {
+    if(!isAdmin){setCloudUser(null);return;}
     const unsub = onFirebaseAuthChange((u) => setCloudUser(u));
     return () => unsub();
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     try {
@@ -1128,14 +1130,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch {}
   };
 
+  const displayedSite = React.useMemo(()=>publicContent(siteContent),[siteContent]);
+  const displayedPosts = React.useMemo(()=>publicContent(posts),[posts]);
+  const displayedAbout = React.useMemo(()=>publicContent(aboutContent),[aboutContent]);
   return (
     <AppContext.Provider
       value={{
-        posts,
-        siteContent,
-        publications: siteContent.publications,
-        characters: siteContent.characters,
-        aboutContent,
+        posts: displayedPosts,
+        siteContent: displayedSite,
+        publications: displayedSite.publications,
+        characters: displayedSite.characters,
+        aboutContent: displayedAbout,
         colorSwatches: COLOR_SWATCHES,
         isAdmin,
         theme,
