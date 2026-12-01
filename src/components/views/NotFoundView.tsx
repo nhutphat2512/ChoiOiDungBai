@@ -22,7 +22,7 @@ export const NotFoundView: React.FC<NotFoundViewProps> = ({ onSelectTab }) => {
           [ Lỗi 404 · Không Tìm Thấy Trang ]
         </span>
         <h1 className="font-folk font-black text-3xl sm:text-4xl text-[#241C16]">
-          Chòi Ơi, Trật Bài Rồi!
+          Chòi Oi, Trật Bài Rồi!
         </h1>
         <p className="text-sm italic font-folk text-[#5C4A3C]">
           “Canh chòi đã vãn, người đi / Đường này không có thẻ chi mà tìm!”

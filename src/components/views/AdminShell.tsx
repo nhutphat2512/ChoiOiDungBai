@@ -128,7 +128,7 @@ export function AdminShell({
         <div className="cms-sidebar-brand">
           <span className="cms-brand-monogram">C</span>
           <div className="cms-expanded">
-            <strong>CHÒI ƠI ĐÚNG BÀI</strong>
+            <strong>CHÒI OI ĐÚNG BÀI</strong>
             <small>Không gian quản trị</small>
           </div>
           <button

@@ -123,6 +123,8 @@ export function ExperienceAnalytics() {
   return (
     <section className="cms-access">
       <h1>Thống kê trải nghiệm</h1>
+      <p>Chỉ lượt có đồng ý; trình duyệt ước tính không phải số người. Giờ Việt Nam.</p>
+      {data && <p role="status">{data.enabled ? "Đang tiếp nhận thống kê tùy chọn." : "Chưa mở tiếp nhận thống kê mới."}</p>}
       <fieldset disabled={exporting} className="cms-access-filters">
         <label>
           Từ ngày

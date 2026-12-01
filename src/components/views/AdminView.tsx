@@ -1,3 +1,4 @@
+import {MultiplayerAccessPanel} from "./MultiplayerAccessPanel.tsx";
 import {WebsiteUpdatesPanel} from './WebsiteUpdatesPanel.tsx';
 import { SubtitlesPanel } from "./SubtitlesPanel.tsx";
 import { ExperienceAnalytics } from "./ExperienceAnalytics.tsx";
@@ -23,6 +24,7 @@ interface AdminViewProps {
 }
 
 type AdminTab =
+  | "mp-access"
   | "updates"
   | "subtitles"
   | "analytics"
@@ -85,6 +87,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
   const access = useAdminAccess(isAdmin);
   const tabModule: Record<string, AdminModule> = {
     subtitles: "resources",
+    "mp-access":"operations",
     analytics: "backup",
     users: "users",
     audit: "audit",
@@ -100,7 +103,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
     characters: "media",
   };
   const visibleTab = (id: string) =>
-    id === "quick-add"
+    id === "mp-access" ? !!access.identity && ["admin","super_admin"].includes(access.identity.role) && access.can("operations","edit") : id === "quick-add"
       ? access.can("social", "create")
       : id === "overview" ||
         access.can(
@@ -782,6 +785,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
     count?: number;
     group: string;
   }> = [
+    {id:"mp-access",label:"Mã truy cập Multiplayer",short:"MÃ",group:"GAME BÀI CHÒI"},
     {id:"updates",label:"Quản lý cập nhật",short:"CN",group:"NỘI DUNG WEBSITE"},
     {
       id: "subtitles",
@@ -906,6 +910,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
   ];
 
   const navOrder = [
+    "mp-access",
     "updates",
     "overview",
     "analytics",
@@ -960,6 +965,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
           {activeTab === "subtitles" && (
             <SubtitlesPanel identity={access.identity} />
           )}
+          {activeTab === "mp-access" && visibleTab("mp-access") && <MultiplayerAccessPanel />}
           {activeTab === "analytics" && <ExperienceAnalytics />}
           {activeTab === "updates" && <WebsiteUpdatesPanel identity={access.identity}/>}
           <fieldset
@@ -1471,7 +1477,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
 
                   <div>
                     <label className="block font-bold mb-1">
-                      Giới thiệu diễn xướng Hô Thai:
+                      Giới thiệu nghệ thuật Hô Thai:
                     </label>
                     <textarea
                       rows={2}
