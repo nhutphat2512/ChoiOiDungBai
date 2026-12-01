@@ -967,7 +967,7 @@ export const AdminView: React.FC<AdminViewProps> = () => {
           )}
           {activeTab === "mp-access" && visibleTab("mp-access") && <MultiplayerAccessPanel />}
           {activeTab === "analytics" && <ExperienceAnalytics />}
-          {activeTab === "updates" && <WebsiteUpdatesPanel identity={access.identity}/>}
+          {activeTab === "updates" && <WebsiteUpdatesPanel identity={access.identity} onLoginAgain={adminLogout}/>}
           <fieldset
             className="cms-permission-scope"
             disabled={
