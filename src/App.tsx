@@ -1,3 +1,4 @@
+import { PrivacyChoice } from "./experience/PrivacyChoice.tsx";
 
 import './experience/experience.css';
 import { useDialogFocus } from "./utils/useDialogFocus.ts";
@@ -235,7 +236,7 @@ export function MainApp() {
                   <img
                     src={siteImage(hero.leftCharacterImg)}
                     decoding="async"
-                    alt="Anh Hiệu - {lang === 'en' ? 'Lead performer' : 'Nhân vật điều hành'} Bài Chòi"
+                    alt={lang === "en" ? "Anh Hiệu — Lead performer" : "Anh Hiệu — Người điều hành Bài Chòi"}
                     className="h-full w-auto max-w-full object-contain origin-center"
                   />
                 </div>
@@ -335,7 +336,7 @@ export function MainApp() {
                   <img
                     src={siteImage(hero.rightCharacterImg)}
                     decoding="async"
-                    alt="Chị Hiệu - {lang === 'en' ? 'Co-performer' : 'Người đồng diễn xướng'} Bài Chòi"
+                    alt={lang === "en" ? "Chị Hiệu — Co-performer" : "Chị Hiệu — Người cùng biểu diễn Bài Chòi"}
                     className="h-full w-auto max-w-full object-contain origin-center"
                   />
                 </div>
@@ -523,7 +524,7 @@ export function MainApp() {
                   </div>
                   <div className="space-y-2 text-center sm:text-left">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[#0D7E5E] dark:text-[#1BD4AB]">
-                      {lang === "en" ? "Co-performer" : "Người đồng diễn xướng"}
+                      {lang === "en" ? "Co-performer" : "Người cùng biểu diễn"}
                     </span>
                     <h3 className="font-folk font-bold text-2xl text-[#0A3C2E] dark:text-[#FFF3CE]">
                       {siteContent.characters[1]?.name || "Chị Hiệu"}
@@ -986,7 +987,7 @@ export function MainApp() {
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0" />
                 <span className="font-folk font-bold text-xs sm:text-sm truncate">
                   {isAdmin
-                    ? "Hệ Thống Quản Trị CMS · CHÒI ƠI ĐÚNG BÀI"
+                    ? "Hệ Thống Quản Trị CMS · CHÒI OI ĐÚNG BÀI"
                     : t.admin.modalHeader}
                 </span>
               </div>
@@ -1013,6 +1014,7 @@ export function MainApp() {
       )}
 
 
+      <PrivacyChoice />
       <Footer onOpenAdmin={() => setShowAdminModal(true)} />
     </div>
   );
