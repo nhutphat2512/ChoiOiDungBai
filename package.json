@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "node --import tsx --test server/*.test.ts src/utils/*.test.ts src/components/simulator/*.test.ts",
+    "test": "node --import tsx --test --test-concurrency=2 server/*.test.ts src/utils/*.test.ts src/components/simulator/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
