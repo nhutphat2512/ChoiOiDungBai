@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
+import React from 'react';import {renderToStaticMarkup} from 'react-dom/server';import {PrivacyChoice,ExperienceTracking} from '../experience/PrivacyChoice.tsx';
 import {ANALYTICS_POLICY} from '../experience/types.ts';
 import {publicContent,publicText} from './publicContent.ts';
 test('presentation corrects legacy CMS Unicode text while preserving originals, URLs, citations and identifiers',()=>{
@@ -26,8 +27,10 @@ test('consent is explicit/versioned; reload/tab event IDs deduplicate and withdr
  }finally{for(const [k,d]of descriptors)if(d)Object.defineProperty(globalThis,k,d);else delete (globalThis as any)[k];}
 });
 
-test('privacy controls stay above decorative backgrounds and Firebase has no public boot probe or identity logging',()=>{
- const css=fs.readFileSync(new URL('../experience/experience.css',import.meta.url),'utf8');assert.match(css,/\.privacy-choice\{position:relative;z-index:10/);
+test('privacy is an explicit standalone page; public tracking lifecycle has no visible controls',()=>{
+ assert.equal(renderToStaticMarkup(React.createElement(ExperienceTracking)),'');const page=renderToStaticMarkup(React.createElement(PrivacyChoice));assert.match(page,/Chính sách quyền riêng tư/);assert.match(page,/Từ chối \/ rút đồng ý/);assert.doesNotMatch(page,/aria-modal|role="dialog"|Quyền riêng tư &amp; thống kê/);
+ const footer=fs.readFileSync(new URL('../components/Footer.tsx',import.meta.url),'utf8');assert.match(footer,/href="\/quyen-rieng-tu"/);const app=fs.readFileSync(new URL('../App.tsx',import.meta.url),'utf8');assert.match(app,/=== "\/quyen-rieng-tu"/);assert.equal(app.match(/<PrivacyChoice \/>/g)?.length,1);
+ const css=fs.readFileSync(new URL('../experience/experience.css',import.meta.url),'utf8');assert.doesNotMatch(css,/\.privacy-choice\{/);
  const firebase=fs.readFileSync(new URL('../lib/firebase.ts',import.meta.url),'utf8');assert.doesNotMatch(firebase,/void testConnection|console\.error\([^\n]*JSON\.stringify/);assert.match(firebase,/function initializeAdminCloud/);
  const context=fs.readFileSync(new URL('../context/AppContext.tsx',import.meta.url),'utf8');assert.match(context,/if\(!isAdmin\)\{setCloudUser\(null\);return;\}/);
 });
