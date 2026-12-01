@@ -9,3 +9,6 @@ window.Audio=class extends NativeAudio {
   for(const event of ['playing','ended','waiting','error'])this.addEventListener(event,()=>write(event));
  }
 } as typeof Audio;
+// Real rAF observations, deliberately labelled by visibility; no game state or timing substitution.
+let lastFrame=performance.now(),started=lastFrame,frameTimes:number[]=[];
+function frame(now:number){if(!document.hidden)frameTimes.push(now-lastFrame);lastFrame=now;if(now-started>=20000){const sorted=frameTimes.filter(x=>x>0&&x<1000).sort((a,b)=>a-b);const sample={origin:location.hostname,visible:!document.hidden,frames:sorted.length,p50:sorted[Math.floor(sorted.length*.5)]||0,p95:sorted[Math.floor(sorted.length*.95)]||0,average:sorted.reduce((a,b)=>a+b,0)/Math.max(1,sorted.length),assets:performance.getEntriesByType('resource').filter(x=>/\.(?:mp3|png|webp|json)(?:\?|$)|game-resources\/files\//.test(x.name)).map(x=>({duration:x.duration})).slice(-30)};void fetch('/api/qa/frame-observation',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(sample)}).catch(()=>{});frameTimes=[];started=now;}requestAnimationFrame(frame);}requestAnimationFrame(frame);

@@ -5,6 +5,7 @@ import {roleGrants} from '../src/utils/permissions.ts';
  * node --import tsx scripts/preview-multiplayer-local.ts
  */
 import express from "express";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -27,16 +28,15 @@ app.use(express.json({ limit: "1mb" }));
 installMultiplayer(app, db, {
   enabled: true,
   secure: false,
-  voiceAdmin: () => null,
+  accessSecret:crypto.randomBytes(32).toString("hex"),
+  adminAuth:(q:any,_r,n)=>{q.admin={id:"local-qa-admin",username:"QA local",role:"super_admin",grants:roleGrants.super_admin};n();},
 });
 installWebsiteUpdates(app,db,(q:any,_r,n)=>{q.admin={id:'local-qa-admin',username:'QA local',role:'admin',grants:roleGrants.admin};n();});
 installExperienceApi(
   app,
   db,
-  (_q, r) => {
-    r.status(401).json({ message: "QA server does not expose CMS writes." });
-  },
-  { analyticsEnabled: false },
+  (q:any, _r, next) => {q.admin={id:"local-qa-admin",role:"super_admin",grants:roleGrants.super_admin};next();},
+  { analyticsEnabled: true, privacyReviewed:true, salt:"local-test-only-not-a-production-key-20261130", cleanup:db.cleanup },
 );
 app.get("/api/health", (_q, r) =>
   r.json({
@@ -75,6 +75,9 @@ app.get("/api/game-resources/files/:id", (q, r) => {
 const captureDir=path.join(root,'..','CHOIOI_VISUAL_QA_20261130');
 app.post('/api/qa/capture/:name',express.raw({type:'image/png',limit:'25mb'}),(q,r)=>{if(!/^QA_(hoi_an|binh_dinh)_[A-Za-z0-9_-]+\.png$/.test(String(q.params.name))||!Buffer.isBuffer(q.body))return void r.sendStatus(400);fs.mkdirSync(captureDir,{recursive:true});fs.writeFileSync(path.join(captureDir,String(q.params.name)),q.body);r.json({saved:String(q.params.name)});});
 // QA-only media measurements; bounded RAM, no cookies/secrets recorded or production writes.
+const frameObservations:unknown[]=[];
+app.post("/api/qa/frame-observation",(q,r)=>{if(frameObservations.length>=128)frameObservations.shift();frameObservations.push(q.body);r.json({ok:true});});
+app.get("/api/qa/frame-observations",(_q,r)=>r.json(frameObservations));
 const audioObservations:unknown[]=[];
 app.post("/api/qa/audio-observation",(q,r)=>{const p=q.body;if(typeof p?.origin==="string"&&typeof p?.room==="string"&&[p.start,p.mediaTime,p.duration].every(Number.isFinite)){audioObservations.push({origin:p.origin,room:p.room,start:p.start,mediaTime:p.mediaTime,duration:p.duration});if(audioObservations.length>128)audioObservations.shift();}r.json({ok:true});});
 app.get("/api/qa/audio-observations",(_q,r)=>r.json(audioObservations));
@@ -111,14 +114,17 @@ const vite = await createServer({
   appType: "custom",
 });
 app.use(vite.middlewares);
-app.get('/qa/updates',async(q,r)=>{r.type('html').send(await vite.transformIndexHtml(q.originalUrl,'<!doctype html><html lang="vi"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local CMS updates QA</title><body><h1>CMS QA · Kho tạm · Không ghi Production</h1><div id="root"></div><script type="module">import React from "react";import {createRoot} from "react-dom/client";import {WebsiteUpdatesPanel} from "/src/components/views/WebsiteUpdatesPanel.tsx";import {UpdateHistory} from "/src/experience/UpdateHistory.tsx";import {roleGrants} from "/src/utils/permissions.ts";import "/src/components/views/admin-cms.css";createRoot(document.getElementById("root")).render(React.createElement(WebsiteUpdatesPanel,{identity:{id:"local-qa-admin",role:"admin",grants:roleGrants.admin}}));</script></body></html>'));});
+app.get('/qa/multiplayer-access',async(q,r)=>{r.type('html').send(await vite.transformIndexHtml(q.originalUrl,'<!doctype html><html lang="vi"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local multiplayer access QA</title><body><h1>CMS QA · Kho tạm · Không ghi Production</h1><div id="root"></div><script type="module">import React from "react";import {createRoot} from "react-dom/client";import {MultiplayerAccessPanel} from "/src/components/views/MultiplayerAccessPanel.tsx";import "/src/components/views/admin-cms.css";createRoot(document.getElementById("root")).render(React.createElement(MultiplayerAccessPanel));</script></body></html>'));});
+app.get('/qa/updates' ,async(q,r)=>{r.type('html').send(await vite.transformIndexHtml(q.originalUrl,'<!doctype html><html lang="vi"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local CMS updates QA</title><body><h1>CMS QA · Kho tạm · Không ghi Production</h1><div id="root"></div><script type="module">import React from "react";import {createRoot} from "react-dom/client";import {WebsiteUpdatesPanel} from "/src/components/views/WebsiteUpdatesPanel.tsx";import {UpdateHistory} from "/src/experience/UpdateHistory.tsx";import {roleGrants} from "/src/utils/permissions.ts";import "/src/components/views/admin-cms.css";createRoot(document.getElementById("root")).render(React.createElement(WebsiteUpdatesPanel,{identity:{id:"local-qa-admin",role:"admin",grants:roleGrants.admin}}));</script></body></html>'));});
+app.get('/qa/site',async(q,r)=>{r.type('html').send(await vite.transformIndexHtml(q.originalUrl,'<!doctype html><html lang="vi"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chòi Oi Đúng Bài | Khám phá Bài Chòi</title><body><div id="root"></div><script type="module">import React from "react";import {createRoot} from "react-dom/client";import App from "/src/App.tsx";import "/src/index.css";createRoot(document.getElementById("root")).render(React.createElement(App));</script></body></html>'));});
+app.get('/qa/analytics',async(q,r)=>{r.type('html').send(await vite.transformIndexHtml(q.originalUrl,'<!doctype html><html lang="vi"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QA thống kê local</title><body><h1>QA thống kê · kho tạm · Không phải Production</h1><div id="root"></div><script type="module">import React from "react";import {createRoot} from "react-dom/client";import {ExperienceAnalytics} from "/src/components/views/ExperienceAnalytics.tsx";import "/src/components/views/admin-cms.css";createRoot(document.getElementById("root")).render(React.createElement(ExperienceAnalytics));</script></body></html>'));});
 app.get('/qa/scene',async(q,r)=>{r.type('html').send(await vite.transformIndexHtml(q.originalUrl,'<!doctype html><html lang="vi"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local scene review</title><body style="background:#102d25;color:#fff3d4;font-family:sans-serif"><div id="root"></div><script type="module" src="/scripts/scene-review.ts"></script></body></html>'));});
 app.get("*", async (q, r, next) => {
   try {
     r.type("html").send(
       await vite.transformIndexHtml(
         q.originalUrl,
-        `<!doctype html><html lang="vi"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LOCAL QA · Bài Chòi</title><body style="margin:0;background:#071d16;padding:16px"><p style="color:#e4cc81">LOCAL QA · Kho tạm · Không ghi Production</p><div id="root"></div><script type="module">import '/scripts/qa-audio-monitor.ts';import React from 'react';import {createRoot} from 'react-dom/client';import {AppProvider} from '/src/context/AppContext.tsx';import {BaiChoiSimulator} from '/src/components/simulator/BaiChoiSimulator.tsx';import '/src/index.css';import '/src/experience/experience.css';createRoot(document.getElementById('root')).render(React.createElement(AppProvider,null,React.createElement(BaiChoiSimulator)));</script></body></html>`,
+        `<!doctype html><html lang="vi"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chòi Oi Đúng Bài | Khám phá Bài Chòi</title><body style="margin:0;background:#071d16;padding:16px"><p style="color:#e4cc81">LOCAL QA · Kho tạm · Không ghi Production</p><div id="root"></div><script type="module">import '/scripts/qa-audio-monitor.ts';import React from 'react';import {createRoot} from 'react-dom/client';import {AppProvider} from '/src/context/AppContext.tsx';import {BaiChoiSimulator} from '/src/components/simulator/BaiChoiSimulator.tsx';import {PrivacyChoice} from '/src/experience/PrivacyChoice.tsx';import '/src/index.css';import '/src/experience/experience.css';createRoot(document.getElementById('root')).render(React.createElement(AppProvider,null,React.createElement(React.Fragment,null,React.createElement(BaiChoiSimulator),React.createElement(PrivacyChoice))));</script></body></html>`,
       ),
     );
   } catch (e) {
