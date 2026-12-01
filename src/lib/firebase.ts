@@ -1,4 +1,6 @@
 import { initializeApp } from 'firebase/app';
+import type {Auth} from 'firebase/auth';
+import type {Firestore} from 'firebase/firestore';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -12,7 +14,6 @@ import {
   deleteDoc,
   doc,
   getDoc,
-  getDocFromServer,
   getDocs,
   getFirestore,
   query,
@@ -24,9 +25,14 @@ import {
 import firebaseConfig from '../../firebase-applet-config.json';
 import type { SiteContent, SocialPost } from '../types/index.ts';
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
+export let db: Firestore;
+export let auth: Auth;
+function initializeAdminCloud(){
+ if(auth)return;
+ const app=initializeApp(firebaseConfig);
+ db=getFirestore(app,firebaseConfig.firestoreDatabaseId);
+ auth=getAuth(app);
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -59,44 +65,19 @@ export function handleFirestoreError(
   operationType: OperationType,
   path: string | null
 ): never {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
-    operationType,
-    path,
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  // Do not put identity, provider data, paths or backend error payloads in public console/errors.
+  console.error('[Firebase] Admin cloud operation failed');
+  throw new Error('Không thể hoàn tất thao tác Cloud. Vui lòng thử lại.');
 }
 
-// Connection probe on boot (test/connection requires admin auth, so unauthenticated permission-denied is normal)
-async function testConnection() {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-    }
-  }
-}
-void testConnection();
 
 export function onFirebaseAuthChange(callback: (user: User | null) => void) {
+  initializeAdminCloud();
   return onAuthStateChanged(auth, callback);
 }
 
 export async function signInWithGoogleAdmin(): Promise<User> {
+  initializeAdminCloud();
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   const cred = await signInWithPopup(auth, provider);
@@ -104,7 +85,7 @@ export async function signInWithGoogleAdmin(): Promise<User> {
 }
 
 export async function signOutFirebase(): Promise<void> {
-  await signOut(auth);
+  if(auth) await signOut(auth);
 }
 
 export function sanitizeFirestoreId(raw: string): string {
@@ -129,7 +110,7 @@ function stripUndefinedDeep<T>(val: T): T {
 }
 
 export function canWriteToFirestore(): boolean {
-  const user = auth.currentUser;
+  const user = auth?.currentUser;
   return Boolean(user && user.emailVerified);
 }
 
@@ -324,6 +305,7 @@ export async function fetchPublicFirestoreData(): Promise<{
   siteContentPatch: Partial<SiteContent>;
   posts: SocialPost[];
 }> {
+  initializeAdminCloud();
   const siteContentPatch: Partial<SiteContent> = {};
   const posts: SocialPost[] = [];
 
