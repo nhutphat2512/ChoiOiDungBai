@@ -456,7 +456,7 @@ export function MainApp() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {heritage.rulesSteps.map((rule, idx) => (
+                {heritage.rulesSteps.map((rule) => (
                   <div
                     key={rule.step}
                     className="p-5 rounded-2xl bg-[#FFF3CE]/50 dark:bg-[#0A1812]/70 border border-[#E2CCA2] dark:border-[#1E4233] space-y-2.5"
@@ -464,9 +464,6 @@ export function MainApp() {
                     <div className="flex items-center justify-between">
                       <span className="px-2.5 py-1 rounded-lg bg-[#0D7E5E] text-white text-[11px] font-bold">
                         {rule.step}
-                      </span>
-                      <span className="font-mono text-xs font-bold text-[#7E6A58] dark:text-[#8EA89A]">
-                        0{idx + 1}
                       </span>
                     </div>
                     <h4 className="font-folk font-bold text-base text-[#0A3C2E] dark:text-[#FFF3CE]">
