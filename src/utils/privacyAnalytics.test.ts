@@ -11,7 +11,7 @@ test('public authored UI and metadata contain the correct brand and no deprecate
  const root=new URL('../',import.meta.url);const offenders:string[]=[];
  function scan(dir:URL){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const p=new URL(entry.name+(entry.isDirectory()?'/':''),dir);if(entry.isDirectory())scan(p);else if(/\.(tsx|ts|json)$/.test(entry.name)&&!entry.name.includes('.test.')&&!['publicContent.ts'].includes(entry.name)){const text=fs.readFileSync(p,'utf8').normalize('NFC');if(/chòi ơi đúng bài|diễn xướng/i.test(text))offenders.push(p.pathname);}}}
  scan(root);assert.deepEqual(offenders,[]);
- const html=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8');assert.match(html,/<title>Chòi Oi Đúng Bài \| Khám phá Bài Chòi<\/title>/);assert.match(html,/canonical.*www\.choioidungbai\.vn/);
+ const html=fs.readFileSync(new URL('../../index.html',import.meta.url),'utf8');assert.match(html,/<title>Chòi Oi Đúng Bài<\/title>/);assert.match(html,/canonical.*www\.choioidungbai\.vn/);
 });
 test('consent is explicit/versioned; reload/tab event IDs deduplicate and withdrawal stops future sends',async()=>{
  const descriptors=new Map(['localStorage','sessionStorage','window','navigator','location','fetch'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
@@ -33,4 +33,16 @@ test('privacy is an explicit standalone page; public tracking lifecycle has no v
  const css=fs.readFileSync(new URL('../experience/experience.css',import.meta.url),'utf8');assert.doesNotMatch(css,/\.privacy-choice\{/);
  const firebase=fs.readFileSync(new URL('../lib/firebase.ts',import.meta.url),'utf8');assert.doesNotMatch(firebase,/void testConnection|console\.error\([^\n]*JSON\.stringify/);assert.match(firebase,/function initializeAdminCloud/);
  const context=fs.readFileSync(new URL('../context/AppContext.tsx',import.meta.url),'utf8');assert.match(context,/if\(!isAdmin\)\{setCloudUser\(null\);return;\}/);
+});
+
+test('privacy policy uses ten readable cultural-project sections without infrastructure names or debugging text',()=>{
+ const html=renderToStaticMarkup(React.createElement(PrivacyChoice));
+ const headings=[...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map(m=>m[1]);
+ assert.deepEqual(headings,['1. Thông tin được xử lý','2. Mục đích sử dụng','3. Quyền riêng tư trong trải nghiệm','4. Thống kê và quyền lựa chọn','5. Bảo vệ và lưu giữ thông tin','6. Chia sẻ và xử lý thông tin','7. Quyền của người truy cập','8. Bảo vệ trẻ em','9. Cập nhật chính sách','10. Thông tin liên hệ']);
+ assert.match(html,/<h1[^>]*>Chính sách quyền riêng tư<\/h1>/);
+ assert.match(html,/khuôn khổ đồ án truyền thông/);assert.match(html,/mailto:choioidungbai@gmail.com/);
+ assert.doesNotMatch(html,/Vercel|Supabase|LiveKit|Firebase|Google|app_documents|ANALYTICS_|SHA-?256|service_role|backend|localStorage|sessionStorage|tuân thủ.*100%/i);
+ assert.match(html,/micro mặc định tắt/);assert.match(html,/không tự gửi ảnh/);assert.match(html,/không được coi là hoàn toàn ẩn danh/);
+ assert.match(html,/chưa được xác nhận đầy đủ/);assert.match(html,/không phải cam kết/);
+ assert.equal((html.match(/<main/g)||[]).length,1);assert.equal((html.match(/<h1/g)||[]).length,1);
 });
