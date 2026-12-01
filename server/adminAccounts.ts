@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import {CloudRequestError} from "./cloudStore.ts";
 import type { Express, Request, RequestHandler } from "express";
 import {
   roles,
@@ -101,6 +102,13 @@ export function requiredPermissions(
 ): Array<[AdminModule, AdminAction]> | null {
   const p = q.originalUrl.split("?")[0],
     method = q.method;
+  if (/^\/api\/admin\/updates\/?$/.test(p)) {
+    if(method==='GET')return [['content','view']];
+    if(method==='PUT')return [['content',q.body?.id?'edit':'create']];
+    return null;
+  }
+  if (/^\/api\/admin\/updates\/[^/]+\/?$/.test(p))
+    return method==='DELETE'?[['content','delete']]:null;
   if (p.startsWith("/api/admin/multiplayer-access")) return [["operations", "edit"]];
   if (p === "/api/admin/analytics")
     return q.method === "GET" ? [["backup", "view"]] : null;
@@ -200,7 +208,7 @@ export function installAccountAuth(
     (fn: any): RequestHandler =>
     (q, r, n) => {
       Promise.resolve(fn(q, r, n)).catch((e) => {
-        if (e.status && e.status < 500)
+        if (e.status && e.status < 500 && !(e instanceof CloudRequestError))
           r.status(e.status).json({ message: e.message });
         else n(e);
       });

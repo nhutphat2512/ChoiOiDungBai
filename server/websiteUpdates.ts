@@ -1,20 +1,26 @@
 import crypto from 'node:crypto';
 import type {Express,RequestHandler} from 'express';
 import type {SecurityStore} from './adminAccounts.ts';
+import {CloudRequestError} from './cloudStore.ts';
 import {can} from '../src/utils/permissions.ts';
 import {validRequestOrigin} from './adminSecurity.ts';
 import {orderUpdates,type WebsiteUpdate} from '../src/experience/updates.ts';
 const key='website-updates-v1';
 const fail=(status:number,message:string)=>Object.assign(Error(message),{status});
 export function installWebsiteUpdates(app:Express,db:SecurityStore,auth:RequestHandler){
- const wrap=(fn:any):RequestHandler=>(q,r,n)=>{Promise.resolve(fn(q,r)).catch(e=>e.status?r.status(e.status).json({message:e.message}):n(e));};
- app.get('/api/updates',wrap(async(_q:any,r:any)=>{r.setHeader('Cache-Control','no-store');const data=await db.get(key);r.json({items:orderUpdates((data?.items||[]).filter((x:WebsiteUpdate)=>x.status==='published'))});}));
- app.use('/api/admin/updates',auth,(q:any,r,n)=>{r.setHeader('Cache-Control','no-store');if(!validRequestOrigin(q))return void r.status(403).json({message:'Nguồn yêu cầu không hợp lệ.'});if(!can(q.admin,'content','view'))return void r.sendStatus(403);n();});
- app.get('/api/admin/updates',wrap(async(_q:any,r:any)=>r.json({items:orderUpdates((await db.get(key))?.items||[])})));
+ async function read(){
+  const value=await db.get(key);if(value===null||value===undefined)return null;
+  if(!Number.isSafeInteger(value.revision)||value.revision<0||!Array.isArray(value.items)||value.items.some((item:any)=>!item||typeof item.id!=='string'||typeof item.title!=='string'||typeof item.date!=='string'||typeof item.updatedAt!=='string'||!['draft','published','hidden'].includes(item.status)))throw fail(503,'Kho dữ liệu cập nhật có cấu trúc không hợp lệ; chưa thể tải hoặc lưu.');
+  return value;
+ }
+ const wrap=(fn:any):RequestHandler=>(q,r,n)=>{Promise.resolve(fn(q,r)).catch(e=>e instanceof CloudRequestError?r.status(503).json({code:'UPDATES_STORAGE_UNAVAILABLE',message:'Không kết nối được kho dữ liệu cập nhật. Thao tác chưa được xác nhận; hãy thử lại.'}):e.status?r.status(e.status).json({message:e.message}):n(e));};
+ app.get('/api/updates',wrap(async(_q:any,r:any)=>{r.setHeader('Cache-Control','no-store');const data=await read();r.json({items:orderUpdates((data?.items||[]).filter((x:WebsiteUpdate)=>x.status==='published'))});}));
+ app.use('/api/admin/updates',auth,(q:any,r,n)=>{r.setHeader('Cache-Control','no-store');if(!validRequestOrigin(q))return void r.status(403).json({message:'Nguồn yêu cầu không hợp lệ.'});if(!can(q.admin,'content','view'))return void r.status(403).json({message:'Tài khoản không có quyền quản lý cập nhật.'});n();});
+ app.get('/api/admin/updates',wrap(async(_q:any,r:any)=>r.json({items:orderUpdates((await read())?.items||[])})));
  app.put('/api/admin/updates',wrap(async(q:any,r:any)=>{
   const b=q.body;if(!b||typeof b!=='object')throw fail(400,'Dữ liệu không hợp lệ.');
   for(let attempt=0;attempt<10;attempt++){
-   const old=await db.get(key),next=structuredClone(old||{revision:0,items:[]}),prior=next.items.find((x:any)=>x.id===b.id);
+   const old=await read(),next=structuredClone(old||{revision:0,items:[]}),prior=next.items.find((x:any)=>x.id===b.id);
    if(b.id&&!prior)throw fail(404,'Không tìm thấy bản cập nhật.');
    if(!can(q.admin,'content',prior?'edit':'create'))throw fail(403,'Không có quyền lưu nội dung.');
    if(prior&&b.revision!==prior.revision)throw fail(409,'Nội dung đã thay đổi. Hãy tải lại trước khi lưu.');
@@ -33,7 +39,7 @@ export function installWebsiteUpdates(app:Express,db:SecurityStore,auth:RequestH
  app.delete('/api/admin/updates/:id',wrap(async(q:any,r:any)=>{
   if(!can(q.admin,'content','delete'))throw fail(403,'Không có quyền xóa.');
   for(let i=0;i<10;i++){
-   const old=await db.get(key),item=old?.items.find((x:any)=>x.id===q.params.id);if(!item)throw fail(404,'Không tìm thấy bản cập nhật.');
+   const old=await read(),item=old?.items.find((x:any)=>x.id===q.params.id);if(!item)throw fail(404,'Không tìm thấy bản cập nhật.');
    if(item.revision!==q.body?.revision)throw fail(409,'Nội dung đã thay đổi. Hãy tải lại.');
    if(item.status==='published'&&!can(q.admin,'content','publish'))throw fail(403,'Không có quyền thay đổi nội dung công khai.');
    const next={...old,revision:old.revision+1,items:old.items.filter((x:any)=>x.id!==item.id)};

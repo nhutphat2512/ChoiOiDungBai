@@ -83,6 +83,7 @@ export class CloudStore {
       key.startsWith("analytics-day:") ||
       key === "mp-access-codes-v1" ||
       key === "experience-subtitles" ||
+      key === "website-updates-v1" ||
       key === "admin-access-v1"
     ) {
       const old = expected as any,
