@@ -28,7 +28,7 @@ Chốt 01/12/2026. Đã đọc GitHub main và tải ZIP `ChoiOiDungBai-main (5)
 | REPLACE | `src/utils/privacyAnalytics.test.ts` | Tests |
 
 ## Thống kê chạy tự động
-Thêm kênh đếm tổng hợp theo ngày/sự kiện/map/mode, không gắn identifier, không popup/banner/nút nổi hoặc buộc bấm Đồng ý. Body chỉ gồm số đếm theo allowlist; không tên/IP/URL/link phòng/browser ID/session ID, không hàng đợi bền vững hoặc lịch sử từng người. DNT/GPC được tôn trọng. Không đổi các cờ cho phép thống kê có định danh cũ; consent/withdraw của kênh đó vẫn giữ nguyên và phần lựa chọn chỉ nằm trong trang chính sách mở rộng.
+Thêm kênh đếm tổng hợp theo ngày/sự kiện/map/mode, không gắn identifier, không popup/banner/nút nổi hoặc buộc bấm Đồng ý. Body chỉ gồm số đếm theo allowlist; không tên/IP/URL/link phòng/browser ID/session ID, không hàng đợi bền vững hoặc lịch sử từng người. DNT/GPC được tôn trọng. Không đổi các cờ cho phép thống kê có định danh cũ; đã bỏ hoàn toàn khung lựa chọn/nút/trạng thái trong trang chính sách. trackExperience không gọi kênh có mã trình duyệt nữa, kể cả có đồng ý cũ. API/hàm rút đồng ý cũ giữ để xử lý yêu cầu dữ liệu trước đây qua email.
 
 Kênh mới mặc định mở trong source trừ AGGREGATE_ANALYTICS_ENABLED=false. GET /api/experience/config có aggregateEnabled; POST /api/experience/aggregate lưu thật vào app_documents với khóa analytics-day:aggregate:YYYY-MM-DD. Admin cần quyền backup.view, đọc scope=aggregate. Dashboard/Excel/CSV dùng counts thật; không hiển thị số người/phiên giả khi không đo. Kho tùy chọn cũ tách biệt, không nhân đôi và không dựng lịch sử trước triển khai.
 
