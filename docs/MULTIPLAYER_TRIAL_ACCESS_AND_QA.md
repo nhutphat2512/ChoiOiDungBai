@@ -40,7 +40,7 @@ Nguồn chính thức đã đối chiếu: [Token grants](https://docs.livekit.i
 
 Giữ điều khiển local trong render loop, data channel tối đa 10 Hz, HTTP pose khoảng 2 giây và heartbeat, không ghi mỗi frame vào DB. Poll phòng bình thường 1 giây, chuẩn bị 400 ms, báo trúng 250 ms, tab ẩn 5 giây. Bỏ cấp Vector3 mới cho remote lerp mỗi frame; giải phóng material/held-card/label khi remote rời, giữ geometry dùng chung; remote không đổ shadow động riêng. DPR thấp và preset low mặc định cho coarse pointer hoặc bộ nhớ được trình duyệt báo <=4GB; lựa chọn người dùng đã lưu được giữ. Không tắt các thành phần gameplay để tăng FPS.
 
-Nameplate xanh/kem dùng 1 sprite mỗi tên, depthTest bật, có fade theo khoảng cách ở remote. Self theo đầu rig, thấy ở góc 3, ẩn ở góc 1; Unicode NFC. Gợi ý xoay ngang chỉ trong game, tự ẩn khi landscape, đóng được và lưu dismiss trong session; reduced-motion được tôn trọng. Không dùng API ép xoay. Nút HUD coarse-pointer tối thiểu 44px và safe area; bảng bài compact ở viewport hẹp.
+Nameplate chỉ có chữ kem và nét tối mảnh, không nền/khung. Glyph khoảng 14 CSS px, sizeAttenuation tắt và scale theo FOV/chiều cao viewport nên camera gần không phóng đại; tên quá 20 ký tự hiển thị dấu …, không sửa tên gốc. Dùng 1 sprite mỗi tên, depthTest bật, thu nhỏ/fade theo khoảng cách. Self theo đầu rig, thấy ở góc 3, ẩn ở góc 1; Unicode NFC. Gợi ý xoay ngang chỉ trong game, tự ẩn khi landscape, đóng được và lưu dismiss trong session; reduced-motion được tôn trọng. Không dùng API ép xoay. Nút HUD coarse-pointer tối thiểu 44px và safe area; bảng bài compact ở viewport hẹp.
 
 ## Bằng chứng QA local và những gì chưa xác minh
 

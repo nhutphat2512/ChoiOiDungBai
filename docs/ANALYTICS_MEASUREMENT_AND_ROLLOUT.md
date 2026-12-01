@@ -58,3 +58,6 @@ Ngày 30/11 đã thao tác browser khách thật không đăng nhập trên QA s
 3. Kiểm tra RPC/cron/retention trên staging, hợp đồng và vùng dữ liệu, notice đầy đủ. Không cần SQL mới nếu migration 003 đã có và đúng; chỉ người có quyền duyệt mới thực hiện nếu còn thiếu.
 4. Sau khi đủ điều kiện, người vận hành tự đặt các biến trên; không chia sẻ secret. Refresh client để nạp config mới. Consent v1 không hợp lệ cho v2, không tự đồng ý.
 5. Đo một lượt có đồng ý/từ chối/rút trên staging và sau deploy theo cùng quy tắc; phân biệt test traffic. Nếu lỗi, tắt ANALYTICS_ENABLED trước, giữ salt và endpoint withdraw để phục vụ quyền chủ thể; không xóa bảng tài nguyên/game hoặc secret Admin.
+
+## Cập nhật giao diện 01/12/2026
+Không có nút nổi, banner hoặc popup xin thống kê trên trang chủ/game. Footer chỉ có liên kết chữ “Quyền riêng tư” đến /quyen-rieng-tu. Tái sử dụng nội dung PrivacyChoice hiện có thành trang riêng, có Đồng ý và Từ chối/rút đồng ý. ExperienceTracking chỉ là lifecycle không render DOM; trackExperience vẫn kiểm consent version và config backend trước gửi. Không đặt đồng ý mặc định và không đổi ANALYTICS_PRIVACY_REVIEWED. Backend/Excel/CSV không thay đổi trong lượt sửa này.
