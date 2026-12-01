@@ -11,3 +11,14 @@ test('fullscreen selects common game root containing sibling HUD, without invoki
  assert.equal(fullscreenRoot(child),root);const solo={closest:()=>null} as any;assert.equal(fullscreenRoot(solo),solo);
  const source=fs.readFileSync(new URL('../components/simulator/BaiChoiSimulator.tsx',import.meta.url),'utf8');assert.match(source,/fullscreenRoot\(containerRef.current\)/);assert.match(source,/button disabled className="game-subtitles-pending"/);assert.match(source,/Đang triển khai/);assert.doesNotMatch(source,/disabled=\{!captionAvailable\}/);
 });
+
+test('normal preparation has no repeated ready prompt; a real audio failure alone offers retry',()=>{
+ const client:any={serverTime:()=>1000,audioStatus:'Đang tải audio',audioNeedsRetry:false};
+ const view:any={mode:'hoi_an',selfId:'one',hostId:'one',members:[{id:'one',bot:false}],cards:[],game:{status:'playing',winners:[],hands:{one:{ids:['a'],matched:[]}},call:{phase:'preparing',ready:[],claims:[],card:{id:'a'}}}};
+ const render=()=>renderToStaticMarkup(React.createElement(OnlineGameHud,{online:{view,client},busy:false,action:async()=>{}}));
+ assert.doesNotMatch(render(),/Thử lại âm thanh|Sẵn sàng nghe/);
+ client.audioNeedsRetry=true;assert.match(render(),/Thử lại âm thanh/);
+ view.game.status='finished';view.game.winners=['one'];view.game.rewarded=true;view.game.call.phase='resolved';
+ assert.match(render(),/Trao đèn lồng lưu niệm/);assert.doesNotMatch(render(),/>Trao thưởng<|chờ cả phòng/);
+ view.mode='binh_dinh';assert.match(render(),/Dâng thưởng tại chòi/);
+});
