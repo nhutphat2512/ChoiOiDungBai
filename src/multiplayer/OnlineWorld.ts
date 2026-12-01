@@ -1,4 +1,4 @@
-import {createNameplate} from "./nameplate.ts";
+import {createNameplate,updateNameplate} from "./nameplate.ts";
 import { ChantSynchronizer } from "./ChantSynchronizer.ts";
 import * as THREE from "three";
 import { ConceptPlayerRig } from "../components/simulator/ConceptPlayerRig.ts";
@@ -200,6 +200,7 @@ export class OnlineWorld {
         );
     }
   }
+  updateNameplates(camera:THREE.PerspectiveCamera,height:number){if(this.selfLabel)updateNameplate(this.selfLabel,camera,height);for(const item of this.rigs.values())updateNameplate(item.label,camera,height);}
   dispose() {
     this.stopped = true;
     if(this.boundClient)this.boundClient.unlockAudio=undefined;
