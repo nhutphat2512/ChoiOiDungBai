@@ -17,3 +17,6 @@
 .mode-cards strong{display:flex;align-items:center;gap:8px}
 .game-orientation-hint{position:absolute;top:76px;left:50%;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);width:320px;padding:10px 12px;border:1px solid #c9b56e;border-radius:14px;color:#fff4ce;background:#123b30f2;font-size:13px;box-sizing:border-box}.game-orientation-hint button{flex-shrink:0;min-width:44px;min-height:44px;border:0;background:transparent;color:inherit}.rotate-phone{flex-shrink:0;animation:turn-phone 1.7s ease-in-out 3 forwards}@keyframes turn-phone{0%,20%{transform:rotate(0)}70%,100%{transform:rotate(-90deg)}}@media(prefers-reduced-motion:reduce){.rotate-phone{animation:none}}.mp-joystick,.game-joystick{touch-action:none}
 .game-orientation-hint,.game-orientation-hint button{pointer-events:auto}
+
+/* Leave the ceremony visible after players finish checking their cards. */
+.mp-gameplay[data-phase="resolved"] .mp-cards,.mp-gameplay[data-phase="finished"] .mp-cards,.mp-gameplay[data-phase="resolved"] .mp-claim,.mp-gameplay[data-phase="finished"] .mp-claim{display:none}

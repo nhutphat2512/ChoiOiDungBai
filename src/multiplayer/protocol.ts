@@ -3,6 +3,7 @@ import type {
   FestivalPlaque,
 } from "../components/simulator/BaiChoiGameEngine.ts";
 export const REQUIRED_PLAYERS = 9;
+export const FLAG_DELIVERY_MS = 6000;
 export const GRACE_MS = 45000;
 export type MapMode = "hoi_an" | "binh_dinh";
 export const shirtColors = [0xb98350, 0x43766d, 0x677d95, 0x8b8264] as const;
@@ -106,6 +107,7 @@ export interface OnlineGame {
   round: number;
   automatic?: boolean;
   nextAt?: number;
+  // Shared flag ceremony: the server advances after delivery, never a new ready click.
   audioError?: string;
   scores?: Record<string,number>;
   order: string[];

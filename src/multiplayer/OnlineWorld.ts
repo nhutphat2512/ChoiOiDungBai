@@ -142,30 +142,7 @@ export class OnlineWorld {
       const hand = game.hands[member.id];
       if (hand?.plaque && !rig.group.getObjectByName("held-festival-plaque"))
         rig.setHeldPlaque(hand.plaque.imageUrl);
-      const matched = game.scores?.[member.id] ?? hand?.matched.length ?? 0;
-      let flags = rig.group.getObjectByName("online-flags");
-      if (!flags) {
-        flags = new THREE.Group();
-        flags.name = "online-flags";
-        rig.group.add(flags);
-      }
-      while (flags.children.length > matched) {
-        const flag = flags.children.at(-1) as THREE.Mesh;
-        flag.removeFromParent();
-        flag.geometry.dispose();
-        (flag.material as THREE.Material).dispose();
-      }
-      while (flags.children.length < matched) {
-        const f = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.13, 0.18),
-          new THREE.MeshBasicMaterial({
-            color: 0xd6b44c,
-            side: THREE.DoubleSide,
-          }),
-        );
-        f.position.set(-0.32, 1.4 + flags.children.length * 0.22, 0);
-        flags.add(f);
-      }
+
     }
     if (game.status === "lobby" && !view.members.find(m=>m.id===view.selfId)?.ready)
       void online.client.pose({
@@ -184,20 +161,23 @@ export class OnlineWorld {
                   ? "walk"
                   : "idle",
       });
+    if(game.status!=='lobby')this.world.syncOnlineFestival(game.round,view.members.map(m=>({key:'online-'+m.id,position:new THREE.Vector3(m.pose.x,m.pose.y,m.pose.z),count:game.hands[m.id]?.matched.length||0})));
     const call = game.call;
     if(call?.id && call.id!==this.callKey){this.callKey=call.id;this.world.beginStageCall(call.card.imageUrl);}
     this.chant.update(online);
     const reward = game.rewarded
       ? `${game.round}:${game.winners.join(",")}`
       : "";
-    if (reward && reward !== this.rewardKey) {
+    if (reward && reward !== this.rewardKey && !this.world.deliveringMarks) {
       this.rewardKey = reward;
       const winner = view.members.find((m) => m.id === game.winners[0]);
-      if (winner)
+      if (winner) {
+        this.audio()?.playVictoryFanfare();
         this.world.presentReward(
           new THREE.Vector3(winner.pose.x, winner.pose.y, winner.pose.z),
           winner.pose.yaw,
         );
+      }
     }
   }
   updateNameplates(camera:THREE.PerspectiveCamera,height:number){if(this.selfLabel)updateNameplate(this.selfLabel,camera,height);for(const item of this.rigs.values())updateNameplate(item.label,camera,height);}

@@ -325,10 +325,7 @@ function Gateway({
             )}
             {host && game.status === "finished" && (
               <>
-                <button onClick={() => void action("reward")}>
-                  Trao thưởng minh họa
-                </button>
-                <button onClick={() => void action("again")}>Ván mới</button>
+                <button disabled={!game.rewarded&&game.winners.length>0} onClick={() => void action("again")}>Ván mới</button>
               </>
             )}
             <button onClick={() => void leave()}>Rời phòng</button>
@@ -358,7 +355,7 @@ function Gateway({
                   game.call?.phase === "chant"
                     ? "Đang nghe hô thai…"
                     : game.call?.phase === "claim"
-                      ? "Đối chiếu thẻ và báo trúng trong 5 giây."
+                      ? "Đối chiếu thẻ và báo trúng trong 15 giây."
                       : "Đang chuẩn bị lượt hô tiếp theo.",
                 finished: game.winners.length
                   ? "Tới: " +
@@ -368,7 +365,7 @@ function Gateway({
                   : "Đã hết lượt gọi.",
               }[game.status]}
           </p>
-          {game.call?.phase === "chant" && (
+          {game.call?.phase === "chant" && client.current.audioNeedsRetry && (
             <button
               onClick={() =>
                 void run(async () => {

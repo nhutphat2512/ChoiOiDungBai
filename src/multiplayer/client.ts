@@ -31,6 +31,7 @@ export class RoomClient {
   unlockAudio?: () => Promise<boolean>;
   readonly motion: MotionTransport;
   audioStatus = "";
+  audioNeedsRetry = false;
   private clockAt = performance.now();
   private clockValue = 0;
   private bestRtt = Infinity;
