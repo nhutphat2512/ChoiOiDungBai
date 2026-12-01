@@ -1,5 +1,5 @@
 import {GameOrientationHint} from "../../multiplayer/GameOrientationHint.tsx";
-import {createNameplate,disposeNameplate} from "../../multiplayer/nameplate.ts";
+import {createNameplate,disposeNameplate,updateNameplate} from "../../multiplayer/nameplate.ts";
 import { safeSeatExit } from "./seatExit.ts";
 import { fullscreenRoot } from "./fullscreenRoot.ts";
 import { useGamePanel, PanelSurface, useActiveGamePanel } from "../../multiplayer/GamePanels.tsx";
@@ -1020,6 +1020,8 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
         lastShadowUpdate = currentTime;
       }
       player.rig.setFirstPersonVisibility(curSettings.cameraMode === "1st");
+      if(localNameplate)updateNameplate(localNameplate,camera,renderer.domElement.clientHeight);
+      onlineWorld?.updateNameplates(camera,renderer.domElement.clientHeight);
       renderer.render(scene, camera);
       scheduleNextFrame();
     };
