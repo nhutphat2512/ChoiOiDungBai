@@ -4,6 +4,7 @@ export interface ReportRange {
   to: string;
 }
 export interface AnalyticsData {
+  enabled?: boolean;
   days: { date: string; counts: Record<string, number> }[];
   sessions: number;
   uniqueBrowsers: number;
@@ -120,7 +121,7 @@ export async function createAnalyticsWorkbook(
   if (!rows.length) throw Error("Chưa có dữ liệu thống kê.");
   const { default: ExcelJS } = await import("exceljs");
   const book = new ExcelJS.Workbook();
-  book.creator = "CHÒI ƠI ĐÚNG BÀI";
+  book.creator = "CHÒI OI ĐÚNG BÀI";
   const overview = book.addWorksheet("Tổng quan"),
     daily = book.addWorksheet("Thống kê theo ngày"),
     experience = book.addWorksheet("Thống kê theo trải nghiệm");
