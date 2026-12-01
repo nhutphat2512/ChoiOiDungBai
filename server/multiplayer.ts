@@ -19,6 +19,7 @@ import {
 } from "../src/components/simulator/BaiChoiGameEngine.ts";
 import {
   REQUIRED_PLAYERS,
+  FLAG_DELIVERY_MS,
   GRACE_MS,
   defaultAvatar,
   cleanAvatar,
@@ -76,6 +77,7 @@ export function settleRoom(room: RoomState, now: number) {
   validateSlots(room, now);
   const game = room.game,
     call = game.call;
+  if(game.status==='finished'&&game.winners.length&&!game.rewarded&&now>=(game.nextAt||0)){game.rewarded=true;game.announced=[...new Set([...(game.announced||[]),...game.winners])];}
   if (game.status !== "playing" || !call) return;
   if(!call.id){Object.assign(call,{id:crypto.randomUUID(),phase:"preparing",ready:[],blocked:[],acks:[],claims:[],startedAt:0,duration:0});}
   const activeIds=new Set(humans.map(m=>m.id));
@@ -87,7 +89,7 @@ export function settleRoom(room: RoomState, now: number) {
     humans.every((m) => call.acks.includes(m.id))
   ) {
     call.phase = "claim";
-    call.claimUntil = now + 5000;
+    call.claimUntil = now + 15000;
   }
   if (call.phase === "claim" && now >= call.claimUntil) {
     const eligible = (m: Member) => {
@@ -113,7 +115,8 @@ export function settleRoom(room: RoomState, now: number) {
     for (const m of [...humans, ...bots])
       game.hands[m.id].matched.push(call.card.id);
     call.phase = "resolved";
-    game.nextAt = now + 1200;
+    // Same queued Hiệu flag delivery as solo: allow travel out, hand-over and return.
+    game.nextAt = now + 1200 + FLAG_DELIVERY_MS * (humans.length + bots.length);
     game.winners = room.members
       .filter((m) => game.hands[m.id]?.matched.length === 3)
       .sort((a, b) => Number(a.bot) - Number(b.bot) || a.seat - b.seat)
@@ -613,7 +616,7 @@ export function installMultiplayer(
         const game = room.game;
         if(action==='next'){
           host();if(game.call?.phase==='preparing')return;
-          if(game.status!=='playing'||(game.call&&game.call.phase!=='resolved'))throw error(409,'Chờ hết lời hô và cửa sổ báo trúng.');
+          if(game.status!=='playing'||(game.call&&game.call.phase!=='resolved')||now<(game.nextAt||0))throw error(409,'Chờ hết lời hô và cửa sổ báo trúng.');
           beginNextCall(room,now,durationForAudio);return;
         }
         if (["audio-ready","audio-blocked"].includes(action)) {
@@ -668,6 +671,7 @@ export function installMultiplayer(
           host();
           if (game.status !== "finished")
             throw error(409, "Ván chưa kết thúc.");
+          if(now<(game.nextAt||0))throw error(409,"Người Hiệu đang hoàn tất trao cờ.");
           game.rewarded = true;
           return;
         }

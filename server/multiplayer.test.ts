@@ -101,6 +101,7 @@ async function serve(f: ReturnType<typeof fixture>, options: any = {}) {
       call: async (path: string, method = "GET", body?: any) => {
         if(options.enabled!==false&&!cookie.includes("choioi_mp_access=")){const access=await fetch(base+"/api/multiplayer/access",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:f.pin})});cookie=[cookie,access.headers.get("set-cookie")?.split(";")[0]].filter(Boolean).join("; ");}
         if(body?.type==='ready'&&body.ready)body={...body,audioUnlocked:true};
+        if(!options.manualAudio && ['next','reward'].includes(body?.type)) {const state=await f.db.get('mp-room:'+path.split('/')[1]);if(state?.game.nextAt>f.clock())f.advance(state.game.nextAt-f.clock()+1);}
         if(!options.manualAudio && body?.type==='ack') {const state=await f.db.get('mp-room:'+path.split('/')[1]);body={...body,callId:state?.game.call?.id};}
         const r = await fetch(base + "/api/multiplayer/" + path, {
           method,
@@ -312,7 +313,7 @@ test("two independent HTTP clients share motion, cards, flags, bots, host transf
           200,
         );
     }
-    f.advance(5500);
+    f.advance(15500);
     const resolved = await (await one.call("rooms/" + id)).json();
     assert.ok(
       resolved.members.some(
@@ -505,7 +506,7 @@ test("bots receive flags from the same authoritative calls and can win a complet
       );
       f.advance(2000);
       await one.call("rooms/" + id + "/action", "POST", { type: "ack" });
-      f.advance(6000);
+      f.advance(16000);
       view = await (await one.call("rooms/" + id)).json();
       if (view.game.status === "finished") break;
     }
@@ -879,11 +880,11 @@ test('audio barrier waits for slow/autoplay-blocked clients, schedules one serve
   const hand=v.game.hands[guest.selfId];v=await(await two.call(path+'/join','POST',profile(2))).json();assert.deepEqual(v.game.hands[guest.selfId],hand);assert.equal(v.game.call.phase,'preparing');id=v.game.call.id;
   for(const c of [one,two])await c.call(path+'/action','POST',{type:'audio-ready',callId:id});
   f.advance(5000);await one.call(path+'/action','POST',{type:'ack',callId:id});assert.equal((await(await one.call(path)).json()).game.call.phase,'chant');
-  v=await(await two.call(path+'/action','POST',{type:'ack',callId:id})).json();assert.equal(v.game.call.phase,'claim');assert.equal(v.game.call.claimUntil,f.clock()+5000);
+  v=await(await two.call(path+'/action','POST',{type:'ack',callId:id})).json();assert.equal(v.game.call.phase,'claim');assert.equal(v.game.call.claimUntil,f.clock()+15000);
   const state=await f.db.get('mp-room:'+v.id),eligible=state.members.find((m:any)=>!m.bot&&state.game.hands[m.id].ids.includes(v.game.call.card.id)),target=eligible?.id===v.members.find((m:any)=>!m.bot&&m.id!==guest.selfId)?.id?one:two;
   assert.equal((await target.call(path+'/action','POST',{type:'claim'})).status,eligible?200:409);
   assert.equal((await target.call(path+'/action','POST',{type:'toi'})).status,409);
-  f.advance(5001);const result=await(await one.call(path)).json();assert.equal(result.game.call.phase,'resolved');assert.deepEqual((await(await two.call(path)).json()).game.scores,result.game.scores);
+  f.advance(15001);const result=await(await one.call(path)).json();assert.equal(result.game.call.phase,'resolved');assert.deepEqual((await(await two.call(path)).json()).game.scores,result.game.scores);
   assert.equal((await target.call(path+'/action','POST',{type:'claim'})).status,409);
  }finally{a.server.close();}
 });
@@ -910,4 +911,50 @@ test('failed provider kick is persisted and retried idempotently without duplica
  const f=fixture();let fail=true;const removed:string[]=[],a=await serve(f,{voiceAdmin:()=>({removeParticipant:async(_room:string,id:string)=>{if(fail)throw Error('test provider down');removed.push(id);},deleteRoom:async()=>{}})}),one=a.client(),two=a.client();
  try{const room=await(await one.call('rooms','POST',{...profile(1),name:'Retry kick',mode:'hoi_an'})).json(),p='rooms/'+room.id,guest=await(await two.call(p+'/join','POST',profile(2))).json();assert.equal((await one.call(p+'/action','POST',{type:'kick',memberId:guest.selfId})).status,503);assert.equal((await two.call(p+'/join','POST',profile(2))).status,403);const state=await f.db.get('mp-room:'+room.id);assert.equal(state.mediaRemovals.length,1);fail=false;assert.equal((await one.call(p+'/action','POST',{type:'kick',memberId:guest.selfId})).status,200);assert.deepEqual(removed,[guest.selfId,'pose-'+guest.selfId]);assert.equal((await f.db.get('mp-room:'+room.id)).mediaRemovals.length,0);assert.equal((await f.db.get('mp-room:'+room.id)).members.length,1);
  }finally{a.server.close();}
+});
+
+test('two independent HTTP players complete a whole round, claim their own cards and see the same winner', async () => {
+  const f = fixture(), a = await serve(f, {manualAudio:true}), clients = [a.client(), a.client()];
+  try {
+    const created = await (await clients[0].call('rooms','POST',{...profile(1),name:'Full round regression',mode:'hoi_an'})).json();
+    const path = 'rooms/'+created.id;
+    await clients[1].call(path+'/join','POST',profile(2));
+    for(const client of clients) assert.equal((await client.call(path+'/action','POST',{type:'ready',ready:true})).status,200);
+    let view = await (await clients[0].call(path)).json(), calls = 0;
+    while(view.game.status !== 'finished' && calls < 6) {
+      assert.equal(view.game.call.phase,'preparing');
+      const callId = view.game.call.id;
+      for(const client of clients) assert.equal((await client.call(path+'/action','POST',{type:'audio-ready',callId})).status,200);
+      view = await (await clients[0].call(path)).json();
+      assert.equal(view.game.call.phase,'chant');
+      assert.equal((await clients[0].call(path+'/action','POST',{type:'claim'})).status,409);
+      f.advance(5000); // Four-second server schedule plus one-second fixture recording.
+      for(const client of clients) assert.equal((await client.call(path+'/action','POST',{type:'ack',callId})).status,200);
+      const snapshots = await Promise.all(clients.map(async client => (await client.call(path)).json()));
+      for(let i=0;i<clients.length;i++) {
+        const snapshot=snapshots[i];
+        assert.equal(snapshot.game.call.phase,'claim');
+        assert.equal(snapshot.game.call.claimUntil,f.clock()+15000);
+        const eligible=snapshot.game.hands[snapshot.selfId].ids.includes(snapshot.game.call.card.id);
+        assert.equal((await clients[i].call(path+'/action','POST',{type:'claim'})).status,eligible?200:409);
+      }
+      f.advance(15001);
+      view = await (await clients[0].call(path)).json();
+      const other = await (await clients[1].call(path)).json();
+      assert.deepEqual(view.game.scores,other.game.scores);
+      for(const hand of Object.values(view.game.hands) as any[]) assert.equal(new Set(hand.matched).size,hand.matched.length);
+      calls++;
+      if(view.game.status !== 'finished') {assert.equal((await clients[0].call(path+'/action','POST',{type:'next'})).status,409);f.advance(view.game.nextAt-f.clock()+1);view=await(await clients[0].call(path)).json();}
+    }
+    assert.equal(view.game.status,'finished');
+    assert.ok(calls>=3 && calls<=6);
+    assert.equal(view.game.winners.length,1);
+    assert.equal(view.game.scores[view.game.winners[0]],3);
+    const final = await (await clients[1].call(path)).json();
+    assert.deepEqual(final.game.winners,view.game.winners);
+    assert.equal(view.game.rewarded,false);f.advance(view.game.nextAt-f.clock()+1);
+    assert.equal((await(await clients[0].call(path)).json()).game.rewarded,true);
+    assert.equal((await clients[0].call(path+'/action','POST',{type:'reward'})).status,200);
+    assert.equal((await(await clients[1].call(path)).json()).game.rewarded,true);
+  } finally {a.server.close();}
 });
