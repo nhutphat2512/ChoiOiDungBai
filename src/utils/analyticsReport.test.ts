@@ -119,3 +119,8 @@ test("dashboard contains concise empty state, no removed technical text, and kee
     /trackExperience|chooseAnalytics|analyticsEnabled/,
   );
 });
+
+test('aggregate reports export real counters without inventing browser or session totals',async()=>{
+ const aggregate:AnalyticsData={...data,method:'aggregate-counters-v1',sessions:null,uniqueBrowsers:null};
+ const bytes=await createAnalyticsWorkbook(aggregate,range);const book=new ExcelJS.Workbook();await book.xlsx.load(bytes as any);assert.equal(book.worksheets.length,3);const content=JSON.stringify(book.model);assert.doesNotMatch(content,/Phiên trong khoảng ngày|Trình duyệt ước tính/);assert.ok(csvReport(aggregate,range).includes('12'));assert.equal(reportRows(aggregate,range).filter(r=>r.event==='page_view')[0].count,12);
+});

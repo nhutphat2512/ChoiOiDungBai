@@ -120,7 +120,7 @@ test("tracking rejects stale configuration and withdrawal can retry after a temp
     return Response.json({ success: true }, { status: 202 });
   }) as typeof fetch;
   try {
-    const { trackExperience, chooseAnalytics, analyticsChoice } = await import(
+    const { trackOptionalExperience: trackExperience, chooseAnalytics, analyticsChoice } = await import(
       "../experience/analytics.ts"
     );
     await trackExperience("page_view");

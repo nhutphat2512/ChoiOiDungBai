@@ -19,11 +19,11 @@ test('consent is explicit/versioned; reload/tab event IDs deduplicate and withdr
  const calls:any[]=[];
  for(const [k,v] of Object.entries({localStorage:storage,sessionStorage:storage,window:{dispatchEvent(){}},navigator:{userAgent:'Firefox',webdriver:false},location:{pathname:'/'},fetch:async(url:string,init:any)=>{calls.push({url,body:init?.body?JSON.parse(init.body):null});return Response.json(url.endsWith('/config')?{analyticsEnabled:true,policy:ANALYTICS_POLICY}:{success:true});}}))Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v});
  try{
-  const a=await import('../experience/analytics.ts');await a.trackExperience('page_view');assert.equal(calls.length,0);
-  storage.setItem('choioi.analytics.choice.v1',JSON.stringify({allowed:true,policy:'old'}));await a.trackExperience('page_view');assert.equal(calls.length,0);
-  await a.chooseAnalytics(true);await a.trackExperience('page_view');await a.trackExperience('page_view');
+  const a=await import('../experience/analytics.ts');await a.trackOptionalExperience('page_view');assert.equal(calls.length,0);
+  storage.setItem('choioi.analytics.choice.v1',JSON.stringify({allowed:true,policy:'old'}));await a.trackOptionalExperience('page_view');assert.equal(calls.length,0);
+  await a.chooseAnalytics(true);await a.trackOptionalExperience('page_view');await a.trackOptionalExperience('page_view');
   const events=calls.filter(c=>c.url.endsWith('/analytics'));assert.equal(events.length,2);assert.equal(events[0].body.eventId,events[1].body.eventId);assert.equal(events[0].body.sessionId,events[1].body.sessionId);assert.equal(events[0].body.policy,ANALYTICS_POLICY);assert.deepEqual(Object.keys(events[0].body).sort(),['consent','event','eventId','map','mode','policy','sessionId','visitorId']);
-  await a.chooseAnalytics(false);const n=calls.length;await a.trackExperience('game_start');assert.equal(calls.length,n);assert.equal(storage.getItem('choioi.analytics.visitor.v1'),null);assert.equal(a.analyticsChoice(),false);
+  await a.chooseAnalytics(false);const n=calls.length;await a.trackOptionalExperience('game_start');assert.equal(calls.length,n);assert.equal(storage.getItem('choioi.analytics.visitor.v1'),null);assert.equal(a.analyticsChoice(),false);
  }finally{for(const [k,d]of descriptors)if(d)Object.defineProperty(globalThis,k,d);else delete (globalThis as any)[k];}
 });
 
@@ -51,6 +51,19 @@ test('consent choice can be saved while analytics is unavailable without sending
  const descriptors=new Map(['localStorage','sessionStorage','window','navigator','location','fetch'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));const values=new Map<string,string>(),calls:string[]=[];
  const storage={getItem:(k:string)=>values.get(k)||null,setItem:(k:string,v:string)=>values.set(k,v),removeItem:(k:string)=>values.delete(k)};
  for(const [k,v]of Object.entries({localStorage:storage,sessionStorage:storage,window:{dispatchEvent(){}},navigator:{userAgent:'Firefox',webdriver:false},location:{pathname:'/'},fetch:async(url:string)=>{calls.push(url);return Response.json({analyticsEnabled:false,policy:ANALYTICS_POLICY});}}))Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v});
- try{const a=await import(new URL('../experience/analytics.ts?disabled-choice',import.meta.url).href);await a.analyticsConfigured();await a.chooseAnalytics(true);assert.equal(a.analyticsChoice(),true);await a.trackExperience('page_view');assert.deepEqual(calls,['/api/experience/config']);assert.equal(values.has('choioi.analytics.visitor.v1'),false);await a.chooseAnalytics(false);assert.equal(a.analyticsChoice(),false);assert.deepEqual(calls,['/api/experience/config']);}
+ try{const a=await import(new URL('../experience/analytics.ts?disabled-choice',import.meta.url).href);await a.analyticsConfigured();await a.chooseAnalytics(true);assert.equal(a.analyticsChoice(),true);await a.trackOptionalExperience('page_view');assert.deepEqual(calls,['/api/experience/config']);assert.equal(values.has('choioi.analytics.visitor.v1'),false);await a.chooseAnalytics(false);assert.equal(a.analyticsChoice(),false);assert.deepEqual(calls,['/api/experience/config']);}
  finally{for(const[k,d]of descriptors)if(d)Object.defineProperty(globalThis,k,d);else delete(globalThis as any)[k];}
+});
+
+test('automatic counters batch visits without identifiers, cookie, URL or persistent storage and respect DNT',async()=>{
+ const keys=['localStorage','sessionStorage','window','navigator','location','fetch'],descriptors=new Map(keys.map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));const values=new Map<string,string>(),calls:any[]=[];
+ const storage={getItem:(k:string)=>values.get(k)||null,setItem:(k:string,v:string)=>values.set(k,v),removeItem:(k:string)=>values.delete(k)};
+ const nav={userAgent:'Firefox',webdriver:false,doNotTrack:'0'};
+ for(const[k,v]of Object.entries({localStorage:storage,sessionStorage:storage,window:{dispatchEvent(){}},navigator:nav,location:{pathname:'/room/PRIVATECODE1'},fetch:async(url:string,init?:any)=>{calls.push({url,init});return Response.json(url.endsWith('/config')?{aggregateEnabled:true,analyticsEnabled:false,policy:ANALYTICS_POLICY}:{success:true});}}))Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v});
+ try{
+  const a=await import(new URL('../experience/analytics.ts?aggregate-test',import.meta.url).href);
+  await a.trackExperience('page_view');await a.trackExperience('page_view');await a.trackExperience('game_start',{map:'hoi_an',mode:'single',shared:'private-game-id'});await a.trackExperience('game_start',{map:'hoi_an',mode:'single',shared:'private-game-id'});await a.flushAggregate();
+  const sent=calls.filter(c=>c.url.endsWith('/aggregate'));assert.equal(sent.length,1);assert.deepEqual(JSON.parse(sent[0].init.body),{counts:{'page_view|none|none':1,'game_start|hoi_an|single':1}});assert.equal(sent[0].init.credentials,'omit');assert.equal(sent[0].init.referrerPolicy,'no-referrer');assert.equal(values.size,0);assert.doesNotMatch(sent[0].init.body,/PRIVATE|private|visitor|session|eventId|name|url|address/);
+  nav.doNotTrack='1';await a.trackExperience('photo_success');await a.flushAggregate();assert.equal(calls.filter(c=>c.url.endsWith('/aggregate')).length,1);
+ }finally{for(const[k,d]of descriptors)if(d)Object.defineProperty(globalThis,k,d);else delete(globalThis as any)[k];}
 });

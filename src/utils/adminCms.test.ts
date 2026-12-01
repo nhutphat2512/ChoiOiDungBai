@@ -207,7 +207,7 @@ test("frontend relative dependency closure exists with exact file casing for man
     if (!/\.tsx?$/.test(file)) continue;
     const text = fs.readFileSync(current, "utf8");
     for (const m of text.matchAll(
-      /(?:from\s*|import\s*)['"](\.[^'"\n]+)['"]/g,
+      /(?:from\s*|import\s*(?:\(\s*)?)['"](\.[^'"\n]+)['"]/g,
     )) {
       const base = path.posix.normalize(
         path.posix.join(path.posix.dirname(file), m[1]),
