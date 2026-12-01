@@ -51,7 +51,7 @@ export class VoiceController {
     if (this.room || this.connecting || this.disposed) return;
     this.connecting = true;
     const generation = ++this.generation;
-    this.state.connecting = true; this.state.error = ""; this.notify();
+    this.state.connecting = true; this.state.listening=true; this.state.mic=false; this.state.error = ""; this.notify();
     try {
       const credentials = await this.token();
       if (this.disposed || generation !== this.generation) return;
@@ -136,8 +136,11 @@ export class VoiceController {
         return;
       }
       await room.localParticipant.setMicrophoneEnabled(false);
-      this.state.connected = true;
       this.state.error = "";
+      await room.startAudio().catch(()=>{this.state.error="Bấm Bật nghe để cho phép phát voice.";});
+      if(this.disposed||generation!==this.generation){await room.disconnect();return;}
+      this.state.connected = true;
+      this.applyVolume();
       this.notify();
     } catch (e) {
       this.state.error = "Chưa kết nối được voice. Hãy kiểm tra kết nối và thử lại; bạn vẫn có thể chơi.";

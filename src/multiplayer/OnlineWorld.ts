@@ -1,3 +1,4 @@
+import {createNameplate} from "./nameplate.ts";
 import { ChantSynchronizer } from "./ChantSynchronizer.ts";
 import * as THREE from "three";
 import { ConceptPlayerRig } from "../components/simulator/ConceptPlayerRig.ts";
@@ -29,33 +30,19 @@ export class OnlineWorld {
   private rewardKey = "";
   private pending: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
+  private boundClient?:OnlineSession["client"];
+  private vector=new THREE.Vector3();
+  private selfLabel?:THREE.Sprite;
+  private selfName="";
   constructor(
     private scene: THREE.Scene,
     private world: HoiAnWorld,
     private player: PlayerController,
     private audio: () => SimulatorAudioManager | null,
   ) {}
-  private label(name: string) {
-    const c = document.createElement("canvas");
-    c.width = 512;
-    c.height = 80;
-    const ctx = c.getContext("2d")!;
-    ctx.fillStyle = "rgba(4,28,23,.82)";
-    // Quiet text-only label; no billboard rectangle.
-    ctx.fillStyle = "#fff4ce";
-    ctx.font = "bold 27px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(name, 256, 52, 500);
-    const material = new THREE.SpriteMaterial({
-      map: new THREE.CanvasTexture(c),
-      depthTest: true,
-    });
-    const sprite = new THREE.Sprite(material);
-    sprite.scale.set(1.05, 0.17, 1);
-    sprite.position.set(0, 2.15, 0);
-    return sprite;
-  }
+  private label(name:string){return createNameplate(name);}
   update(dt: number, online: OnlineSession) {
+    if(this.boundClient!==online.client){this.boundClient=online.client;online.client.unlockAudio=()=>this.audio()?.unlockForGesture()||Promise.resolve(false);}
     const view = online.view,
       game = view.game;
     const phase =
@@ -77,7 +64,7 @@ export class OnlineWorld {
     );
     for (const [id, item] of this.rigs)
       if (!ids.has(id)) {
-        item.rig.group.removeFromParent();
+        item.rig.dispose();
         item.label.material.map?.dispose();
         item.label.material.dispose();
         this.rigs.delete(id);
@@ -85,12 +72,10 @@ export class OnlineWorld {
     for (const member of view.members) {
       if (member.departed) continue;
       if (member.id === view.selfId) {
-        if (game.status !== "lobby" && member.pose.action === "sit") {
-          const target = new THREE.Vector3(
-            member.pose.x,
-            member.pose.y,
-            member.pose.z,
-          );
+        if(this.selfName!==member.name){this.selfLabel?.material.map?.dispose();this.selfLabel?.material.dispose();this.selfLabel?.removeFromParent();this.selfLabel=this.label(member.name);this.scene.add(this.selfLabel);this.selfName=member.name;}
+        if(this.selfLabel){this.selfLabel.visible=!this.player.isFirstPerson;if(this.player.rig?.headGroup){this.player.rig.headGroup.getWorldPosition(this.selfLabel.position);this.selfLabel.position.y+=.34;}else{this.selfLabel.position.copy(this.player.position);this.selfLabel.position.y+=(this.player.isSitting?1.4:2.15);}}
+        if ((game.status !== "lobby" || member.ready) && member.pose.action === "sit") {
+          const target = this.vector.set(member.pose.x,member.pose.y,member.pose.z);
           if (!this.player.isSitting)
             this.player.toggleSitting(target, member.pose.yaw);
           else this.player.position.copy(target);
@@ -118,6 +103,7 @@ export class OnlineWorld {
           ),
           label = this.label(member.name);
         rig.group.add(label);
+        rig.group.traverse(o=>{if(o instanceof THREE.Mesh)o.castShadow=false;});
         rig.group.position.set(member.pose.x, member.pose.y, member.pose.z);
         this.scene.add(rig.group);
         item = { rig, label, time: 0, name: member.name };
@@ -141,7 +127,7 @@ export class OnlineWorld {
       item.label.material.opacity = Math.min(1, Math.max(0,(22-distance)/8));
       item.label.position.y = p.action === "sit" ? 1.35 : 2.05;
       rig.group.position.lerp(
-        new THREE.Vector3(p.x, p.y, p.z),
+        this.vector.set(p.x, p.y, p.z),
         Math.min(1, dt * 9),
       );
       let diff = p.yaw - rig.group.rotation.y;
@@ -156,7 +142,7 @@ export class OnlineWorld {
       const hand = game.hands[member.id];
       if (hand?.plaque && !rig.group.getObjectByName("held-festival-plaque"))
         rig.setHeldPlaque(hand.plaque.imageUrl);
-      const matched = hand?.matched.length || 0;
+      const matched = game.scores?.[member.id] ?? hand?.matched.length ?? 0;
       let flags = rig.group.getObjectByName("online-flags");
       if (!flags) {
         flags = new THREE.Group();
@@ -181,7 +167,7 @@ export class OnlineWorld {
         flags.add(f);
       }
     }
-    if (game.status === "lobby")
+    if (game.status === "lobby" && !view.members.find(m=>m.id===view.selfId)?.ready)
       void online.client.pose({
         x: this.player.position.x,
         y: this.player.position.y,
@@ -216,10 +202,12 @@ export class OnlineWorld {
   }
   dispose() {
     this.stopped = true;
+    if(this.boundClient)this.boundClient.unlockAudio=undefined;
+    this.selfLabel?.removeFromParent();this.selfLabel?.material.map?.dispose();this.selfLabel?.material.dispose();
     this.chant.dispose();
     if (this.pending) clearTimeout(this.pending);
     for (const item of this.rigs.values()) {
-      item.rig.group.removeFromParent();
+      item.rig.dispose();
       item.label.material.map?.dispose();
       item.label.material.dispose();
     }

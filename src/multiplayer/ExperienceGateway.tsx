@@ -1,6 +1,7 @@
+import {useDialogFocus} from "../utils/useDialogFocus.ts";
 import { OnlineGameHud } from "./OnlineGameHud.tsx";
 import { GamePanels, useGamePanel, PanelSurface, useActiveGamePanel } from "./GamePanels.tsx";
-import { Users, Mic, MicOff, Volume2, VolumeX, X, Copy, Share2, Bot, UserRound, Check } from "lucide-react";
+import { Users, Mic, MicOff, Volume2, VolumeX, X, Copy, Share2, Bot, UserRound, Check, LockKeyhole, UserX } from "lucide-react";
 import { AvatarCustomizer } from "./AvatarCustomizer.tsx";
 import { Tutorial } from "../experience/Tutorial.tsx";
 import { trackExperience } from "../experience/analytics.ts";
@@ -35,6 +36,7 @@ function Gateway({
     online?: OnlineSession,
     avatar?: Avatar,
     onExit?: () => void,
+    displayName?:string,
   ) => React.ReactNode;
 }) {
   const activePanel = useActiveGamePanel();
@@ -44,7 +46,7 @@ function Gateway({
     "";
   const [screen, setScreen] = useState<
       "choose" | "solo" | "room" | "single-setup" | "tutorial"
-    >(invited ? "tutorial" : "choose"),
+    >("choose"),
     [id, setId] = useState(invited),
     [name, setName] = useState(""),
     [roomName, setRoomName] = useState("Hội cùng bạn bè"),
@@ -57,6 +59,12 @@ function Gateway({
     [voiceState, setVoiceState] = useState(initialVoice),
     [info, setInfo] = useState<any>(null),
     [muted, setMuted] = useState<string[]>([]);
+  const accessDialog=useRef<HTMLElement>(null);
+  const [unlocked,setUnlocked]=useState(false),[accessOpen,setAccessOpen]=useState(false),[accessCode,setAccessCode]=useState(''),[accessError,setAccessError]=useState('');
+  useDialogFocus(accessOpen,accessDialog,()=>{if(!busy){setAccessOpen(false);setAccessCode('');}});
+  useEffect(()=>{let active=true;void fetch('/api/multiplayer/access',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{if(!active)return;setUnlocked(v?.authorized===true);if(invited){if(v?.authorized)setScreen('tutorial');else setAccessOpen(true);}}).catch(()=>{if(active&&invited)setAccessOpen(true);});return()=>{active=false;};},[]);
+  function beginMultiplayer(){setJourney('multiplayer');if(unlocked)setScreen('tutorial');else {setAccessError('');setAccessOpen(true);}}
+  async function unlock(){setBusy(true);setAccessError('');try{const r=await fetch('/api/multiplayer/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:accessCode})});const v=await r.json();if(!r.ok)throw Error(v.message||'Mã truy cập không hợp lệ.');setAccessCode('');setUnlocked(true);setAccessOpen(false);setJourney('multiplayer');setScreen('tutorial');}catch(e){setAccessError((e as Error).message);}finally{setBusy(false);}}
   const [journey, setJourney] = useState<"single" | "multiplayer">(
     invited ? "multiplayer" : "single",
   );
@@ -78,7 +86,7 @@ function Gateway({
     };
   }, []);
   useEffect(() => {
-    if (!id || id.length !== 12) return;
+    if (!unlocked || !id || id.length !== 12) return;
     let cancelled = false;
     void multiplayerRequest("rooms/" + encodeURIComponent(id) + "/info")
       .then((d) => {
@@ -96,7 +104,7 @@ function Gateway({
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id,unlocked]);
   useEffect(() => {
     voice.current?.setDucked(view?.game.call?.phase === "chant");
   }, [view?.game.call?.phase]);
@@ -137,6 +145,7 @@ function Gateway({
       setBusy(false);
     }
   }
+  useEffect(()=>{void trackExperience("game_open",{once:"game-section"});},[]);
   async function enter(create: boolean) {
     const displayName = cleanName(name);
     const v = await multiplayerRequest(
@@ -149,7 +158,7 @@ function Gateway({
         avatar,
         ...(create ? { createRequestId: createRequestId.current } : {}),
       },
-    );
+    ).catch(error=>{ if(create) void trackExperience("room_create_failed",{map:mode,mode:"multiplayer"}); throw error; });
     try {
       localStorage.setItem(
         "choioi-avatar-v1",
@@ -175,13 +184,13 @@ function Gateway({
       once: "room:" + v.id,
     });
     setId(v.id);
-    client.current = new RoomClient(v, setView, setError, () => {
+    client.current = new RoomClient(v, setView, setError, (error) => {
+      if((error as any)?.code==="MULTIPLAYER_ACCESS_REQUIRED"){setUnlocked(false);setAccessOpen(true);setAccessError("Quyền truy cập đã hết hạn hoặc bị thu hồi.");setScreen("choose");}else setScreen("room");
       voice.current?.dispose();
       voice.current = null;
       client.current = null;
       setView(null);
       setVoiceState(initialVoice);
-      setScreen("room");
     });
     voice.current?.dispose();
     voice.current = new VoiceController(
@@ -264,7 +273,7 @@ function Gateway({
       <>
         {render(undefined, avatar, () => {
           if (window.confirm("Rời trải nghiệm hiện tại?")) setScreen("choose");
-        })}
+        },name)}
       </>
     );
   if (view && client.current) {
@@ -275,7 +284,7 @@ function Gateway({
       link = window.location.origin + "/room/" + view.id;
     return (
       <div className="mp-world" data-game-root>
-        {render({ view, client: client.current, leaveRoom:()=>{if(!host||window.confirm("Rời phòng? Quyền chủ phòng sẽ chuyển cho người còn lại."))void leave("room");} }, avatar, ()=>{if(window.confirm("Rời trải nghiệm và ngắt kết nối phòng?"))void leave();})}
+        {render({ view, client: client.current, leaveRoom:()=>{if(!host||window.confirm("Rời phòng? Quyền chủ phòng sẽ chuyển cho người còn lại."))void leave("room");} }, avatar, ()=>{if(window.confirm("Rời trải nghiệm và ngắt kết nối phòng?"))void leave();},name)}
         <div className="mp-quick" aria-label="Công cụ multiplayer">
           <button data-panel-trigger aria-label="Người chơi" aria-expanded={roomOpen} onClick={()=>setRoomOpen(v=>!v)}><Users size={19}/><span>{view.members.filter(m=>!m.bot).length}</span></button>
           <button aria-label={voiceState.connected ? (voiceState.mic ? "Tắt micro" : "Bật micro") : "Kết nối voice"} aria-pressed={voiceState.mic} onClick={()=>void (voiceState.connected?voice.current?.setMic(!voiceState.mic):voice.current?.connect())}>{voiceState.mic?<Mic size={19}/>:<MicOff size={19}/>}</button>
@@ -288,7 +297,7 @@ function Gateway({
             {[...view.members].sort((a,b)=>a.seat-b.seat).map(m=><li key={m.id} data-slot-id={"slot-"+m.seat}>
               {m.bot?<Bot size={17}/>:<UserRound size={17}/>}
               <div><strong>{m.name}</strong><small>Chòi {m.seat+1} · {m.bot?"BOT":m.departed?"Mất kết nối · giữ chỗ":m.ready?"Sẵn sàng":"Chưa sẵn sàng"}{m.id===view.hostId?" · Chủ phòng":""}{voiceState.speakers.includes(m.id)?" · Đang nói":""}</small></div>
-              {m.ready&&<Check size={15}/>}
+              {m.ready&&<Check size={15}/>}{host&&!m.bot&&m.id!==view.selfId&&<button aria-label={"Mời "+m.name+" ra khỏi phòng"} onClick={()=>{if(window.confirm("Mời người chơi này ra khỏi phòng?"))void action("kick",{memberId:m.id});}}><UserX size={16}/></button>}
               {!m.bot&&m.id!==view.selfId&&<button aria-label={(muted.includes(m.id)?"Bật nghe ":"Tắt nghe ")+m.name} onClick={()=>{const next=!muted.includes(m.id);setMuted(old=>next?[...old,m.id]:old.filter(id=>id!==m.id));voice.current?.muteParticipant(m.id,next);}}>{muted.includes(m.id)?<VolumeX size={15}/>:<Volume2 size={15}/>}</button>}
             </li>)}
           </ol>
@@ -297,26 +306,12 @@ function Gateway({
             {game.status === "lobby" && (
               <button
                 disabled={busy}
-                onClick={() => void action("ready", { ready: !me?.ready })}
+                onClick={() => void run(async()=>{if(me?.ready){await client.current?.action("ready",{ready:false});return;}const ok=await client.current?.unlockAudio?.();if(!ok)throw Error("Chưa mở được âm thanh; hãy thử Sẵn sàng lại.");await client.current?.action("ready",{ready:true,audioUnlocked:true});})}
               >
                 {me?.ready ? "Hủy sẵn sàng" : "Sẵn sàng"}
               </button>
             )}
-            {host && game.status === "lobby" && (
-              <button
-                disabled={busy || view.members.some((m) => !m.bot && !m.ready)}
-                onClick={() => void action("start")}
-              >
-                Bắt đầu ván
-              </button>
-            )}
-            {host &&
-              game.status === "playing" &&
-              (!game.call || game.call.phase === "resolved") && (
-                <button onClick={() => void action("next")}>
-                  Hô lượt tiếp
-                </button>
-              )}
+            {game.status==='lobby'&&<p>Mọi người sẵn sàng, vào chòi và mở được âm thanh thì ván tự bắt đầu.</p>}
             {game.call?.phase === "claim" && (
               <button
                 disabled={
@@ -353,17 +348,18 @@ function Gateway({
               ? "DEMO · Thẻ kiểm thử, không phải câu thai truyền thống."
               : "Trải nghiệm nhập môn · Quy trình địa phương còn cần đối chiếu khảo sát."}
           </p>
+          <small>Độ trễ phòng: {Math.round(client.current.roundTripMs)} ms</small>
           <p role="status">
             {error ||
               notice ||
               {
-                lobby: "Mọi người sẵn sàng rồi chủ phòng bắt đầu.",
+                lobby: "Đủ người sẵn sàng thì ván tự bắt đầu.",
                 playing:
                   game.call?.phase === "chant"
                     ? "Đang nghe hô thai…"
                     : game.call?.phase === "claim"
                       ? "Đối chiếu thẻ và báo trúng trong 5 giây."
-                      : "Chờ chủ phòng hô lượt tiếp.",
+                      : "Đang chuẩn bị lượt hô tiếp theo.",
                 finished: game.winners.length
                   ? "Tới: " +
                     game.winners
@@ -439,6 +435,8 @@ function Gateway({
   }
   return (
     <section className="mp-gateway">
+      {accessOpen&&<div className="mp-access-backdrop"><section ref={accessDialog} className="mp-access-dialog" role="dialog" aria-modal="true" aria-label="Mở khóa chơi cùng bạn bè"><h2>Mở khóa chơi cùng bạn bè</h2><label>Mã truy cập<input autoFocus type="password" inputMode="numeric" autoComplete="off" maxLength={6} value={accessCode} onChange={e=>setAccessCode(e.target.value.replace(/[^0-9]/g,''))} onKeyDown={e=>{if(e.key==='Enter'&&accessCode.length===6&&!busy)void unlock();if(e.key==='Escape')setAccessOpen(false);}}/></label>{accessError&&<p role="alert">{accessError}</p>}<div><button disabled={busy||accessCode.length!==6} onClick={()=>void unlock()}>{busy?'Đang kiểm tra…':'Xác nhận'}</button><button disabled={busy} onClick={()=>{setAccessOpen(false);setAccessCode('');}}>Quay lại</button></div></section></div>}
+      <small>Chế độ thử nghiệm có giới hạn truy cập</small>
       <h2>{screen === "choose" ? "Vào hội Bài Chòi" : "Chơi với bạn bè"}</h2>
       {screen === "choose" ? (
         <>
@@ -463,14 +461,13 @@ function Gateway({
                 void trackExperience("experience_start", {
                   mode: "multiplayer",
                 });
-                setJourney("multiplayer");
-                setScreen("tutorial");
+                beginMultiplayer();
               }}
             >
               <Users className="mode-icon" size={26} aria-hidden="true"/>
-              <strong>Chơi với bạn bè</strong>
+              <strong>Chơi với bạn bè {!unlocked&&<LockKeyhole size={16}/>}</strong>
               <span>
-                Tạo phòng hoặc tham gia bằng link mời.
+                {unlocked?"Tạo phòng hoặc tham gia bằng link mời.":"Chưa mở khóa · Nhập mã truy cập"}
               </span>
               
             </button>

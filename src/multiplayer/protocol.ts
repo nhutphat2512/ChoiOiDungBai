@@ -86,6 +86,9 @@ export interface Pose {
   seq: number;
 }
 export interface Member {
+  accessCodeId?: string;
+  accessSessionId?: string;
+  audioUnlocked?: boolean;
   id: string;
   name: string;
   avatar: Avatar;
@@ -101,6 +104,10 @@ export interface Member {
 export interface OnlineGame {
   status: "lobby" | "playing" | "finished";
   round: number;
+  automatic?: boolean;
+  nextAt?: number;
+  audioError?: string;
+  scores?: Record<string,number>;
   order: string[];
   cursor: number;
   hands: Record<
@@ -112,6 +119,7 @@ export interface OnlineGame {
     audioId?: string;
     audioRevision?: number;
     duration?: number;
+    preparingSince?: number;
     ready?: string[];
     blocked?: string[];
     card: BaiChoiCard;
@@ -138,6 +146,8 @@ export interface RoomState {
   deck: BaiChoiCard[];
   plaques: FestivalPlaque[];
   closed: boolean;
+  banned?: string[];
+  mediaRemovals?: {id:string;at:number}[];
 }
 export interface RoomView extends Omit<RoomState, "deck" | "plaques" | "game"> {
   selfId: string;
