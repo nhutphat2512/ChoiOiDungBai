@@ -30,7 +30,7 @@ export function ExperienceAnalytics() {
     setError("");
     try {
       const r = await fetch(
-        "/api/admin/analytics?" + new URLSearchParams({ from, to }),
+        "/api/admin/analytics?scope=aggregate&" + new URLSearchParams({ from, to }),
         { cache: "no-store" },
       );
       const d = await r.json();
@@ -123,8 +123,8 @@ export function ExperienceAnalytics() {
   return (
     <section className="cms-access">
       <h1>Thống kê trải nghiệm</h1>
-      <p>Chỉ lượt có đồng ý; trình duyệt ước tính không phải số người. Giờ Việt Nam.</p>
-      {data && <p role="status">{data.enabled ? "Đang tiếp nhận thống kê tùy chọn." : "Chưa mở tiếp nhận thống kê mới."}</p>}
+      <p>Số lượt ghi nhận tổng hợp · Giờ Việt Nam. Không đo số người duy nhất.</p>
+      {data && <p role="status">{data.enabled ? "Đang tiếp nhận lượt truy cập và hoạt động." : "Chưa mở tiếp nhận thống kê mới."}</p>}
       <fieldset disabled={exporting} className="cms-access-filters">
         <label>
           Từ ngày
@@ -192,14 +192,14 @@ export function ExperienceAnalytics() {
                 <strong>{total(event)}</strong>
               </article>
             ))}
-            <article>
+            {data.sessions!==null&&<article>
               <span>Phiên trong khoảng ngày</span>
               <strong>{data.sessions}</strong>
-            </article>
-            <article>
+            </article>}
+            {data.uniqueBrowsers!==null&&<article>
               <span>Trình duyệt ước tính</span>
               <strong>{data.uniqueBrowsers}</strong>
-            </article>
+            </article>}
           </div>
           <h2>Lượt xem theo ngày · giờ Việt Nam</h2>
           {data.days.map((d: any) => {
