@@ -320,7 +320,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const refreshPostsFromBackend = useCallback(async () => {
     try {
-      const r = await fetch("/api/posts", { cache: "no-store" });
+      const r = await fetch("/api/posts"+(isAdmin?"?fresh="+Date.now():""), { cache: isAdmin?"no-store":"default" });
       if (!r.ok) throw new Error("Không tải được bài viết");
       const j = await r.json();
       if (Array.isArray(j.data)) {
@@ -330,11 +330,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (e) {
       console.warn(e);
     }
-  }, [mapServerRecord]);
+  }, [mapServerRecord,isAdmin]);
 
   const refreshSiteContentFromBackend = useCallback(async () => {
     try {
-      const r = await fetch("/api/site-content", { cache: "no-store" });
+      const r = await fetch("/api/site-content"+(isAdmin?"?fresh="+Date.now():""), { cache: isAdmin?"no-store":"default" });
       if (!r.ok) throw new Error("Không tải được nội dung");
       const j = await r.json();
       if (cmsQueue.hasPending()) return;
@@ -344,7 +344,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (e) {
       console.warn(e);
     }
-  }, []);
+  }, [isAdmin]);
 
   const refreshSyncStatus = useCallback(async () => {
     try {
@@ -374,17 +374,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     refreshPostsFromBackend();
     refreshSiteContentFromBackend();
-    refreshSyncStatus();
+    if(isAdmin)refreshSyncStatus();
 
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         refreshPostsFromBackend();
         refreshSiteContentFromBackend();
-        refreshSyncStatus();
+        if(isAdmin)refreshSyncStatus();
       }
-    }, 15000);
+    }, isAdmin?15000:60000);
     return () => window.clearInterval(timer);
   }, [
+    isAdmin,
     mapServerRecord,
     refreshPostsFromBackend,
     refreshSiteContentFromBackend,
