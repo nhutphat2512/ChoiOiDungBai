@@ -60,7 +60,7 @@ app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 const multiplayerStore=jsonDocuments(path.resolve(persistentRoot||'data','multiplayer'),()=>[...gameStore.list('hoi_an'),...gameStore.list('binh_dinh')]);
 installWebsiteUpdates(app,multiplayerStore,adminAuth.requireAdmin);
 installExperienceApi(app,multiplayerStore,adminAuth.requireAdmin,{cleanup:multiplayerStore.cleanup});
-installMultiplayer(app,multiplayerStore,{secure:process.env.NODE_ENV==='production',enabled:process.env.MULTIPLAYER_ENABLED==='true',cleanup:multiplayerStore.cleanup});
+installMultiplayer(app,multiplayerStore,{adminAuth:adminAuth.requireAdmin,secure:process.env.NODE_ENV==='production',enabled:process.env.MULTIPLAYER_ENABLED==='true',cleanup:multiplayerStore.cleanup});
 app.use('/api', (req, res, next) => {
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.path.startsWith('/webhooks/') && !req.path.startsWith('/multiplayer/') && !req.path.startsWith('/experience/')) return adminAuth.requireAdmin(req, res, next);
   next();
