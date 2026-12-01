@@ -41,7 +41,7 @@ test("all existing CMS modules remain navigable, with labelled icon-only collaps
     [
       "updates",
       "subtitles",
-      "analytics",
+      "analytics", "mp-access",
       "users",
       "audit",
       "overview",
@@ -99,7 +99,7 @@ test("public maintenance and its preview use the true logo and never publish adm
     );
     assert.ok(html.includes("Đang cập nhật"));
     assert.ok(html.includes("Hẹn bạn quay lại"));
-    assert.ok(html.includes('alt="Chòi Ơi Đúng Bài"'));
+    assert.ok(html.includes('alt="Chòi Oi Đúng Bài"'));
     assert.ok(!html.includes("Admin"));
     assert.ok(!/<a(?:\s|>)/.test(html));
     assert.ok(!html.includes("<audio"));

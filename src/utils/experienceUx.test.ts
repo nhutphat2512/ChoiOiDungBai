@@ -10,7 +10,7 @@ import { CaptionOverlay } from "../experience/CaptionOverlay.tsx";
 import { ExperienceGateway } from "../multiplayer/ExperienceGateway.tsx";
 const source = (file: string) =>
   fs.readFileSync(new URL("../" + file, import.meta.url), "utf8");
-test("mode chooser renders two actionable experience cards and invitation enters tutorial first", () => {
+test("mode chooser renders two actionable experience cards and invitation stays gated until server access check", () => {
   const old = (globalThis as any).window;
   try {
     (globalThis as any).window = { location: { pathname: "/" } };
@@ -27,10 +27,10 @@ test("mode chooser renders two actionable experience cards and invitation enters
     const invitation = renderToStaticMarkup(
       React.createElement(ExperienceGateway, { render: () => null }),
     );
-    assert.match(invitation, /Nhận quân bài/);
-    assert.doesNotMatch(invitation, /mode-cards/);
+    assert.match(invitation, /Nhập mã truy cập/);
+    assert.match(invitation, /mode-cards/);
     const gateway = source("multiplayer/ExperienceGateway.tsx");
-    assert.match(gateway, /useState\(invited\)/);
+    assert.match(gateway, /fetch\('\/api\/multiplayer\/access'/);
     assert.doesNotMatch(gateway, /className="mp-switch"/);
   } finally {
     (globalThis as any).window = old;
@@ -75,7 +75,7 @@ test("creator renders named tabs, one preview, preserves real preset and reset m
   assert.match(preview, /cancelAnimationFrame/);
   assert.match(preview, /renderer.dispose/);
 });
-test("caption controls live in the menu and public statistics UI is absent", () => {
+test("caption controls live in the menu and privacy choices remain accessible", () => {
   const html = renderToStaticMarkup(
     React.createElement(CaptionOverlay, {
       playback: () => ({ url: "", time: 0, playing: false }),
@@ -85,7 +85,7 @@ test("caption controls live in the menu and public statistics UI is absent", () 
   );
   assert.doesNotMatch(html, /<button/);
   const app = source("App.tsx");
-  assert.doesNotMatch(app, /<PrivacyChoice/);
+  assert.match(app, /<PrivacyChoice/);
   assert.doesNotMatch(app, /Move with WASD/);
   const game = source("components/simulator/BaiChoiSimulator.tsx");
   assert.match(game, /setCaptionEnabled/);
@@ -99,4 +99,7 @@ test('start modal keeps concise copy and original start handler; menus hide seat
  const enroll=simulator.slice(simulator.indexOf('{enrolling && ('),simulator.indexOf('<div className="game-toolbar"'));
  assert.match(enroll,/Nhận 3 quân bài và bắt đầu trải nghiệm/);assert.match(enroll,/onClick=\{startRandomGame\}/);assert.match(enroll,/disabled=\{!resourcesReady\}/);assert.doesNotMatch(enroll,/resourceNotice|quy trình thử nghiệm|Tự xếp chỗ/);
  assert.match(simulator,/hideSeatAction=\{!!activeGamePanel\}/);assert.match(hud,/!hideSeatAction&&/);assert.match(simulator,/!showModeChooser && !activeGamePanel/);assert.match(simulator,/isFullscreen && !activeGamePanel/);
+});
+test('orientation advisory stays dismissible inside game overlays and respects reduced motion',()=>{
+ const component=source('multiplayer/GameOrientationHint.tsx'),css=source('multiplayer/multiplayer.css');assert.match(component,/max-width:700px.*orientation:portrait/);assert.match(component,/setDismissed\(true\)/);assert.match(component,/sessionStorage/);assert.doesNotMatch(component,/orientation\.lock|requestFullscreen/);assert.match(css,/\.game-orientation-hint,\.game-orientation-hint button\{pointer-events:auto\}/);assert.match(css,/prefers-reduced-motion:reduce/);
 });

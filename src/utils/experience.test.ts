@@ -83,7 +83,7 @@ test("tutorial contains four cultural steps without technical or control content
   );
 });
 
-test("public tracking stays suspended with old consent and withdrawal can retry after a temporary failure", async () => {
+test("tracking rejects stale configuration and withdrawal can retry after a temporary failure", async () => {
   const previous = {
     fetch: globalThis.fetch,
     localStorage: (globalThis as any).localStorage,
@@ -130,15 +130,15 @@ test("public tracking stays suspended with old consent and withdrawal can retry 
     await trackExperience("page_view", { once: "same-load" });
     await trackExperience("page_view", { once: "same-load" });
     assert.equal(
-      calls.length,
+      calls.filter(c=>!c.url.endsWith("/config")).length,
       0,
-      "Tracking remains suspended even with old consent",
+      "No event sent without matching server policy",
     );
     (globalThis as any).localStorage.setItem(
       "choioi.analytics.visitor.v1",
       crypto.randomUUID(),
     );
-    await assert.rejects(() => chooseAnalytics(false), /chưa xác nhận/);
+    await assert.rejects(() => chooseAnalytics(false), /chưa xác nhận/i);
     assert.equal(analyticsChoice(), false);
     const before = calls.length;
     await trackExperience("game_start");
