@@ -1,4 +1,4 @@
-import { PrivacyChoice } from "./experience/PrivacyChoice.tsx";
+import { PrivacyChoice, ExperienceTracking } from "./experience/PrivacyChoice.tsx";
 
 import './experience/experience.css';
 import { useDialogFocus } from "./utils/useDialogFocus.ts";
@@ -1014,7 +1014,6 @@ export function MainApp() {
       )}
 
 
-      <PrivacyChoice />
       <Footer onOpenAdmin={() => setShowAdminModal(true)} />
     </div>
   );
@@ -1023,9 +1022,10 @@ export function MainApp() {
 export function App() {
   return (
     <AppProvider>
-      <SiteOperations adminAccess={<AdminView />}>
+      <ExperienceTracking />
+      {window.location.pathname.replace(/\/$/, "") === "/quyen-rieng-tu" ? <><PrivacyChoice /><Footer /></> : <SiteOperations adminAccess={<AdminView />}>
         <MainApp />
-      </SiteOperations>
+      </SiteOperations>}
     </AppProvider>
   );
 }
