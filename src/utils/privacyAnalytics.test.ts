@@ -28,7 +28,7 @@ test('consent is explicit/versioned; reload/tab event IDs deduplicate and withdr
 });
 
 test('privacy is an explicit standalone page; public tracking lifecycle has no visible controls',()=>{
- assert.equal(renderToStaticMarkup(React.createElement(ExperienceTracking)),'');const page=renderToStaticMarkup(React.createElement(PrivacyChoice));assert.match(page,/Chính sách quyền riêng tư/);assert.match(page,/Từ chối \/ rút đồng ý/);assert.doesNotMatch(page,/aria-modal|role="dialog"|Quyền riêng tư &amp; thống kê/);
+ assert.equal(renderToStaticMarkup(React.createElement(ExperienceTracking)),'');const page=renderToStaticMarkup(React.createElement(PrivacyChoice));assert.match(page,/Chính sách quyền riêng tư/);assert.match(page,/>Từ chối<\/button>/);assert.match(page,/<button(?![^>]*disabled)[^>]*>Đồng ý<\/button>/);assert.doesNotMatch(page,/aria-modal|role="dialog"|Quyền riêng tư &amp; thống kê/);
  const footer=fs.readFileSync(new URL('../components/Footer.tsx',import.meta.url),'utf8');assert.match(footer,/href="\/quyen-rieng-tu"/);const app=fs.readFileSync(new URL('../App.tsx',import.meta.url),'utf8');assert.match(app,/=== "\/quyen-rieng-tu"/);assert.equal(app.match(/<PrivacyChoice \/>/g)?.length,1);
  const css=fs.readFileSync(new URL('../experience/experience.css',import.meta.url),'utf8');assert.doesNotMatch(css,/\.privacy-choice\{/);
  const firebase=fs.readFileSync(new URL('../lib/firebase.ts',import.meta.url),'utf8');assert.doesNotMatch(firebase,/void testConnection|console\.error\([^\n]*JSON\.stringify/);assert.match(firebase,/function initializeAdminCloud/);
@@ -45,4 +45,12 @@ test('privacy policy uses ten readable cultural-project sections without infrast
  assert.match(html,/micro mặc định tắt/);assert.match(html,/không tự gửi ảnh/);assert.match(html,/không được coi là hoàn toàn ẩn danh/);
  assert.match(html,/chưa được xác nhận đầy đủ/);assert.match(html,/không phải cam kết/);
  assert.equal((html.match(/<main/g)||[]).length,1);assert.equal((html.match(/<h1/g)||[]).length,1);
+});
+
+test('consent choice can be saved while analytics is unavailable without sending events',async()=>{
+ const descriptors=new Map(['localStorage','sessionStorage','window','navigator','location','fetch'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));const values=new Map<string,string>(),calls:string[]=[];
+ const storage={getItem:(k:string)=>values.get(k)||null,setItem:(k:string,v:string)=>values.set(k,v),removeItem:(k:string)=>values.delete(k)};
+ for(const [k,v]of Object.entries({localStorage:storage,sessionStorage:storage,window:{dispatchEvent(){}},navigator:{userAgent:'Firefox',webdriver:false},location:{pathname:'/'},fetch:async(url:string)=>{calls.push(url);return Response.json({analyticsEnabled:false,policy:ANALYTICS_POLICY});}}))Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v});
+ try{const a=await import(new URL('../experience/analytics.ts?disabled-choice',import.meta.url).href);await a.analyticsConfigured();await a.chooseAnalytics(true);assert.equal(a.analyticsChoice(),true);await a.trackExperience('page_view');assert.deepEqual(calls,['/api/experience/config']);assert.equal(values.has('choioi.analytics.visitor.v1'),false);await a.chooseAnalytics(false);assert.equal(a.analyticsChoice(),false);assert.deepEqual(calls,['/api/experience/config']);}
+ finally{for(const[k,d]of descriptors)if(d)Object.defineProperty(globalThis,k,d);else delete(globalThis as any)[k];}
 });
