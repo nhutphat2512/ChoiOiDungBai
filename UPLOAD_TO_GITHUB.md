@@ -1,16 +1,20 @@
-# UPLOAD DUY NHẤT — CHÍNH SÁCH QUYỀN RIÊNG TƯ
+# UPLOAD DUY NHẤT — CHÍNH SÁCH, NÚT LỰA CHỌN VÀ NHÃN BƯỚC
 
-Chốt 01/12/2026. GitHub main đã đọc trực tiếp trong phiên đăng nhập ở commit **76f405b56e61a1e88761658d94b17e10025247e4**; ZIP `ChoiOiDungBai-main (4).zip` có comment trùng commit và được so sánh byte với V2. Không dùng lại baseline 54ff648 hay cộng các gói 13/23 file trước.
+Chốt 01/12/2026. Đối chiếu với bản GitHub main đã xác minh ở lượt trước, commit **76f405b56e61a1e88761658d94b17e10025247e4**; ZIP `ChoiOiDungBai-main (4).zip` có comment trùng commit và được so sánh byte với V2. Không dùng lại baseline 54ff648 hay cộng các gói 13/23 file trước.
 
-**5 file: 1 CREATE, 4 REPLACE, 0 DELETE.** Chỉ phiên bản mới nhất của từng file còn khác main trong bảng dưới. Các hotfix cập nhật, privacy/nameplate trước đây được giữ trong source; file đã khớp main không đóng gói lại.
+**6 file: 1 CREATE, 5 REPLACE, 0 DELETE.** Chỉ phiên bản mới nhất của từng file còn khác main trong bảng dưới. Các hotfix cập nhật, privacy/nameplate trước đây được giữ trong source; file đã khớp main không đóng gói lại.
 
 | Thao tác | Đường dẫn đầy đủ từ gốc repository | Nhóm |
 |---|---|---|
 | REPLACE | `UPLOAD_TO_GITHUB.md` | Tài liệu |
 | CREATE | `docs/PRIVACY_POLICY_REVIEW_2026-12-01.md` | Tài liệu |
+| REPLACE | `src/App.tsx` | Runtime/frontend |
 | REPLACE | `src/experience/PrivacyChoice.tsx` | Runtime/frontend |
 | REPLACE | `src/experience/experience.css` | Runtime/frontend |
 | REPLACE | `src/utils/privacyAnalytics.test.ts` | Tests |
+
+## Bổ sung giao diện mới nhất
+Nút chỉ còn “Đồng ý” và “Từ chối”. Đồng ý lưu lựa chọn ngay cả khi thống kê chưa hoạt động; hiển thị trạng thái chính xác. Không thay đổi backend hoặc tự bật tracking: analytics guard vẫn chặn gửi khi cấu hình chưa cho phép. Test mới xác nhận lưu đồng ý/từ chối khi config tắt không gửi sự kiện hoặc tạo định danh visitor. Browser local đã kiểm đồng ý → reload giữ lựa chọn → từ chối. Bỏ số trang trí 01/02/03/04 ở thẻ luật chơi, giữ Bước 1–4. App.tsx chỉ đổi phần hiển thị thẻ.
 
 ## Nội dung chính sách
 Viết lại trang /quyen-rieng-tu theo mục đích đồ án truyền thông, nghiên cứu và giới thiệu văn hóa Bài Chòi. Đúng tiêu đề, phần giới thiệu và 10 mục, email mailto nhấn được. Không tên nhà cung cấp, database, thuật toán, cấu hình hoặc debug trong nội dung cho khách. Nêu trung thực chức năng nhân vật/phòng/voice/photobooth, dữ liệu cần thiết so với thống kê tùy chọn, quyền rút đồng ý và quyền dữ liệu. Không hứa xóa dữ liệu vật lý sau đúng 90 ngày hoặc giấu khả năng kết nối/xử lý ở nước ngoài.
@@ -29,7 +33,7 @@ Node.js 22.23.5: npm run typecheck PASS.
 npm run build PASS; còn cảnh báo chunk >500 kB vốn có.
 
 ## Tests
-npm test **242/242 PASS**, 0 fail/skip. Regression mới kiểm đủ 10 mục, đúng định vị đồ án, email, không tên hạ tầng/debug, không hứa ẩn danh/xóa tuyệt đối. Kiểm thử consent/withdraw, không popup, quyền Admin cập nhật, runtime ESM, gameplay/voice, Excel/CSV cũ đều đạt.
+npm test **243/243 PASS**, 0 fail/skip. Regression mới kiểm lưu lựa chọn khi thống kê chưa mở không gửi dữ liệu, cùng đủ 10 mục, đúng định vị đồ án, email, không tên hạ tầng/debug, không hứa ẩn danh/xóa tuyệt đối. Kiểm thử consent/withdraw, không popup, quyền Admin cập nhật, runtime ESM, gameplay/voice, Excel/CSV cũ đều đạt.
 
 ## Kiểm tra desktop/mobile
 Đã xem browser localhost desktop và viewport 390×844; văn bản dễ đọc, 10 mục phân cấp, không tràn ngang, không dialog/nút nổi; mailto đúng. Nút từ chối/rút đồng ý phản hồi đúng. QA local có analytics mở riêng để kiểm nút, không sửa cấu hình Production. Chưa kiểm điện thoại vật lý và chưa kiểm bản đã deploy.
