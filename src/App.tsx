@@ -15,6 +15,7 @@ import { siteImage } from "./utils/siteImage.ts";
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
+import { FestivalVisits } from "./components/FestivalVisits.tsx";
 import { Header } from "./components/Header.tsx";
 import { Footer } from "./components/Footer.tsx";
 import { AnimatedSection, FadeInItem } from "./components/AnimatedSection.tsx";
@@ -477,6 +478,8 @@ export function MainApp() {
                 ))}
               </div>
             </div>
+
+            <FestivalVisits lang={lang} />
 
             {/* Anh Hiệu & Chị Hiệu Cards + Hô Thai Spotlight */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto select-none">
