@@ -80,6 +80,8 @@ export function settleRoom(room: RoomState, now: number) {
   if(game.status==='finished'&&game.winners.length&&!game.rewarded&&now>=(game.nextAt||0)){game.rewarded=true;game.announced=[...new Set([...(game.announced||[]),...game.winners])];}
   if (game.status !== "playing" || !call) return;
   if(!call.id){Object.assign(call,{id:crypto.randomUUID(),phase:"preparing",ready:[],blocked:[],acks:[],claims:[],startedAt:0,duration:0});}
+  // One readiness barrier only. Clear old persisted schedule handshakes on read.
+  delete call.scheduleConfirmed;
   const activeIds=new Set(humans.map(m=>m.id));
   if(call.phase==="preparing" && call.duration && humans.every(m=>call.ready?.includes(m.id))){call.phase="chant";call.startedAt=now+4000+(call.prelude?.duration||0)*1000;}
   if(call.blocked)call.blocked=call.blocked.filter(id=>activeIds.has(id));
@@ -621,10 +623,8 @@ export function installMultiplayer(
           beginNextCall(room,now,durationForAudio);return;
         }
         if(action==='audio-scheduled'){
-          const call=game.call;if(!call||call.id!==q.body.callId||call.phase!=='chant'||!call.scheduleConfirmed)throw error(409,'Lịch phát đã thay đổi.');
-          const listeners=room.members.filter(m=>!m.bot&&!m.departed),complete=listeners.every(m=>call.scheduleConfirmed!.includes(m.id));
-          call.scheduleConfirmed=[...new Set([...call.scheduleConfirmed,id])];
-          if(!complete&&listeners.every(m=>call.scheduleConfirmed!.includes(m.id)))call.startedAt=now+4000+(call.prelude?.duration||0)*1000;
+          // Compatibility with a cached older client; never move the shared start time.
+          if(!game.call||game.call.id!==q.body.callId||game.call.phase!=='chant')throw error(409,'Lịch phát đã thay đổi.');
           return;
         }
         if (["audio-ready","audio-blocked"].includes(action)) {
@@ -636,7 +636,6 @@ export function installMultiplayer(
             call.blocked=[...new Set([...(call.blocked||[]),id])];
             call.ready=(call.ready||[]).filter(p=>p!==id);
           } else {
-            if(q.body.scheduleHandshake===true&&!call.scheduleConfirmed)call.scheduleConfirmed=[];
             call.preparingSince=now;game.audioError=undefined;
             call.blocked=(call.blocked||[]).filter(p=>p!==id);
             call.ready=[...new Set([...(call.ready||[]),id])];
@@ -646,7 +645,7 @@ export function installMultiplayer(
           return;
         }
         if (action === "ack") {
-          if (game.call?.phase !== "chant" || (game.call.scheduleConfirmed&&room.members.some(m=>!m.bot&&!m.departed&&!game.call!.scheduleConfirmed!.includes(m.id))) || q.body.callId !== game.call.id || now < game.call.startedAt + (game.call.duration || 0)*1000)
+          if (game.call?.phase !== "chant" || q.body.callId !== game.call.id || now < game.call.startedAt + (game.call.duration || 0)*1000)
             throw error(409, "Chưa kết thúc lượt hô.");
           if (!game.call.acks.includes(id)) game.call.acks.push(id);
           settleRoom(room, now);

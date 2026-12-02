@@ -913,11 +913,12 @@ test('failed provider kick is persisted and retried idempotently without duplica
  }finally{a.server.close();}
 });
 
-for(const playerCount of [2,5])test(`${playerCount} independent HTTP players complete a whole round, claim their own cards and see the same winner`, async () => {
+for(const playerCount of [2,5,9])test(`${playerCount} independent HTTP players complete a whole round, claim their own cards and see the same winner`, async () => {
   const f = fixture(), a = await serve(f, {manualAudio:true}), clients = Array.from({length:playerCount},()=>a.client());
   try {
     const created = await (await clients[0].call('rooms','POST',{...profile(1),name:'Full round regression',mode:'hoi_an'})).json();
     const path = 'rooms/'+created.id;
+    const advancePresent=async(ms:number)=>{while(ms>0){const step=Math.min(ms,10000);f.advance(step);ms-=step;for(const c of clients)assert.equal((await c.call(path)).status,200);}};
     for(let i=1;i<clients.length;i++)await clients[i].call(path+'/join','POST',profile(i+1));
     for(const client of clients) assert.equal((await client.call(path+'/action','POST',{type:'ready',ready:true})).status,200);
     let view = await (await clients[0].call(path)).json(), calls = 0;
@@ -944,7 +945,7 @@ for(const playerCount of [2,5])test(`${playerCount} independent HTTP players com
       assert.deepEqual(view.game.scores,other.game.scores);assert.deepEqual(view.game.flagAwards,other.game.flagAwards);
       for(const hand of Object.values(view.game.hands) as any[]) assert.equal(new Set(hand.matched).size,hand.matched.length);
       calls++;
-      if(view.game.status !== 'finished') {assert.equal((await clients[0].call(path+'/action','POST',{type:'next'})).status,409);f.advance(view.game.nextAt-f.clock()+1);view=await(await clients[0].call(path)).json();}
+      if(view.game.status !== 'finished') {assert.equal((await clients[0].call(path+'/action','POST',{type:'next'})).status,409);await advancePresent(view.game.nextAt-f.clock()+1);view=await(await clients[0].call(path)).json();}
     }
     assert.equal(view.game.status,'finished');
     assert.ok(calls>=3 && calls<=6);
@@ -952,25 +953,29 @@ for(const playerCount of [2,5])test(`${playerCount} independent HTTP players com
     assert.equal(view.game.scores[view.game.winners[0]],3);
     const final = await (await clients[1].call(path)).json();
     assert.deepEqual(final.game.winners,view.game.winners);
-    assert.equal(view.game.rewarded,false);f.advance(view.game.nextAt-f.clock()+1);
+    assert.equal(view.game.rewarded,false);await advancePresent(view.game.nextAt-f.clock()+1);
     assert.equal((await(await clients[0].call(path)).json()).game.rewarded,true);
     assert.equal((await clients[0].call(path+'/action','POST',{type:'reward'})).status,200);
     assert.equal((await(await clients[1].call(path)).json()).game.rewarded,true);
   } finally {a.server.close();}
 });
 
-test('five HTTP players must all receive the schedule before any shared countdown begins',async()=>{
- const f=fixture(),a=await serve(f,{manualAudio:true}),clients=Array.from({length:5},()=>a.client());
+test('nine HTTP players need only audio-ready; old schedule confirmations cannot postpone playback',async()=>{
+ const f=fixture(),a=await serve(f,{manualAudio:true}),clients=Array.from({length:9},()=>a.client());
  try{
-  const room=await(await clients[0].call('rooms','POST',{...profile(0),name:'Five schedule',mode:'hoi_an'})).json(),path='rooms/'+room.id;
-  for(let i=1;i<5;i++)await clients[i].call(path+'/join','POST',profile(i));
+  const room=await(await clients[0].call('rooms','POST',{...profile(0),name:'One audio barrier',mode:'hoi_an'})).json(),path='rooms/'+room.id;
+  for(let i=1;i<9;i++)assert.equal((await clients[i].call(path+'/join','POST',profile(i))).status,200);
   for(const c of clients)await c.call(path+'/action','POST',{type:'ready',ready:true});
   let view=await(await clients[0].call(path)).json();const callId=view.game.call.id;
-  for(const c of clients)assert.equal((await c.call(path+'/action','POST',{type:'audio-ready',callId,scheduleHandshake:true})).status,200);
-  for(let i=0;i<4;i++)await clients[i].call(path+'/action','POST',{type:'audio-scheduled',callId});
-  f.advance(8000);view=await(await clients[0].call(path)).json();assert.equal(view.game.call.scheduleConfirmed.length,4);assert.equal(view.game.call.phase,'chant');
-  view=await(await clients[4].call(path+'/action','POST',{type:'audio-scheduled',callId})).json();assert.equal(view.game.call.startedAt,f.clock()+4000);assert.equal(view.game.call.scheduleConfirmed.length,5);
-  for(const c of clients){const same=await(await c.call(path)).json();assert.equal(same.game.call.startedAt,view.game.call.startedAt);}
+  for(let i=0;i<8;i++)await clients[i].call(path+'/action','POST',{type:'audio-ready',callId,scheduleHandshake:true});
+  assert.equal((await(await clients[0].call(path)).json()).game.call.phase,'preparing');
+  view=await(await clients[8].call(path+'/action','POST',{type:'audio-ready',callId})).json();const start=view.game.call.startedAt;
+  assert.equal(start,f.clock()+4000);assert.equal(view.game.call.scheduleConfirmed,undefined);
+  f.advance(2000);
+  for(const c of clients)assert.equal((await c.call(path+'/action','POST',{type:'audio-scheduled',callId})).status,200);
+  for(const c of clients)assert.equal((await(await c.call(path)).json()).game.call.startedAt,start);
+  f.advance(3000);for(const c of clients)assert.equal((await c.call(path+'/action','POST',{type:'ack',callId})).status,200);
+  assert.equal((await(await clients[0].call(path)).json()).game.call.phase,'claim');
  }finally{a.server.close();}
 });
 
