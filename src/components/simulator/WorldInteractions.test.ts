@@ -313,3 +313,17 @@ test('real single games on both maps reveal each chant, deliver exact flags, fin
   engine.startNewGame();assert.equal(state.drawnCardsHistory.length,0);assert.equal(state.rewardCollected,false);assert.equal(w.scene.getObjectByName('festival-hit-marks')!.children.length,0);
  }
 });
+
+
+test('three held cards fill equal readable columns without cropping narrow Bình Định artwork',()=>{
+ const old=THREE.TextureLoader.prototype.load;
+ THREE.TextureLoader.prototype.load=function(_u:string,onLoad?:any){const t=new THREE.Texture();t.image={width:195,height:1536};onLoad?.(t);return t as THREE.Texture<HTMLImageElement>;};
+ try{
+  const rig=new HumanoidRig({prop:'none'});rig.setHeldCards(['/one','/two','/three']);const group=rig.group.getObjectByName('held-festival-plaque')!;
+  const cards=group.children.filter(o=>o instanceof THREE.Mesh&&o.geometry instanceof THREE.PlaneGeometry) as THREE.Mesh<THREE.PlaneGeometry>[];
+  assert.equal(cards.length,3);
+  for(const card of cards){assert.equal(card.geometry.parameters.width,.073);assert.equal(card.geometry.parameters.height,.28);const map=(card.material as THREE.MeshBasicMaterial).map!;assert.equal(map.repeat.x,1);assert.equal(map.repeat.y,1);assert.equal(map.offset.x,0);assert.equal(map.offset.y,0);}
+  assert.ok(cards[2].position.x-cards[0].position.x<.16);
+  rig.setHeldPlaque('/original');const single=rig.group.getObjectByName('held-festival-plaque')!.children[0] as THREE.Mesh<THREE.PlaneGeometry>;assert.ok(single.geometry.parameters.width<.05,'original single plaque retains its aspect ratio');
+ }finally{THREE.TextureLoader.prototype.load=old;}
+});

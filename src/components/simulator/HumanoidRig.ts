@@ -510,9 +510,12 @@ export class HumanoidRig {
       let aspect = texture.image.width / texture.image.height;
       const maxHeight = isComposite ? .28 : faceAudience ? .45 : .38;
       const maxWidth = isComposite ? .073 : .28;
-      const height = Math.min(maxHeight, maxWidth / aspect);
+      // Three cards share equal, readable display columns; retain the complete texture and printed name.
+      const height = isComposite ? maxHeight : Math.min(maxHeight, maxWidth / aspect);
+      const width = isComposite ? maxWidth : height * aspect;
+      if(isComposite)texture.anisotropy=8;
       const plate = new THREE.Mesh(
-        new THREE.PlaneGeometry(height * aspect, height),
+        new THREE.PlaneGeometry(width, height),
         new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide,transparent:true,alphaTest:.1})
       );
       plate.rotation.set(0,faceAudience ? 0 : Math.PI,isComposite ? 0 : (index-(urls.length-1)/2)*.12);
