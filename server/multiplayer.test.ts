@@ -973,3 +973,15 @@ test('five HTTP players must all receive the schedule before any shared countdow
   for(const c of clients){const same=await(await c.call(path)).json();assert.equal(same.game.call.startedAt,view.game.call.startedAt);}
  }finally{a.server.close();}
 });
+
+test('fifth member can join while four members poll concurrently and all nine keep consistent seats',async()=>{
+ const f=fixture(),a=await serve(f,{manualAudio:true}),clients=Array.from({length:9},()=>a.client());
+ try{
+  const created=await(await clients[0].call('rooms','POST',{...profile(0),name:'Fifth concurrent join',mode:'hoi_an'})).json(),path='rooms/'+created.id;
+  for(let i=1;i<4;i++)assert.equal((await clients[i].call(path+'/join','POST',profile(i))).status,200);
+  const replies=await Promise.all([...clients.slice(0,4).map(c=>c.call(path)),clients[4].call(path+'/join','POST',profile(4))]);for(const r of replies)assert.equal(r.status,200);
+  for(let round=0;round<5;round++){const snapshots=await Promise.all(clients.slice(0,5).map(async c=>(await c.call(path)).json()));for(const v of snapshots){assert.equal(v.members.length,5);assert.equal(new Set(v.members.map((m:any)=>m.seat)).size,5);}}
+  for(let i=5;i<9;i++)assert.equal((await clients[i].call(path+'/join','POST',profile(i))).status,200);
+  const views=await Promise.all(clients.map(async c=>(await c.call(path)).json()));for(const v of views)assert.deepEqual(v.members.map((m:any)=>m.id),views[0].members.map((m:any)=>m.id));
+ }finally{a.server.close();}
+});
