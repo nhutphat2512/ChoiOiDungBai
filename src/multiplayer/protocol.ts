@@ -181,7 +181,8 @@ export function idlePose(seat: number): Pose {
   return {
     x: ((seat % 3) - 1) * 1.5,
     y: 0,
-    z: 3.5 + Math.floor(seat / 3),
+    // Stand in the open approach, clear of the seated audience at z=4–6.
+    z: -2 + Math.floor(seat / 3),
     yaw: Math.PI,
     action: "idle",
     seq: 0,

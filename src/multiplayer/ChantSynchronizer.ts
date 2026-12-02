@@ -4,7 +4,7 @@ import type {SimulatorAudioManager} from '../components/simulator/AudioManager.t
 export class ChantSynchronizer {
  private pump:ReturnType<typeof setInterval>|undefined;
  private startTimer:ReturnType<typeof setTimeout>|undefined;
- private confirmationRetryAt=0;private preludePlayed=false;private confirming=false;private key=''; private stopped=false; private preparing=false; private prepared=false; private playing=false;private ended=false;private acking=false;private blocked=false;private lastCorrection=0;private latest?:OnlineSession;
+ private preludePlayed=false;private key=''; private stopped=false; private preparing=false; private prepared=false; private playing=false;private ended=false;private acking=false;private blocked=false;private lastCorrection=0;private latest?:OnlineSession;
  constructor(private audio:()=>SimulatorAudioManager|null){}
  private async prepare(){
   const online=this.latest,call=online?.view.game.call,manager=this.audio();
@@ -17,7 +17,7 @@ export class ChantSynchronizer {
    if(!ok){online.client.audioNeedsRetry=true;online.client.audioStatus='Bấm Thử lại âm thanh để cho phép âm thanh hoặc tải lại.';await this.block();return;}
    // The last ready response may publish the chant before this await resumes.
    this.prepared=true;
-   await online.client.action('audio-ready',{callId:key,scheduleHandshake:true});
+   await online.client.action('audio-ready',{callId:key});
    if(this.stopped||this.key!==key)return;this.prepared=true;this.blocked=false;online.client.audioNeedsRetry=false;online.client.audioStatus='Đã sẵn sàng nghe; đang chờ các bạn.';
   }catch{if(this.key===key){this.prepared=false;online.client.audioNeedsRetry=true;online.client.audioStatus='Chưa chuẩn bị được audio. Bấm Thử lại âm thanh để thử lại.';await this.block();}}
   finally{if(this.key===key)this.preparing=false;}
@@ -36,17 +36,11 @@ export class ChantSynchronizer {
    this.prepared=false;this.blocked=false;await this.prepare();
   };
   if(!call?.id||!manager){return;}
-  if(this.key!==call.id){if(this.startTimer)clearTimeout(this.startTimer);this.startTimer=undefined;this.audio()?.pauseLiveChant();this.key=call.id;this.confirmationRetryAt=0;this.audio()?.stopPrelude?.();this.preludePlayed=false;this.confirming=false;this.preparing=false;this.prepared=false;this.playing=false;this.ended=false;this.acking=false;this.blocked=false;online.client.audioNeedsRetry=false;}
+  if(this.key!==call.id){if(this.startTimer)clearTimeout(this.startTimer);this.startTimer=undefined;this.audio()?.pauseLiveChant();this.key=call.id;this.audio()?.stopPrelude?.();this.preludePlayed=false;this.preparing=false;this.prepared=false;this.playing=false;this.ended=false;this.acking=false;this.blocked=false;online.client.audioNeedsRetry=false;}
   if(call.phase==='preparing') {if(!this.preparing&&!this.prepared&&!this.blocked)void this.prepare();return;}
   if(call.phase!=='chant')return;
   const now=online.client.serverTime(),offset=()=>Math.max(0,(online.client.serverTime()-call.startedAt)/1000);
   if(!this.prepared){void this.block();return;}
-  if(call.scheduleConfirmed){
-   const self=online.view.selfId;
-   if(!call.scheduleConfirmed.includes(self)&&!this.confirming&&now>=this.confirmationRetryAt){this.confirming=true;void online.client.action('audio-scheduled',{callId:this.key}).catch(()=>{this.confirming=false;this.confirmationRetryAt=online.client.serverTime()+1000;});}
-   const listeners=online.view.members.filter(m=>!m.bot&&!m.departed);
-   if(listeners.some(m=>!call.scheduleConfirmed!.includes(m.id))){online.client.audioStatus='Đang đồng bộ lịch phát cả phòng…';return;}
-  }
   if(call.prelude&&!this.preludePlayed&&now>=call.startedAt-call.prelude.duration*1000){this.preludePlayed=true;void manager.playPrelude().then(ok=>{if(!ok)void this.block();});}
   if(now<call.startedAt){online.client.audioStatus='Sắp phát cùng phòng…';if(!this.startTimer)this.startTimer=setTimeout(()=>{this.startTimer=undefined;if(!this.stopped&&this.latest)this.update(this.latest);},Math.max(1,call.startedAt-now));return;}
   if(!this.playing && now-call.startedAt>150){online.client.audioStatus='Nhận lịch phát muộn; phòng đang chuẩn bị lại để nghe công bằng.';void this.block();return;}
