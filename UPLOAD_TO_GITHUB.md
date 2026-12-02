@@ -1,32 +1,24 @@
-# GITHUB_UPLOAD_FINAL_1 — SOLO BÌNH ĐỊNH PHÁT CỜ
+# GITHUB_UPLOAD_FINAL_2 — ĐÈN CHÒI, HOA ĐĂNG, NGƯỜI THỨ NĂM
 
-**Gói riêng đợt sửa 02/12/2026: 6 file — 1 CREATE, 5 REPLACE, 0 DELETE.** Phân loại so với source V2 ngay trước đợt này; chưa đối chiếu lại được GitHub main. Chỉ áp dụng nối tiếp trên bản V2 mới nhất đã có các đợt sửa trước. Không phải gói full source để ghi đè một repo cũ.
-
-## Quy tắc gói từ nay
-Mỗi đợt fix tạo thư mục mới theo số: GITHUB_UPLOAD_FINAL_1, GITHUB_UPLOAD_FINAL_2, … với audit riêng cùng số. Chỉ chứa các file thực sự đổi trong đợt đó, lấy nội dung mới nhất. Không gộp lại các gói trước, không sửa/xóa thư mục GITHUB_UPLOAD_FINAL hoặc các gói đã bàn giao. Không upload hai phiên bản cùng đường dẫn theo thứ tự ngược thời gian.
+**Gói riêng đợt này: 9 file — 1 CREATE, 8 REPLACE, 0 DELETE.** Chênh lệch với source V2 trước đợt sửa; chưa xác minh lại GitHub main hiện tại. Áp dụng nối tiếp các bản trước trên source V2 mới nhất; không dùng như gói full source cho repo cũ.
 
 | Thao tác | Đường dẫn từ gốc repository | Nhóm |
 |---|---|---|
-| REPLACE | `src/components/simulator/BaiChoiGameEngine.ts` | Runtime — bộ lượt hô solo Bình Định khớp thẻ được phát |
-| REPLACE | `src/components/simulator/BaiChoiSimulator.tsx` | Runtime — mở hội nguyên bản, chuyển câu sau trao cờ |
-| REPLACE | `src/components/simulator/ImportedGame.test.ts` | Tests — quân đã phát, cờ thật, kết thúc ván |
-| REPLACE | `src/components/simulator/WorldInteractions.test.ts` | Tests — hoạt cảnh Hiệu và cờ thực trong scene |
-| CREATE | `docs/SOLO_BINH_DINH_FLAG_FIX_2026-12-02.md` | Tài liệu — nguyên nhân, thay đổi, bằng chứng/giới hạn |
-| REPLACE | `UPLOAD_TO_GITHUB.md` | Tài liệu — danh sách riêng đợt này |
+| REPLACE | `src/components/simulator/HoiAnWorld.ts` | Runtime — đèn ngoài chòi, hoa đăng né bến |
+| REPLACE | `src/multiplayer/OnlineWorld.ts` | Runtime — giới hạn dựng avatar theo frame, giảm cập nhật xương |
+| REPLACE | `src/multiplayer/client.ts` | Runtime — API timeout và lỗi rõ ràng |
+| REPLACE | `src/components/simulator/WorldInteractions.test.ts` | Tests — đèn/hoa đăng |
+| REPLACE | `src/components/simulator/OnlineWorld.test.ts` | Tests — 4→5→9 avatar thật |
+| REPLACE | `server/multiplayer.test.ts` | Tests — người thứ 5 join giữa bốn client poll |
+| REPLACE | `src/utils/chantSynchronization.test.ts` | Tests — request treo được giải phóng |
+| CREATE | `docs/FINAL_2_LANTERNS_AND_FIFTH_PLAYER_2026-12-02.md` | Nguyên nhân, sửa đổi, bằng chứng và giới hạn |
+| REPLACE | `UPLOAD_TO_GITHUB.md` | Danh sách riêng đợt này |
 
-## Nguyên nhân và sửa
-Kho local chỉ có một thẻ lớn Bình Định published, gồm Bát Bồng–Tam Quăng–Chín Cu; mọi người nhận thẻ này nhưng engine vẫn gọi cả quân khác (như Tám Miểng trong ảnh). Không ai có quân nên không ai nhận cờ. Đã giới hạn lượt tính điểm vào quân thực sự có trên thẻ đã phát, không bịa thêm thẻ hoặc cấp cờ sai. Khi kho hiện tại chỉ có một thẻ thì có ba lượt tính điểm; số lượt tự tăng theo quân trên các thẻ thực sự được phát khi có thêm tư liệu.
-
-Mở hội dùng Tứ Cẳng nguyên bản sau trống. Nếu quân đó không được phát, đoạn đó chỉ là mở hội (HUD hiển thị Mở hội), chưa tính một lượt báo trúng. Sau mở hội mới gọi các quân hợp lệ. Đã thêm yêu cầu chuyển câu chờ người Hiệu phát cờ xong; không bỏ qua hoạt cảnh và không rút tiếp khi ván đã kết thúc. Không thay multiplayer/voice/analytics/Admin hoặc dữ liệu Production.
+## Thay đổi và giới hạn
+Đèn ở ngoài mép mái, không còn nằm trong vùng nhìn chòi. Hoa đăng có vùng tránh mặt bến cả khi sinh lẫn di chuyển. Multiplayer dựng tối đa một nhân vật mới mỗi frame, giảm cập nhật xương của avatar từ xa; request có thời hạn 15 giây thay vì busy vô hạn. Tests mốc 4→5→9 đạt, nhưng chưa tái hiện được lỗi người thứ năm trên thiết bị/Production thực; không khẳng định đã xử lý mọi nguyên nhân. Đã xác nhận lỗi ngay lúc người thứ năm vào phòng chờ, trước ready/audio; kiểm thử trong gói tập trung đúng mốc lobby đó. Không bỏ auth hay đổi luật để vượt lỗi.
 
 ## Kiểm thử
-- npm run typecheck: PASS.
-- npm run build: PASS; vẫn có cảnh báo chunk lớn hiện có.
-- npm test: **263/263 PASS**, 0 fail/skip.
-- Regression dùng tài nguyên Bình Định thực: mọi lượt tính điểm có người nhận cờ hợp lệ; người chơi báo trúng hoặc nhường cho máy đều hết ván đúng kết quả.
-- Regression scene thực: Hiệu trao cờ, tổng cờ trong scene khớp điểm, chỉ chuyển câu sau hết hàng đợi. Chưa kiểm trực quan trình duyệt/tablet/Production trong lượt này.
+npm run typecheck PASS; npm run build PASS (còn cảnh báo chunk lớn); npm test **268/268 PASS**, 0 fail/skip. Bao gồm đèn ngoài chòi ở hai map, hoa đăng không vào bến sau 180 giây, avatar thật 4→5→9, fifth join đồng thời polling, API timeout và toàn bộ regression hiện có. Chưa kiểm trực quan trình duyệt/5 thiết bị vật lý/Production ở đợt này.
 
-## Dependency, audit và giới hạn
-Không dependency mới; không thay package.json hoặc pnpm-lock.yaml trong đợt này. Không SQL/env/migration. Audit ../GITHUB_UPLOAD_FINAL_1_AUDIT.json ghi hash trước sửa và SHA-256 source/bản sao; gói ../GITHUB_UPLOAD_FINAL_1 giữ cấu trúc repository, không .env/credentials/QA_LOGIN/node_modules/dist/dữ liệu riêng. Gói GITHUB_UPLOAD_FINAL cũ giữ nguyên.
-
-Không xác nhận được main hiện tại: connector trước đó trả 404, Git HTTPS chưa có đăng nhập, ZIP main cũ không còn. Danh sách 6 file là delta chính xác của đợt sửa local này, không phải kết quả đối chiếu main mới nhất. Không tự push/deploy, không sửa dữ liệu Production.
+## Dependency, gói và audit
+Không dependency mới; package.json/pnpm-lock.yaml không đổi trong đợt này. Không migration/SQL/env. ../GITHUB_UPLOAD_FINAL_2 chỉ chứa chín file trên; ../GITHUB_UPLOAD_FINAL_2_AUDIT.json đối chiếu SHA-256 source/copy và hash trước sửa. GITHUB_UPLOAD_FINAL và GITHUB_UPLOAD_FINAL_1 giữ nguyên, không gộp/ghi đè. Không .env, credentials, node_modules, dist hoặc dữ liệu riêng. Không push/deploy hay thay Production. Baseline GitHub main chưa được xác minh lại, số Create/Replace là so với source local trước fix.
