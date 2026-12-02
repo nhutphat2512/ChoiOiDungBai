@@ -242,3 +242,19 @@ test('actual Bình Định plaques deliver flags to the correct seated recipient
   assert.equal(state.status,claim?'player_won':'npc_won');
  }
 });
+
+test('hut lanterns hang outside the seated space on both maps',()=>{
+ for(const mode of ['hoi_an','binh_dinh'] as const){
+  const world=new HoiAnWorld(new THREE.Scene(),mode),huts=world.scene.children.filter(o=>o.name==='bamboo-hut');assert.equal(huts.length,9);
+  for(const hut of huts){const lantern=hut.getObjectByName('hut-eave-lantern')!;assert.ok(lantern);assert.ok(Math.abs(lantern.position.x)>1.25&&lantern.position.z>1.25);assert.ok(lantern.position.y<2.6);}
+ }
+});
+
+test('floating lanterns stay clear of the entire release pier throughout a long drift',()=>{
+ const world=new HoiAnWorld(new THREE.Scene(),'hoi_an');
+ const lantern=world.spawnFloatingLanternAt(-4,.09,19,0xffaa00),released=world.spawnFloatingLanternAt(0,.09,19,0xffaa00);
+ const safe=(o:THREE.Object3D)=>assert.ok(Math.abs(o.position.x)>=3.2||o.position.z>=22.25,'lotus must not enter pier or release ramp');
+ safe(released);
+ for(let i=0;i<1800;i++){world.updateWorld(.1,new THREE.Vector3(0,.14,19));safe(lantern);safe(released);for(const o of world.scene.children.filter(x=>x.name==='floating-lantern'))safe(o);}
+ assert.notEqual(lantern.position.x,-4,'lantern still drifts and wraps through the river');
+});

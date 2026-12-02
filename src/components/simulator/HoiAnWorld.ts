@@ -863,9 +863,12 @@ export class HoiAnWorld {
     return boat;
   }
 
+  /** Pier is x ±2.6, z 16.4–21.6; keep the whole lotus outside, including its radius. */
+  private safeLanternZ(x:number,z:number){return Math.abs(x)<3.2&&z<22.25?22.25:Math.max(17,z);}
   public spawnFloatingLanternAt(x: number, y: number, z: number, colorHex: number): THREE.Group {
     const g = new THREE.Group();
-    g.position.set(x, y, z);
+    g.name='floating-lantern';
+    g.position.set(x, y, this.safeLanternZ(x,z));
 
     const base = new THREE.Mesh(
       new THREE.CylinderGeometry(0.18, 0.14, 0.05, 6),
@@ -1580,8 +1583,9 @@ export class HoiAnWorld {
     roof.castShadow = true;
     roof.name='hut-roof';hutObj.add(roof);
 
-    // Warm Hanging Lantern Inside Chòi
-    this.addSilkLantern(hutObj, -1.08, 2.85, -.85, 0xff9900, 0.14);
+    // Hang outside the front eave, clear of the seated camera and roof.
+    this.addSilkLantern(hutObj, -1.38, 2.35, 1.38, 0xff9900, 0.14);
+    hutObj.children.at(-1)!.name='hut-eave-lantern';
 
     return hutObj;
   }
@@ -2057,6 +2061,7 @@ export class HoiAnWorld {
       if (fl.group.position.x > fl.maxX) {
         fl.group.position.x = fl.minX;
       }
+      fl.group.position.z=this.safeLanternZ(fl.group.position.x,fl.group.position.z);
       fl.group.position.y = fl.baseY + Math.sin(this.waterTime * 2.1 + fl.phase) * 0.02;
     }
 
