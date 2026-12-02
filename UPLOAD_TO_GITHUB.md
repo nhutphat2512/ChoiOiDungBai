@@ -1,19 +1,25 @@
-# GITHUB_UPLOAD_FINAL_11 — PHÓNG RỘNG QUÂN CẦM TAY BÌNH ĐỊNH
+# GITHUB_UPLOAD_FINAL_9 — ĐA DẠNG BÀI SINGLE BÌNH ĐỊNH
 
-**5 file: 1 CREATE / 4 REPLACE / 0 DELETE**, so với V2 trước đợt sửa. Áp dụng sau FINAL_10; đây là gói bổ sung, không chứa lại toàn bộ các bản trước. Không sửa/gộp FINAL_10. Chưa xác minh GitHub main hiện tại.
+**7 file: 1 CREATE / 6 REPLACE / 0 DELETE**, theo source V2 trước sửa. Gói incremental riêng nối tiếp FINAL_8, không gộp/ghi đè các gói cũ. Chưa xác minh main GitHub mới nhất; số lượng không được coi là chênh lệch main.
 
-| Thao tác | Đường dẫn từ gốc repository |
-|---|---|
-| REPLACE | `src/components/simulator/HumanoidRig.ts` |
-| REPLACE | `src/components/simulator/WorldInteractions.test.ts` |
-| REPLACE | `scripts/scene-review.ts` |
-| REPLACE | `UPLOAD_TO_GITHUB.md` |
-| CREATE | `docs/FINAL_11_READABLE_HELD_CARDS_2026-12-02.md` |
+| Thao tác | Đường dẫn từ gốc repository | Nhóm |
+|---|---|---|
+| REPLACE | `src/components/simulator/BaiChoiGameEngine.ts` | Runtime |
+| REPLACE | `src/components/simulator/BaiChoiSimulator.tsx` | Runtime |
+| REPLACE | `src/components/simulator/ImportedGame.test.ts` | Tests |
+| REPLACE | `src/components/simulator/CallSequence.test.ts` | Tests |
+| REPLACE | `src/components/simulator/WorldInteractions.test.ts` | Tests |
+| REPLACE | `UPLOAD_TO_GITHUB.md` | Tài liệu |
+| CREATE | `docs/FINAL_9_VARIED_BINH_DINH_2026-12-02.md` | Tài liệu |
 
-Runtime: ba quân trên bảng cầm tay dùng ba cột bằng nhau, lấp đầy bảng như Hội An; nới ngang ảnh hẹp Bình Định, giữ toàn bộ hình và tên in trên ảnh. Không đổi kích thước bảng, luật chơi hay audio. Viewer QA thêm nút xem bộ ba bằng ảnh thật; không xuất hiện trong giao diện game công khai.
+Single Bình Định ghép ba quân từ sáu quân có ảnh/audio published, không lặp ngay tay trước; NPC có tổ hợp khác nhau. Gọi ngẫu nhiên toàn pool, không ép ba lượt trúng hoặc luôn Tứ Cẳng đầu. Ghi rõ bộ ghép trải nghiệm; không dùng ảnh thẻ lớn nguyên gốc để giả tổ hợp mới. Không thêm/publish tài nguyên giả. Hội An và multiplayer giữ nguyên.
 
-Typecheck PASS; production build PASS (cảnh báo chunk lớn); 276/276 tests PASS. Đã kiểm tra trực quan góc nhìn xuống bộ ba bằng rig/world thật trên browser local cho cả Hội An và Bình Định. Chưa kiểm chứng Production hoặc tablet vật lý đợt này.
+Typecheck PASS; build PASS (cảnh báo chunk lớn); 274/274 tests PASS, gồm 100 ván với tài nguyên thật và regression cờ/trao thưởng. Chưa chạy lại full browser/Production đợt này. Chi tiết trong docs/FINAL_9_VARIED_BINH_DINH_2026-12-02.md.
 
-Upload đúng cấu trúc trên, không xóa file khác. Nếu chưa upload FINAL_10/các gói trước, cần áp dụng chúng trước FINAL_11. Chi tiết trong docs/FINAL_11_READABLE_HELD_CARDS_2026-12-02.md.
+Không dependency/package.json/lockfile/env/SQL mới. ../GITHUB_UPLOAD_FINAL_9_AUDIT.json đối chiếu SHA-256 trước sửa/source/copy. Không .env/credentials/node_modules/dist; không push/deploy/Production.
 
-Không dependency, lockfile, env hoặc SQL mới. SHA-256 source/copy được đối chiếu trong ../GITHUB_UPLOAD_FINAL_11_AUDIT.json. Không .env/credentials/node_modules/dist. Không push/deploy.
+
+## Bổ sung theo yêu cầu: Lượt tiếp giữ quân trúng
+Nút Lượt tiếp ở single hai map nay dùng advanceCall: chỉ sau khi hô xong, nếu quân vừa gọi có trên tay và chưa nhận cờ thì xử lý như Báo trúng, cập nhật lời phản hồi/động tác và chờ hàng đợi phát cờ xong trước câu mới. Quân không có trên tay thì tiếp tục bình thường. Đủ cờ thứ ba phải kết thúc ván, không rút câu mới. Bấm lặp không cấp cờ hai lần, bấm lúc đang hô không cấp cờ. Không đổi multiplayer.
+
+Typecheck PASS, build PASS (cảnh báo chunk lớn hiện có), toàn bộ 274/274 tests PASS. Regression mới chạy 40 ván mỗi map, kiểm cờ theo tay thực, không claim sớm, không double-award và không bỏ qua kết thúc khi đủ ba cờ. Chưa kiểm lại full browser/Production. Cập nhật ngay GITHUB_UPLOAD_FINAL_9 và audit, không tạo FINAL_10; số file giữ nguyên 7 (1 CREATE/6 REPLACE).
