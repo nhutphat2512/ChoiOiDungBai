@@ -3,7 +3,7 @@
 import {SimulatorAudioManager} from '../src/components/simulator/AudioManager.ts';
 import {ChantSynchronizer} from '../src/multiplayer/ChantSynchronizer.ts';
 const root=document.querySelector('#root')!;
-root.innerHTML='<h1>LOCAL QA · 5 bộ phát audio thật</h1><p>5 thành viên HTTP độc lập, không phải 5 thiết bị vật lý. Tự báo trúng quân hợp lệ để kiểm trọn ván, không tự cấp cờ.</p><select aria-label="Bản đồ"><option value="binh_dinh">Bình Định</option><option value="hoi_an">Hội An</option></select><button id="start">Bắt đầu năm người</button><button id="stop">Dừng QA</button><pre id="result"></pre><div id="listeners"></div>';
+root.innerHTML='<h1>LOCAL QA · 5 bộ phát audio thật</h1><p>5 thành viên HTTP độc lập, không phải 5 thiết bị vật lý. Tự báo trúng quân hợp lệ để kiểm trọn ván, không tự cấp cờ.</p><select aria-label="Bản đồ"><option value="binh_dinh">Bình Định</option><option value="hoi_an">Hội An</option></select><select aria-label="Số người"><option value="5">5 người</option><option value="9">9 người</option></select><button id="start">Bắt đầu kiểm thử</button><button id="stop">Dừng QA</button><pre id="result"></pre><div id="listeners"></div>';
 let stopped=false;const managers:SimulatorAudioManager[]=[],syncs:ChantSynchronizer[]=[],sessions:any[]=[],events:any[]=[];let timer:ReturnType<typeof setTimeout>|undefined;
 const output=document.querySelector('#result')!;
 const request=async(i:number,body?:object)=>{const sent=performance.now();const r=await fetch('/api/qa/five/'+i+'/room',{method:body?'POST':'GET',headers:{'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const view=await r.json();if(!r.ok)throw Error(view.message||String(r.status));return{view,sent,received:performance.now()};};
@@ -15,8 +15,9 @@ document.querySelector<HTMLButtonElement>('#start')!.onclick=async()=>{
  const start=document.querySelector<HTMLButtonElement>('#start')!;start.disabled=true;
  try{
   // Unlock all contexts synchronously inside the same explicit click.
-  for(let i=0;i<5;i++){const manager=new SimulatorAudioManager();managers.push(manager);void manager.unlockForGesture();}
-  const views=await(await fetch('/api/qa/five/start',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:document.querySelector<HTMLSelectElement>('select')!.value})})).json();if(!Array.isArray(views))throw Error(views.message);
+  const count=Number(document.querySelector<HTMLSelectElement>('[aria-label="Số người"]')!.value);
+  for(let i=0;i<count;i++){const manager=new SimulatorAudioManager();managers.push(manager);void manager.unlockForGesture();}
+  const views=await(await fetch('/api/qa/five/start',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({count,mode:document.querySelector<HTMLSelectElement>('[aria-label="Bản đồ"]')!.value})})).json();if(!Array.isArray(views))throw Error(views.message);
   views.forEach((view,i)=>{const element=document.createElement('p');document.querySelector('#listeners')!.append(element);let claimId='';
    const session:any={view,at:performance.now(),clock:view.serverNow};session.client={view,audioStatus:'',audioNeedsRetry:false,serverTime:()=>session.clock+performance.now()-session.at,action:async(type:string,extra={})=>{const response=await request(i,{type,...extra});accept(i,response);return response.view;}};
    sessions.push(session);syncs.push(new ChantSynchronizer(()=>managers[i]));
