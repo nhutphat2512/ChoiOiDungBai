@@ -18,7 +18,7 @@ export function OnlineGameHud({online,busy,action}:{online:OnlineSession;busy:bo
    {g.status==='playing'&&call?.phase==='resolved'&&<span>Người Hiệu đang trao cờ; câu tiếp theo sẽ tự phát…</span>}
    {matched===3&&<button disabled={busy||!g.winners.includes(v.selfId)||g.announced?.includes(v.selfId)} onClick={()=>void action('toi')}>{g.announced?.includes(v.selfId)?'Đã hô Tới':'Hô Tới'}</button>}
    {g.status==='finished'&&<button disabled={busy} onClick={()=>void action('stand')}>Đứng dậy</button>}
-   {g.status==='finished'&&g.winners.length>0&&<p role="status">{g.rewarded?FESTIVAL_REWARDS[v.mode].title:'Người Hiệu đang trao cờ cuối và chuẩn bị trao quà…'}</p>}
+   {g.status==='finished'&&g.winners.length>0&&<p role="status">{g.rewarded?FESTIVAL_REWARDS[v.mode].title+' — '+FESTIVAL_REWARDS[v.mode].announcement:'Người Hiệu đang trao cờ cuối và chuẩn bị trao quà…'}</p>}
    {host&&g.status==='finished'&&<><button disabled={busy||(!g.rewarded&&g.winners.length>0)} onClick={()=>void action('again')}>Ván mới</button></>}
   </div>
   <small>{g.status==='finished'?'Ván đã kết thúc.':claim?(claimed?'Server đã ghi nhận yêu cầu.':has?'Quân này có trong thẻ của bạn.':'Quân này không có trong thẻ của bạn.'):online.client.audioStatus||'Quyền báo trúng do phòng quyết định.'}</small>
