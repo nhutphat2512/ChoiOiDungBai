@@ -161,7 +161,7 @@ export class OnlineWorld {
                   ? "walk"
                   : "idle",
       });
-    if(game.status!=='lobby')this.world.syncOnlineFestival(game.round,view.members.map(m=>({key:'online-'+m.id,position:new THREE.Vector3(m.pose.x,m.pose.y,m.pose.z),count:game.hands[m.id]?.matched.length||0})));
+    if(game.status!=='lobby')this.world.syncOnlineFestival(game.round,view.members.map(m=>({key:'online-'+m.id,position:new THREE.Vector3(m.pose.x,m.pose.y,m.pose.z),count:game.hands[m.id]?.matched.length||0})),game.flagAwards,online.client.serverTime());
     const call = game.call;
     if(call?.id && call.id!==this.callKey){this.callKey=call.id;this.world.beginStageCall(call.card.imageUrl);}
     this.chant.update(online);

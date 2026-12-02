@@ -107,6 +107,7 @@ export interface OnlineGame {
   round: number;
   automatic?: boolean;
   nextAt?: number;
+  flagAwards?: {memberId:string;count:number;at:number}[];
   // Shared flag ceremony: the server advances after delivery, never a new ready click.
   audioError?: string;
   scores?: Record<string,number>;
@@ -122,12 +123,14 @@ export interface OnlineGame {
     audioRevision?: number;
     duration?: number;
     preparingSince?: number;
+    prelude?: {url:string;duration:number};
     ready?: string[];
     blocked?: string[];
     card: BaiChoiCard;
     startedAt: number;
     acks: string[];
     claims: string[];
+    scheduleConfirmed?: string[];
     phase: "preparing" | "chant" | "claim" | "resolved";
     claimUntil: number;
   };

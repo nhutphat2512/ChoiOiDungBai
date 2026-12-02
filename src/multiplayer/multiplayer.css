@@ -20,3 +20,7 @@
 
 /* Leave the ceremony visible after players finish checking their cards. */
 .mp-gameplay[data-phase="resolved"] .mp-cards,.mp-gameplay[data-phase="finished"] .mp-cards,.mp-gameplay[data-phase="resolved"] .mp-claim,.mp-gameplay[data-phase="finished"] .mp-claim{display:none}
+
+/* Compact hand stays below the view, including first-person and tablet. */
+.mp-gameplay{width:min(440px,calc(100% - 24px));padding:8px;border-radius:12px}.mp-gameplay header{font-size:14px}.mp-cards{gap:5px;margin:5px 0}.mp-cards>div{padding:4px;gap:2px}.mp-cards img{height:58px}.mp-cards strong{font-size:12px}.mp-cards small{display:none}.mp-gameplay p{font-size:12px;margin:3px 0}.mp-game-actions{margin:5px 0}.mp-game-actions button{padding:6px 10px;font-size:13px}.mp-gameplay>small{font-size:10px}.mp-world:has(.mp-gameplay) .explore-controls{bottom:220px}
+@media(max-width:640px){.mp-gameplay{width:min(360px,calc(100% - 12px));padding:6px}.mp-cards img{height:44px}.mp-gameplay p{font-size:11px}.mp-world:has(.mp-gameplay) .explore-controls{bottom:210px}}
