@@ -66,10 +66,13 @@ export const Header: React.FC<HeaderProps> = ({ onOpenAdmin }) => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  const headerLabels = lang === 'vi'
+    ? { heritage: 'Nghệ Thuật Bài Chòi', about: 'Về Dự Án', simulator: 'Chơi Bài Chòi', login: 'Đăng Nhập' }
+    : t.nav;
   const navLinks = [
-    { id: 'bai-choi', label: t.nav.heritage },
-    { id: 've-du-an', label: t.nav.about },
-    { id: 'simulator', label: t.nav.simulator },
+    { id: 'bai-choi', label: headerLabels.heritage },
+    { id: 've-du-an', label: headerLabels.about },
+    { id: 'simulator', label: headerLabels.simulator },
   ];
 
   return (
@@ -164,9 +167,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenAdmin }) => {
             <button
               onClick={onOpenAdmin}
               className="px-2.5 py-1 xl:px-3 xl:py-1.5 text-xs font-bold text-[#0D7E5E] dark:text-[#1BD4AB] bg-[#0D7E5E]/12 dark:bg-[#1BD4AB]/15 hover:bg-[#0D7E5E] dark:hover:bg-[#1BD4AB] hover:text-white dark:hover:text-[#0C1A14] rounded-xl transition-all cursor-pointer whitespace-nowrap border border-[#0D7E5E]/25 dark:border-[#1BD4AB]/30 shadow-2xs"
-              title={lang === 'vi' ? 'Đăng nhập' : 'Login'}
+              title={headerLabels.login}
             >
-              {t.nav.login}
+              {headerLabels.login}
             </button>
           </div>
 
@@ -193,10 +196,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenAdmin }) => {
             <button
               onClick={onOpenAdmin}
               className="px-2.5 h-8 sm:h-9 rounded-xl border border-[#0D7E5E]/25 dark:border-[#1BD4AB]/30 bg-[#0D7E5E]/12 dark:bg-[#1BD4AB]/15 text-[#0D7E5E] dark:text-[#1BD4AB] hover:bg-[#0D7E5E] dark:hover:bg-[#1BD4AB] hover:text-white dark:hover:text-[#0C1A14] cursor-pointer transition-colors shadow-2xs flex items-center justify-center shrink-0 active:scale-95 text-[11px] font-bold"
-              title={lang === 'vi' ? 'Đăng nhập' : 'Login'}
-              aria-label={t.nav.login}
+              title={headerLabels.login}
+              aria-label={headerLabels.login}
             >
-              {t.nav.login}
+              {headerLabels.login}
             </button>
 
             <button
@@ -254,7 +257,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenAdmin }) => {
               }}
               className="w-full py-2.5 rounded-xl text-xs font-bold bg-[#0D7E5E] hover:bg-[#0A644A] text-white text-center cursor-pointer shadow-xs"
             >
-              {t.nav.login}
+              {headerLabels.login}
             </button>
             <a
               href={siteContent.contactInfo.fanpage || OFFICIAL_LINKS.facebook}
