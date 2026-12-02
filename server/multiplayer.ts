@@ -81,7 +81,7 @@ export function settleRoom(room: RoomState, now: number) {
   if (game.status !== "playing" || !call) return;
   if(!call.id){Object.assign(call,{id:crypto.randomUUID(),phase:"preparing",ready:[],blocked:[],acks:[],claims:[],startedAt:0,duration:0});}
   const activeIds=new Set(humans.map(m=>m.id));
-  if(call.phase==="preparing" && call.duration && humans.every(m=>call.ready?.includes(m.id))){call.phase="chant";call.startedAt=now+4000;}
+  if(call.phase==="preparing" && call.duration && humans.every(m=>call.ready?.includes(m.id))){call.phase="chant";call.startedAt=now+4000+(call.prelude?.duration||0)*1000;}
   if(call.blocked)call.blocked=call.blocked.filter(id=>activeIds.has(id));
 
   if (
@@ -112,8 +112,9 @@ export function settleRoom(room: RoomState, now: number) {
           a.seat - b.seat,
       )
       .slice(0, Math.max(0, 2 - humans.length));
-    for (const m of [...humans, ...bots])
-      game.hands[m.id].matched.push(call.card.id);
+    const recipients=[...humans,...bots].sort((a,b)=>a.seat-b.seat);
+    game.flagAwards??=[];
+    recipients.forEach((m,index)=>{game.hands[m.id].matched.push(call.card.id);game.flagAwards!.push({memberId:m.id,count:game.hands[m.id].matched.length,at:now+index*FLAG_DELIVERY_MS});});
     call.phase = "resolved";
     // Same queued Hiệu flag delivery as solo: allow travel out, hand-over and return.
     game.nextAt = now + 1200 + FLAG_DELIVERY_MS * (humans.length + bots.length);
@@ -488,7 +489,7 @@ export function installMultiplayer(
           old.name = name;
           old.accessCodeId=q.multiplayerAccess.codeId;old.accessSessionId=q.multiplayerAccess.sid;
           if (room.game.call && !["resolved"].includes(room.game.call.phase)) {
-            Object.assign(room.game.call,{id:crypto.randomUUID(),phase:"preparing",preparingSince:now,startedAt:0,ready:[],blocked:[],acks:[],claims:[],claimUntil:0});
+            Object.assign(room.game.call,{id:crypto.randomUUID(),phase:"preparing",preparingSince:now,startedAt:0,ready:[],blocked:[],acks:[],claims:[],scheduleConfirmed:undefined,claimUntil:0});
           }
           return;
         }
@@ -619,25 +620,33 @@ export function installMultiplayer(
           if(game.status!=='playing'||(game.call&&game.call.phase!=='resolved')||now<(game.nextAt||0))throw error(409,'Chờ hết lời hô và cửa sổ báo trúng.');
           beginNextCall(room,now,durationForAudio);return;
         }
+        if(action==='audio-scheduled'){
+          const call=game.call;if(!call||call.id!==q.body.callId||call.phase!=='chant'||!call.scheduleConfirmed)throw error(409,'Lịch phát đã thay đổi.');
+          const listeners=room.members.filter(m=>!m.bot&&!m.departed),complete=listeners.every(m=>call.scheduleConfirmed!.includes(m.id));
+          call.scheduleConfirmed=[...new Set([...call.scheduleConfirmed,id])];
+          if(!complete&&listeners.every(m=>call.scheduleConfirmed!.includes(m.id)))call.startedAt=now+4000+(call.prelude?.duration||0)*1000;
+          return;
+        }
         if (["audio-ready","audio-blocked"].includes(action)) {
           const call = game.call;
           if(call && (!call.duration || call.duration<=0))throw error(503,"Audio chưa có thông tin thời lượng. Hãy tạo phòng mới để nạp tài nguyên đã kiểm tra.");
           if (!call || q.body.callId !== call.id || !["preparing","chant"].includes(call.phase)) throw error(409,"Lượt nghe đã thay đổi.");
           if (action === "audio-blocked") {
-            if (call.phase === "chant") {call.id=crypto.randomUUID();call.phase="preparing";call.preparingSince=now;call.startedAt=0;call.ready=[];call.acks=[];call.claims=[];}
+            if (call.phase === "chant") {call.id=crypto.randomUUID();call.phase="preparing";call.preparingSince=now;call.startedAt=0;call.ready=[];call.acks=[];call.claims=[];call.scheduleConfirmed=undefined;}
             call.blocked=[...new Set([...(call.blocked||[]),id])];
             call.ready=(call.ready||[]).filter(p=>p!==id);
           } else {
+            if(q.body.scheduleHandshake===true&&!call.scheduleConfirmed)call.scheduleConfirmed=[];
             call.preparingSince=now;game.audioError=undefined;
             call.blocked=(call.blocked||[]).filter(p=>p!==id);
             call.ready=[...new Set([...(call.ready||[]),id])];
             const listeners=room.members.filter(m=>!m.bot&&!m.departed);
-            if (call.phase==="preparing" && listeners.every(m=>call.ready!.includes(m.id))) {call.phase="chant";call.startedAt=now+4000;}
+            if (call.phase==="preparing" && listeners.every(m=>call.ready!.includes(m.id))) {call.phase="chant";call.startedAt=now+4000+(call.prelude?.duration||0)*1000;}
           }
           return;
         }
         if (action === "ack") {
-          if (game.call?.phase !== "chant" || q.body.callId !== game.call.id || now < game.call.startedAt + (game.call.duration || 0)*1000)
+          if (game.call?.phase !== "chant" || (game.call.scheduleConfirmed&&room.members.some(m=>!m.bot&&!m.departed&&!game.call!.scheduleConfirmed!.includes(m.id))) || q.body.callId !== game.call.id || now < game.call.startedAt + (game.call.duration || 0)*1000)
             throw error(409, "Chưa kết thúc lượt hô.");
           if (!game.call.acks.includes(id)) game.call.acks.push(id);
           settleRoom(room, now);

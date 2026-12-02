@@ -15,7 +15,7 @@ export function beginGame(room:RoomState,now:number){
  if(!humans.length||humans.some(m=>!m.ready||!m.audioUnlocked||m.pose.action!=='sit'||Math.hypot(m.pose.x-seatPoses[m.seat].x,m.pose.z-seatPoses[m.seat].z)>.1))throw fail('Mọi người cần sẵn sàng, vào đúng chòi và mở khóa âm thanh.');
  const hands=shuffled(uniqueHands(room));if(hands.length<members.length)throw fail(`Kho bài chỉ đủ ${hands.length} bộ ba khác nhau; cần bớt vị trí hoặc bổ sung thẻ đã kiểm chứng.`);
  const game=emptyGame();game.status='playing';game.round=room.game.round+1;game.automatic=true;game.order=shuffled(room.deck.map(c=>c.id));
- const first=room.mode==='hoi_an'?room.deck.find(c=>c.name.normalize('NFC')==='Hương'&&!c.isDemo):null;if(first)game.order=[first.id,...game.order.filter(id=>id!==first.id)];
+ const first=room.deck.find(c=>c.name.normalize('NFC')===(room.mode==='hoi_an'?'Hương':'Tứ Cẳng')&&!c.isDemo);if(first)game.order=[first.id,...game.order.filter(id=>id!==first.id)];
  members.forEach((m,i)=>{game.hands[m.id]={...hands[i],matched:[]};m.pose={...seatPoses[m.seat],seq:m.pose.seq+1};});room.members=members;room.game=game;
 }
 export function beginNextCall(room:RoomState,now:number,durationForAudio?:(id:string,revision?:number)=>number|undefined){
@@ -24,7 +24,7 @@ export function beginNextCall(room:RoomState,now:number,durationForAudio?:(id:st
  const call=card.calls?.length?shuffled(card.calls)[0]:null;
  const duration=call?.duration||durationForAudio?.(call?.audioId||'',call?.audioRevision)||0;
  if(!duration||!Number.isFinite(duration)||duration>600)throw fail('Audio chưa có thời lượng kiểm chứng; chưa bắt đầu lượt.');
- game.cursor++;game.call={id:crypto.randomUUID(),audioId:call?.audioId,audioRevision:call?.audioRevision,duration,ready:[],blocked:[],card:{...card,verse:call?.text||card.verse,audioUrl:call?.audioUrl||card.audioUrl},startedAt:0,acks:[],claims:[],phase:'preparing',claimUntil:0,preparingSince:now};game.audioError=undefined;
+ game.cursor++;game.call={id:crypto.randomUUID(),audioId:call?.audioId,audioRevision:call?.audioRevision,duration,ready:[],blocked:[],card:{...card,verse:call?.text||card.verse,audioUrl:call?.audioUrl||card.audioUrl},startedAt:0,acks:[],claims:[],phase:'preparing',claimUntil:0,preparingSince:now,...(room.mode==='binh_dinh'&&game.cursor===1&&card.name.normalize('NFC')==='Tứ Cẳng'?{prelude:{url:'/assets/festival-openings/drum-cue.wav',duration:4}}:{})};game.audioError=undefined;
 }
 export function automaticGame(room:RoomState,now:number,durationForAudio?:(id:string,revision?:number)=>number|undefined){
  const humans=room.members.filter(m=>!m.bot&&!m.departed);

@@ -913,12 +913,12 @@ test('failed provider kick is persisted and retried idempotently without duplica
  }finally{a.server.close();}
 });
 
-test('two independent HTTP players complete a whole round, claim their own cards and see the same winner', async () => {
-  const f = fixture(), a = await serve(f, {manualAudio:true}), clients = [a.client(), a.client()];
+for(const playerCount of [2,5])test(`${playerCount} independent HTTP players complete a whole round, claim their own cards and see the same winner`, async () => {
+  const f = fixture(), a = await serve(f, {manualAudio:true}), clients = Array.from({length:playerCount},()=>a.client());
   try {
     const created = await (await clients[0].call('rooms','POST',{...profile(1),name:'Full round regression',mode:'hoi_an'})).json();
     const path = 'rooms/'+created.id;
-    await clients[1].call(path+'/join','POST',profile(2));
+    for(let i=1;i<clients.length;i++)await clients[i].call(path+'/join','POST',profile(i+1));
     for(const client of clients) assert.equal((await client.call(path+'/action','POST',{type:'ready',ready:true})).status,200);
     let view = await (await clients[0].call(path)).json(), calls = 0;
     while(view.game.status !== 'finished' && calls < 6) {
@@ -941,7 +941,7 @@ test('two independent HTTP players complete a whole round, claim their own cards
       f.advance(15001);
       view = await (await clients[0].call(path)).json();
       const other = await (await clients[1].call(path)).json();
-      assert.deepEqual(view.game.scores,other.game.scores);
+      assert.deepEqual(view.game.scores,other.game.scores);assert.deepEqual(view.game.flagAwards,other.game.flagAwards);
       for(const hand of Object.values(view.game.hands) as any[]) assert.equal(new Set(hand.matched).size,hand.matched.length);
       calls++;
       if(view.game.status !== 'finished') {assert.equal((await clients[0].call(path+'/action','POST',{type:'next'})).status,409);f.advance(view.game.nextAt-f.clock()+1);view=await(await clients[0].call(path)).json();}
@@ -957,4 +957,19 @@ test('two independent HTTP players complete a whole round, claim their own cards
     assert.equal((await clients[0].call(path+'/action','POST',{type:'reward'})).status,200);
     assert.equal((await(await clients[1].call(path)).json()).game.rewarded,true);
   } finally {a.server.close();}
+});
+
+test('five HTTP players must all receive the schedule before any shared countdown begins',async()=>{
+ const f=fixture(),a=await serve(f,{manualAudio:true}),clients=Array.from({length:5},()=>a.client());
+ try{
+  const room=await(await clients[0].call('rooms','POST',{...profile(0),name:'Five schedule',mode:'hoi_an'})).json(),path='rooms/'+room.id;
+  for(let i=1;i<5;i++)await clients[i].call(path+'/join','POST',profile(i));
+  for(const c of clients)await c.call(path+'/action','POST',{type:'ready',ready:true});
+  let view=await(await clients[0].call(path)).json();const callId=view.game.call.id;
+  for(const c of clients)assert.equal((await c.call(path+'/action','POST',{type:'audio-ready',callId,scheduleHandshake:true})).status,200);
+  for(let i=0;i<4;i++)await clients[i].call(path+'/action','POST',{type:'audio-scheduled',callId});
+  f.advance(8000);view=await(await clients[0].call(path)).json();assert.equal(view.game.call.scheduleConfirmed.length,4);assert.equal(view.game.call.phase,'chant');
+  view=await(await clients[4].call(path+'/action','POST',{type:'audio-scheduled',callId})).json();assert.equal(view.game.call.startedAt,f.clock()+4000);assert.equal(view.game.call.scheduleConfirmed.length,5);
+  for(const c of clients){const same=await(await c.call(path)).json();assert.equal(same.game.call.startedAt,view.game.call.startedAt);}
+ }finally{a.server.close();}
 });
