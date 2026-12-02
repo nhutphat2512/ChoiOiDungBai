@@ -56,3 +56,9 @@ test('initial seek waiting does not restart a synchronized call; sustained buffe
  media.readyState=1;media.onwaiting();t.mock.timers.tick(349);assert.equal(blocked,0);t.mock.timers.tick(1);assert.equal(blocked,1);
  media.onwaiting();manager.pauseLiveChant();t.mock.timers.tick(350);assert.equal(blocked,1,'stale buffering cannot restart another call');
 });
+
+test('play resolving slowly never seeks over the first spoken syllable',async()=>{
+ const manager=new SimulatorAudioManager();let offset=0;const media:any={src:'/cached',currentTime:0,duration:60,paused:true,pause(){this.paused=true;},play:async()=>{offset=.8;media.currentTime=.02;media.paused=false;}};
+ (manager as any).liveAudio=media;(manager as any).audioCache={source:()=>'/cached',setActive(){}};(manager as any).initContext=()=>{};
+ assert.equal(await manager.playPublishedCall('/verse',undefined,undefined,()=>offset),true);assert.equal(media.currentTime,.02);manager.pauseLiveChant();
+});

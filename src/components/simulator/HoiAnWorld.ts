@@ -79,7 +79,7 @@ export class HoiAnWorld {
   private festivalPresentation:FestivalPresentation|null=null;
   public get deliveringMarks(){return this.festivalPresentation?.busy||false;}
   private onlineFestivalRound=-1;
-  public syncOnlineFestival(round:number,recipients:import('./FestivalPresentation.ts').FestivalRecipient[]){if(this.onlineFestivalRound!==round){this.festivalPresentation?.clear();this.onlineFestivalRound=round;}this.festivalPresentation?.syncRecipients(recipients);}
+  public syncOnlineFestival(round:number,recipients:import('./FestivalPresentation.ts').FestivalRecipient[],awards?:{memberId:string;count:number;at:number}[],now=0){if(this.onlineFestivalRound!==round){this.festivalPresentation?.clear();this.onlineFestivalRound=round;}if(awards)this.festivalPresentation?.syncTimeline(awards,recipients,now);else this.festivalPresentation?.syncRecipients(recipients);}
   public syncFestival(state:GameState,player:THREE.Vector3){this.festivalPresentation?.sync(state,player);}
   private stageCards:StageCardRoutine|null=null;
   public beginStageCall(imageUrl?:string){this.stageCards?.begin(imageUrl);}
@@ -2134,7 +2134,7 @@ export class HoiAnWorld {
         npc.rig.updateShadowHeight(0, 0);
       }
     }
-    this.stageCards?.update(delta);
+    if(!this.deliveringMarks)this.stageCards?.update(delta);
     this.festivalPresentation?.update(delta);
     if(this.rewardPresentation)updateRewardPresentation(this.rewardPresentation,delta);
     for(const spot of this.interactiveSpots)if(spot.type==='vehicle'){const vehicle=this.scene.getObjectByProperty('uuid',String(spot.data?.vehicleId));if(vehicle)spot.position.copy(vehicle.position);}

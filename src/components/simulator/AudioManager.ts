@@ -26,6 +26,7 @@ export class SimulatorAudioManager {
 
   // Real MP3 Audio Element
   private liveAudio: HTMLAudioElement | null = null;
+  private prelude:HTMLAudioElement|null=null;
   private liveAudioSource: MediaElementAudioSourceNode | null = null;
   private isLivePlaying: boolean = false;
   private liveVolume: number = 0.85;
@@ -81,8 +82,16 @@ export class SimulatorAudioManager {
     this.initContext();const media=this.liveAudio;if(!media)return false;
     const muted=media.muted;media.muted=true;
     if(!media.src)media.src='data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YSADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';
-    try{const play=media.play(),resume=this.ctx?.resume();await Promise.all([play,resume]);media.pause();media.currentTime=0;this.gestureRequired=false;return this.ctx?.state==='running';}catch{this.gestureRequired=true;return false;}finally{media.muted=muted;}
+    try{if(!this.prelude&&typeof Audio!=='undefined')this.prelude=new Audio();const prelude=this.prelude;if(prelude){prelude.src=media.src;prelude.muted=true;}const play=media.play(),preludePlay=prelude?.play(),resume=this.ctx?.resume();await Promise.all([play,preludePlay,resume]);if(prelude){prelude.pause();prelude.currentTime=0;}media.pause();media.currentTime=0;this.gestureRequired=false;return this.ctx?.state==='running';}catch{this.gestureRequired=true;return false;}finally{media.muted=muted;this.prelude?.pause();}
   }
+  public async preparePrelude(url:string){
+    if(!await this.audioCache.prepare(url))return false;
+    if(!this.prelude)this.prelude=new Audio();const media=this.prelude;media.src=this.audioCache.source(url);media.preload='auto';media.load();media.muted=true;
+    try{await media.play();media.pause();media.currentTime=0;return true;}catch{return false;}finally{media.pause();media.muted=this.isMuted;}
+  }
+  public async playPrelude(){if(!this.prelude)return false;this.prelude.volume=this.masterVolume*this.liveVolume;this.prelude.muted=this.isMuted;try{await this.prelude.play();return true;}catch{return false;}}
+  public stopPrelude(){this.prelude?.pause();}
+  public setLiveRate(rate:number){if(this.liveAudio)this.liveAudio.playbackRate=Math.max(.98,Math.min(1.02,rate));}
   public async prepareSynchronizedCall(url:string, duration:number):Promise<boolean> {
     this.pauseLiveChant();const preparationEpoch=this.playbackEpoch;
     if (!(await this.audioCache.prepare(url)) || !this.liveAudio || this.disposed || preparationEpoch!==this.playbackEpoch) return false;
@@ -123,7 +132,7 @@ export class SimulatorAudioManager {
     this.liveAudio.ontimeupdate=()=>{if(epoch!==this.playbackEpoch||!this.liveAudio)return;const remaining=this.liveAudio!.duration-this.liveAudio!.currentTime;if(Number.isFinite(remaining))onProgress?.(remaining);};
     const source=this.audioCache.source(url);
     if(!synchronizedOffset || this.liveAudio.src!==source)this.liveAudio.src=source;
-    if(synchronizedOffset){try{this.liveAudio.currentTime=Math.max(0,synchronizedOffset());}catch{return false;}}
+    if(synchronizedOffset){try{const offset=Math.max(0,synchronizedOffset());this.liveAudio.currentTime=offset<=.15?0:offset;}catch{return false;}}
     this.audioCache.setActive(this.liveAudio.src);
     this.initContext();
     // Tiny edge ramps suppress clicks without crossfading or shortening a verse.
@@ -140,7 +149,8 @@ export class SimulatorAudioManager {
       await this.liveAudio.play();
       if(epoch!==this.playbackEpoch)return false;
       if(this.ctx?.state==='suspended'){this.liveAudio.pause();this.gestureRequired=true;return false;}
-      if(synchronizedOffset && Math.abs(this.liveAudio.currentTime-synchronizedOffset())>.1)this.seekLiveChant(synchronizedOffset());
+      // Do not seek forward after play resolves: that can cut the first sung syllable.
+      // Small clock drift is corrected with bounded playback rate by the synchronizer.
       this.isLivePlaying=true;
       return true;
     } catch(error) { this.gestureRequired=(error as {name?:string})?.name==='NotAllowedError'; return false; }
@@ -265,6 +275,7 @@ export class SimulatorAudioManager {
     this.playbackEpoch++;
     if(this.liveAudio){
       this.liveAudio.pause();
+      this.liveAudio.playbackRate=1;
       this.liveAudio.onended=null;
       this.liveAudio.onerror=null;
       this.liveAudio.ontimeupdate=null;
@@ -590,7 +601,7 @@ export class SimulatorAudioManager {
   }
 
   public dispose() {
-    this.disposed = true;
+    this.disposed = true;this.stopPrelude();if(this.prelude){this.prelude.src='';this.prelude=null;}
     this.stopAmbient();
     if (this.liveAudio) {
       this.liveAudio.pause();

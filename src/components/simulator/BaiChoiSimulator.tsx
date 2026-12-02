@@ -1880,8 +1880,8 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
     preparedFirstDraw.current = null;
     const firstCall = gameEngineRef.current.peekNextCard();
     const continuousOpening =
-      heritageMode === "hoi_an" &&
-      firstCall?.name.normalize("NFC") === "Hương" &&
+      ((heritageMode === "hoi_an" && firstCall?.name.normalize("NFC") === "Hương") ||
+       (heritageMode === "binh_dinh" && firstCall?.name.normalize("NFC") === "Tứ Cẳng")) &&
       !!firstCall.audioUrl;
     void audioManagerRef.current?.preloadPublishedCall(firstCall?.audioUrl);
     openingRef.current = true;

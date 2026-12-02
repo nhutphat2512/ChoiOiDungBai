@@ -210,3 +210,17 @@ test('souvenir stays clear of the actual seated first-person camera on both maps
   assert.ok(gift.getWorldPosition(new THREE.Vector3()).distanceTo(eye)>.65,gender+' '+mode+' '+yaw);
  }
 });
+
+test('all clients derive the same visible Hiệu delivery and floor-level flags from server time',()=>{
+ for(const mode of ['hoi_an','binh_dinh'] as const){
+  const worlds=[new HoiAnWorld(new THREE.Scene(),mode),new HoiAnWorld(new THREE.Scene(),mode)];
+  const p=worlds[0].interactiveSpots.find(s=>s.type==='seat')!.position.clone();const recipients=[{key:'online-one',position:p,count:1}],awards=[{memberId:'one',count:1,at:10000}];
+  // Client two receives the event late, with no preceding animation frames.
+  for(const now of [10000,11000,13000,17000]){
+   worlds[0].syncOnlineFestival(1,recipients,awards,now);worlds[1].syncOnlineFestival(1,recipients,awards,now);
+   const hosts=worlds.map(w=>w.realisticCrowd.filter(n=>n.role==='performer')[0]);assert.ok(hosts[0].group.position.distanceTo(hosts[1].group.position)<.0001);
+   if(now===11000)assert.ok(hosts[0].group.position.distanceTo(hosts[0].basePos)>.1,'Hiệu leaves stage on both clients');
+   if(now>=13000)for(const w of worlds){const mark=w.scene.getObjectByName('hit-online-one-1')!;assert.ok(mark);assert.ok(mark.position.y-p.y<.1);assert.ok(new THREE.Box3().setFromObject(mark).max.y<p.y+.8,'flag is below roof');}
+  }
+ }
+});

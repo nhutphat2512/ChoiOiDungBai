@@ -96,8 +96,8 @@ export class BaiChoiGameEngine {
     this.availableDeck=order.reverse();
     // Hội An: original Hương recording contains the opening and its first verse.
     // Play it once, continuously; keep the remaining randomized deck order.
-    if(this.mode==='hoi_an'){
-      const index=this.availableDeck.findIndex(c=>c.name.normalize('NFC')==='Hương'&&!c.isDemo&&(c.audioUrl||c.calls?.some(call=>call.audioUrl)));
+    if(this.mode==='hoi_an'||this.mode==='binh_dinh'){
+      const index=this.availableDeck.findIndex(c=>c.name.normalize('NFC')===(this.mode==='hoi_an'?'Hương':'Tứ Cẳng')&&!c.isDemo&&(c.audioUrl||c.calls?.some(call=>call.audioUrl)));
       if(index>=0)this.availableDeck.push(...this.availableDeck.splice(index,1));
     }
     this.state.status = 'in_progress';
