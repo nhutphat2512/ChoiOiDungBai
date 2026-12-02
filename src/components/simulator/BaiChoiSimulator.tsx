@@ -458,17 +458,6 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
           ),
         );
         const plaques = plaquesFromResources(resources, heritageMode, deck);
-        if (
-          heritageMode === "binh_dinh" &&
-          official.length >= 3 &&
-          !plaques.length
-        ) {
-          setResourceNotice(
-            "Chưa có thẻ lớn đủ 3 quân kèm audio đã xuất bản. Hãy kiểm tra Admin.",
-          );
-          setResourcesReady(false);
-          return;
-        }
         if (plaques.length)
           setResourceNotice(
             `Có ${plaques.length} thẻ đủ 3 quân và lượt hô. Chỉ phát thẻ đủ tư liệu; cùng một thẻ có thể được dùng trong lượt nhập môn.`,
@@ -481,6 +470,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
           setResourceNotice(
             "Hội An · Phát ngẫu nhiên 3 quân con đủ ảnh/audio. Bộ ghép nhập môn, không phải thẻ lớn gốc.",
           );
+        if(heritageMode==='binh_dinh')setResourceNotice('Bộ ghép trải nghiệm: mỗi ván nhận ngẫu nhiên 3 quân có ảnh và bản thu. Không phải thẻ lớn nguyên gốc.');
         setup(deck, plaques);
       })
       .catch(() => {
@@ -2684,8 +2674,12 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
           onDraw={handleDrawCard}
           onSignal={() => respondToCall(true)}
           onNext={() => {
-            const result = gameEngineRef.current?.respondToCall(false);
-            if(result&&!result.finished){if(worldRef.current?.deliveringMarks)drawAfterDeliveryRef.current=true;else handleDrawCard();}
+            const result = gameEngineRef.current?.advanceCall();
+            if(!result)return;
+            audioManagerRef.current?.pauseLiveChant();
+            setGameMessage(result.feedback);
+            if(result.claimed){audioManagerRef.current?.playBambooBlock();playerRef.current?.triggerWave();}
+            if(!result.finished){if(worldRef.current?.deliveringMarks)drawAfterDeliveryRef.current=true;else handleDrawCard();}
           }}
           onLeave={leaveGame}
           onAward={() => {

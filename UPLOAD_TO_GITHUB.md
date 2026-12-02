@@ -1,19 +1,25 @@
-# GITHUB_UPLOAD_FINAL_3 — HEADER VÀ THỜI GIAN, ĐỊA ĐIỂM
+# GITHUB_UPLOAD_FINAL_9 — ĐA DẠNG BÀI SINGLE BÌNH ĐỊNH
 
-**5 file: 2 CREATE / 3 REPLACE / 0 DELETE**, so với V2 ngay trước đợt sửa. GitHub main chưa xác minh vì connector trả 404; không khẳng định phân loại theo main mới nhất. Chỉ upload nối tiếp source mới nhất đã có các bản trước.
+**7 file: 1 CREATE / 6 REPLACE / 0 DELETE**, theo source V2 trước sửa. Gói incremental riêng nối tiếp FINAL_8, không gộp/ghi đè các gói cũ. Chưa xác minh main GitHub mới nhất; số lượng không được coi là chênh lệch main.
 
 | Thao tác | Đường dẫn từ gốc repository | Nhóm |
 |---|---|---|
-| REPLACE | `src/components/Header.tsx` | Runtime |
-| REPLACE | `src/App.tsx` | Runtime |
-| CREATE | `src/components/FestivalVisits.tsx` | Runtime |
-| CREATE | `docs/FINAL_3_HEADER_AND_FESTIVAL_VISITS_2026-12-02.md` | Tài liệu |
+| REPLACE | `src/components/simulator/BaiChoiGameEngine.ts` | Runtime |
+| REPLACE | `src/components/simulator/BaiChoiSimulator.tsx` | Runtime |
+| REPLACE | `src/components/simulator/ImportedGame.test.ts` | Tests |
+| REPLACE | `src/components/simulator/CallSequence.test.ts` | Tests |
+| REPLACE | `src/components/simulator/WorldInteractions.test.ts` | Tests |
 | REPLACE | `UPLOAD_TO_GITHUB.md` | Tài liệu |
+| CREATE | `docs/FINAL_9_VARIED_BINH_DINH_2026-12-02.md` | Tài liệu |
 
-## Kiểm thử
-Typecheck PASS; build PASS (còn cảnh báo chunk lớn). Tests lần đầu 267/268, lỗi 403 ở bài multiplayer 5 người; chạy lại toàn bộ đạt 268/268, không sửa gameplay để che lỗi. Chi tiết và giới hạn trong docs/FINAL_3_HEADER_AND_FESTIVAL_VISITS_2026-12-02.md.
+Single Bình Định ghép ba quân từ sáu quân có ảnh/audio published, không lặp ngay tay trước; NPC có tổ hợp khác nhau. Gọi ngẫu nhiên toàn pool, không ép ba lượt trúng hoặc luôn Tứ Cẳng đầu. Ghi rõ bộ ghép trải nghiệm; không dùng ảnh thẻ lớn nguyên gốc để giả tổ hợp mới. Không thêm/publish tài nguyên giả. Hội An và multiplayer giữ nguyên.
 
-Đã kiểm hai component thật trên browser local desktop 1440×900 và mobile 390×844, sáng/tối; mobile không tràn ngang. Chưa kiểm toàn bộ trang chính với backend hoặc Production. Lịch được ghi là tham khảo, chưa được đơn vị tổ chức xác nhận trực tiếp cho tháng 12/2026.
+Typecheck PASS; build PASS (cảnh báo chunk lớn); 274/274 tests PASS, gồm 100 ván với tài nguyên thật và regression cờ/trao thưởng. Chưa chạy lại full browser/Production đợt này. Chi tiết trong docs/FINAL_9_VARIED_BINH_DINH_2026-12-02.md.
 
-## Dependency và gói
-Không dependency mới; package.json và pnpm-lock.yaml không thay đổi. Không cấu hình, migration hoặc SQL cần chạy. Gói ../GITHUB_UPLOAD_FINAL_3 và audit ../GITHUB_UPLOAD_FINAL_3_AUDIT.json đối chiếu SHA-256. Các gói FINAL, FINAL_1, FINAL_2 giữ nguyên. Không chứa .env, credentials, node_modules, dist hoặc dữ liệu riêng. Không push/deploy/thay Production.
+Không dependency/package.json/lockfile/env/SQL mới. ../GITHUB_UPLOAD_FINAL_9_AUDIT.json đối chiếu SHA-256 trước sửa/source/copy. Không .env/credentials/node_modules/dist; không push/deploy/Production.
+
+
+## Bổ sung theo yêu cầu: Lượt tiếp giữ quân trúng
+Nút Lượt tiếp ở single hai map nay dùng advanceCall: chỉ sau khi hô xong, nếu quân vừa gọi có trên tay và chưa nhận cờ thì xử lý như Báo trúng, cập nhật lời phản hồi/động tác và chờ hàng đợi phát cờ xong trước câu mới. Quân không có trên tay thì tiếp tục bình thường. Đủ cờ thứ ba phải kết thúc ván, không rút câu mới. Bấm lặp không cấp cờ hai lần, bấm lúc đang hô không cấp cờ. Không đổi multiplayer.
+
+Typecheck PASS, build PASS (cảnh báo chunk lớn hiện có), toàn bộ 274/274 tests PASS. Regression mới chạy 40 ván mỗi map, kiểm cờ theo tay thực, không claim sớm, không double-award và không bỏ qua kết thúc khi đủ ba cờ. Chưa kiểm lại full browser/Production. Cập nhật ngay GITHUB_UPLOAD_FINAL_9 và audit, không tạo FINAL_10; số file giữ nguyên 7 (1 CREATE/6 REPLACE).
