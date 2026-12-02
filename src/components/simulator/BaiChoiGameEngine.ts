@@ -29,7 +29,7 @@ export function deckFromResources(resources: GameResource[], mode: GameMode): Ba
   return ready.filter(r => r.kind === 'card' && r.file).flatMap(card => {
     const calls = ready.filter(r => r.kind === 'chant' && r.cardId === card.id && r.isDemo === card.isDemo && ready.some(a => a.id === r.audioId && a.kind === 'audio' && a.file && a.isDemo === card.isDemo))
       .map(r => {const audio=ready.find(a=>a.id===r.audioId)!;const timing=(audioTiming as Record<string,{revision:number;duration:number}>)[audio.id];return { text:r.text,audioUrl:`/api/game-resources/files/${r.audioId}`,audioId:audio.id,audioRevision:audio.revision,duration:timing && timing.revision===audio.revision?timing.duration:undefined };});
-    return calls.length ? [{ id: card.id, name: card.title, suit: card.isDemo ? 'DEMO' : 'Tư liệu đã xuất bản', verse: calls[0].text, meaning: card.text, imageUrl: `/api/game-resources/files/${card.id}`, handImageUrl: handImage(card.id), isDemo: card.isDemo, calls }] : [];
+    return calls.length ? [{ id: card.id, name: card.title, suit: card.isDemo ? 'DEMO' : 'Tư liệu đã xuất bản', verse: calls[0].text, meaning: card.text, imageUrl: `/api/game-resources/files/${card.id}`, handImageUrl: mode==='binh_dinh'?`/api/game-resources/files/${card.id}`:handImage(card.id), isDemo: card.isDemo, calls }] : [];
   });
 }
 export interface FestivalPlaque {id:string; name:string; imageUrl:string; cardIds:string[];}

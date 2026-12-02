@@ -77,3 +77,13 @@ test('Bình Định replay varies actual hands and calls without a scripted thre
  }
  assert.ok(hands.size>5);assert.ok(openers.size>1);assert.ok([...lengths].some(n=>n>3));
 });
+
+
+test('Bình Định individual held cards use their own published artwork, never a whole three-card plaque',()=>{
+ const resources=JSON.parse(fs.readFileSync(new URL('../../../data/game/resources.json',import.meta.url),'utf8'));
+ const deck=deckFromResources(resources,'binh_dinh');assert.ok(deck.length>3);
+ for(const card of deck){assert.equal(card.handImageUrl,card.imageUrl);assert.equal(card.handImageUrl,'/api/game-resources/files/'+card.id);assert.ok(resources.some((r:any)=>r.id===card.id&&r.kind==='card'&&r.file&&r.status==='published'));}
+ let state:any;const engine=new BaiChoiGameEngine(s=>state=s,deck,'binh_dinh',plaquesFromResources(resources,'binh_dinh',deck));engine.startNewGame();
+ const hands=[state.playerPlaque.cards.map((c:any)=>c.card),...state.npcChòiPlaques.map((n:any)=>n.cards)];
+ for(const hand of hands){assert.equal(hand.length,3);assert.equal(new Set(hand.map((c:any)=>c.handImageUrl)).size,3);for(const card of hand)assert.equal(card.handImageUrl,card.imageUrl);}
+});
