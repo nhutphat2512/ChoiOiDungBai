@@ -1,3 +1,4 @@
+import {isScoringOpening} from './BaiChoiGameEngine.ts';
 import { idlePose } from '../../multiplayer/protocol.ts';
 import {GameOrientationHint} from "../../multiplayer/GameOrientationHint.tsx";
 import {createNameplate,disposeNameplate,updateNameplate} from "../../multiplayer/nameplate.ts";
@@ -1891,10 +1892,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
     });
     preparedFirstDraw.current = null;
     const firstCall = gameEngineRef.current.peekNextCard();
-    const continuousOpening =
-      ((heritageMode === "hoi_an" && firstCall?.name.normalize("NFC") === "Hương") ||
-       (heritageMode === "binh_dinh" && firstCall?.name.normalize("NFC") === "Tứ Cẳng")) &&
-      !!firstCall.audioUrl;
+    const continuousOpening = isScoringOpening(heritageMode,firstCall);
     void audioManagerRef.current?.preloadPublishedCall(firstCall?.audioUrl);
     openingRef.current = true;
     setOpening(true);

@@ -154,3 +154,8 @@ export class BaiChoiGameEngine {
     this.onStateChange(this.state); return true;
   }
 }
+
+/** A named opening is a scored call, never a separate unscored recording. */
+export function isScoringOpening(mode:GameMode,first:BaiChoiCard|null|undefined){
+ return !!first?.audioUrl&&(mode==='binh_dinh'||first.name.normalize('NFC')==='Hương');
+}

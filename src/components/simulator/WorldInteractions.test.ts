@@ -292,3 +292,24 @@ test('reward host sits beside the recipient on the supported hut floor for both 
   assert.match(FESTIVAL_REWARDS[mode].announcement,mode==='hoi_an'?/đèn lồng/:/khay cờ.*chén nước/);
  }
 });
+
+
+test('real single games on both maps reveal each chant, deliver exact flags, finish, award once and reset cleanly',async()=>{
+ const fs=await import('node:fs');const {BaiChoiGameEngine,deckFromResources,plaquesFromResources}=await import('./BaiChoiGameEngine.ts');const {calledCardReady}=await import('./CalledCardReveal.tsx');
+ const resources=JSON.parse(fs.readFileSync(new URL('../../../data/game/resources.json',import.meta.url),'utf8'));
+ for(const mode of ['hoi_an','binh_dinh'] as const)for(const claim of [true,false]){
+  const deck=deckFromResources(resources,mode),plaques=plaquesFromResources(resources,mode,deck),w=new HoiAnWorld(new THREE.Scene(),mode),seat=w.interactiveSpots.find(s=>s.type==='seat'&&s.data?.availableForPlayer)!.position;
+  w.occupySeat(seat);let state:any;const engine=new BaiChoiGameEngine(s=>{state=s;w.syncFestival(s,seat);},deck,mode,plaques);engine.startNewGame();const seen=new Set<string>();
+  while(state.status==='in_progress'){
+   const draw=engine.drawNextCard()!;assert.ok(!seen.has(draw.card.id));seen.add(draw.card.id);assert.equal(calledCardReady(state),null);assert.equal(engine.respondToCall(true),null);
+   engine.finishChant();assert.equal(calledCardReady(state)!.card.id,draw.card.id);engine.respondToCall(claim&&draw.playerCanMatch);
+   for(let i=0;i<1000&&w.deliveringMarks;i++)w.updateWorld(.05,seat);assert.equal(w.deliveringMarks,false);
+   const expected=state.playerPlaque.cards.filter((c:any)=>c.matched).length+state.npcChòiPlaques.reduce((sum:number,n:any)=>sum+n.matchedCount,0);
+   assert.equal(w.scene.getObjectByName('festival-hit-marks')!.children.length,expected);
+  }
+  assert.ok(['player_won','npc_won','exhausted'].includes(state.status));assert.equal(engine.drawNextCard(),null);
+  assert.equal(engine.collectReward(),true);assert.equal(engine.collectReward(),false);w.presentFestivalReward(state,seat,0);
+  if(state.status!=='exhausted')assert.ok(w.scene.getObjectByName(mode==='hoi_an'?'hoi-an-souvenir-lantern':'bau-da-ceremonial-cup'));
+  engine.startNewGame();assert.equal(state.drawnCardsHistory.length,0);assert.equal(state.rewardCollected,false);assert.equal(w.scene.getObjectByName('festival-hit-marks')!.children.length,0);
+ }
+});

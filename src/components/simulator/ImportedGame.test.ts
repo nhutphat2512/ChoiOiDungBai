@@ -50,3 +50,17 @@ test('Bình Định solo calls only symbols actually dealt on published plaques 
   assert.equal(state.status,claim?'player_won':'npc_won');assert.equal(state.drawnCardsHistory.length,3);
  }
 });
+
+
+test('every actual Bình Định opening is a revealed scored card dealt to a recipient, never the separate Tứ Cẳng prelude',async()=>{
+ const {isScoringOpening}=await import('./BaiChoiGameEngine.ts');const {calledCardReady}=await import('./CalledCardReveal.tsx');
+ const resources=JSON.parse(fs.readFileSync(new URL('../../../data/game/resources.json',import.meta.url),'utf8')),deck=deckFromResources(resources,'binh_dinh'),plaques=plaquesFromResources(resources,'binh_dinh',deck);
+ assert.ok(deck.some(c=>c.name==='Tứ Cẳng'));assert.ok(!plaques.some(p=>p.cardIds.includes(deck.find(c=>c.name==='Tứ Cẳng')!.id)));
+ for(let i=0;i<40;i++){
+  let s:any;const engine=new BaiChoiGameEngine(state=>s=state,deck,'binh_dinh',plaques);engine.startNewGame();const first=engine.peekNextCard()!;
+  assert.equal(isScoringOpening('binh_dinh',first),true);assert.ok(s.playerPlaque.cards.some((c:any)=>c.card.id===first.id));
+  assert.equal(engine.drawNextCard()!.card.id,first.id);assert.equal(calledCardReady(s),null);engine.finishChant();assert.equal(calledCardReady(s)!.card.id,first.id);
+  engine.respondToCall(true);assert.equal(s.playerPlaque.cards.filter((c:any)=>c.matched).length,1);
+  assert.ok(s.npcChòiPlaques.some((n:any)=>n.matchedCount===1));
+ }
+});

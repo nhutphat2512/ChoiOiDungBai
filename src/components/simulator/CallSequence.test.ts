@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import test from 'node:test';import assert from 'node:assert/strict';import {BaiChoiGameEngine,BAI_CHOI_DECK,type GameState} from './BaiChoiGameEngine.ts';
+import test from 'node:test';import assert from 'node:assert/strict';import {BaiChoiGameEngine,BAI_CHOI_DECK,type GameState,isScoringOpening} from './BaiChoiGameEngine.ts';
 test('the complete valid deck continues beyond six without duplicate calls or dropping a direct audio URL',()=>{
  const deck=BAI_CHOI_DECK.map(card=>({...card,audioUrl:'/test/'+card.id+'.mp3'}));let state:GameState;const engine=new BaiChoiGameEngine(s=>state=s,deck,'hoi_an',[{id:'test-only',name:'Test fixture',imageUrl:'/test/plaque.png',cardIds:deck.slice(0,3).map(c=>c.id)}]);engine.startNewGame();const seen=new Set<string>();let next;while((next=engine.drawNextCard())){assert.equal(next.card.audioUrl,'/test/'+next.card.id+'.mp3');assert.ok(!seen.has(next.card.id));seen.add(next.card.id);assert.equal(engine.finishChant(),true);engine.respondToCall(next.playerCanMatch);if(state!.status==='player_won')break;}assert.equal(seen.size,deck.length);assert.ok(seen.size>6);assert.equal(state!.status,'player_won');assert.equal(engine.drawNextCard(),null);
 });
@@ -19,5 +19,5 @@ test('Hoi An opening Hương is one complete first call, never repeated; remaini
 test('Bình Định starts with the complete Tứ Cẳng verse after drum, never a clipped opening excerpt',()=>{
  const deck=BAI_CHOI_DECK.map((c,i)=>({...c,name:i===0?'Tứ Cẳng':c.name,isDemo:false,audioUrl:'/original/'+i+'.mp3'}));
  const engine=new BaiChoiGameEngine(()=>{},deck,'binh_dinh');engine.startNewGame();assert.equal(engine.peekNextCard()?.name,'Tứ Cẳng');assert.equal(engine.drawNextCard()?.card.audioUrl,'/original/0.mp3');
- const source=fs.readFileSync(new URL('./BaiChoiSimulator.tsx',import.meta.url),'utf8');assert.match(source,/heritageMode === "binh_dinh" && firstCall\?\.name\.normalize\("NFC"\) === "Tứ Cẳng"/);
+ const source=fs.readFileSync(new URL('./BaiChoiSimulator.tsx',import.meta.url),'utf8');assert.match(source,/isScoringOpening\(heritageMode,firstCall\)/);assert.equal(isScoringOpening('binh_dinh',engine.peekNextCard()),true);
 });
