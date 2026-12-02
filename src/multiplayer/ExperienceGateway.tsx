@@ -306,7 +306,7 @@ function Gateway({
             {game.status === "lobby" && (
               <button
                 disabled={busy}
-                onClick={() => void run(async()=>{if(me?.ready){await client.current?.action("ready",{ready:false});return;}const ok=await client.current?.unlockAudio?.();if(!ok)throw Error("Chưa mở được âm thanh; hãy thử Sẵn sàng lại.");await client.current?.action("ready",{ready:true,audioUnlocked:true});})}
+                onClick={() => void run(async()=>{if(me?.ready){await client.current?.action("ready",{ready:false});return;}let ok=false;try{ok=!!await client.current?.unlockAudio?.();}catch{}await client.current?.action("ready",{ready:true,audioUnlocked:ok});if(!ok&&client.current){client.current.audioNeedsRetry=true;client.current.audioStatus="Máy này chưa mở được âm thanh. Dùng Thử lại âm thanh; ván vẫn tiếp tục.";}})}
               >
                 {me?.ready ? "Hủy sẵn sàng" : "Sẵn sàng"}
               </button>

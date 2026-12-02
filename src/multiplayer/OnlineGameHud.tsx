@@ -11,11 +11,10 @@ export function OnlineGameHud({online,busy,action}:{online:OnlineSession;busy:bo
   <header><strong>Thẻ của bạn</strong><b>{matched}/3 cờ</b></header>
   <div className="mp-cards">{hand.ids.map(id=>{const c=v.cards.find(c=>c.id===id);return <div key={id} data-matched={hand.matched.includes(id)}>{(c?.handImageUrl||c?.imageUrl)&&<img alt={c?.name||'Quân bài'} src={c?.handImageUrl||c?.imageUrl}/>}<strong>{c?.name||'Đang tải quân'}</strong><small>{hand.matched.includes(id)?'Đã nhận cờ':'Chưa có cờ'}</small></div>;})}</div>
   <p role="status">{status}</p>
-  {!!call?.blocked?.length && <p>Đang chờ âm thanh: {call.blocked.map(id=>v.members.find(m=>m.id===id)?.name||"bạn cùng phòng").join(", ")}.</p>}
   <p>Quân vừa gọi: <strong>{call&&['claim','resolved'].includes(call.phase)?call.card.name:'Chờ nghe hết câu thai'}</strong></p>
   <div className="mp-game-actions">
    <button className="mp-claim" disabled={busy||!claim||!has||claimed||seconds===0} onClick={()=>void action('claim')}>{claimed?'Đã báo trúng':'Báo trúng'}</button>
-   {g.audioError&&<p role="alert">{g.audioError}</p>}{call&&['preparing','chant'].includes(call.phase)&&online.client.audioNeedsRetry&&<button disabled={busy} onClick={()=>void online.client.retryAudio?.()}>Thử lại âm thanh</button>}
+   {call&&['preparing','chant'].includes(call.phase)&&online.client.audioNeedsRetry&&<button disabled={busy} onClick={()=>void online.client.retryAudio?.()}>Thử lại âm thanh</button>}
    {g.status==='playing'&&call?.phase==='resolved'&&<span>Người Hiệu đang trao cờ; câu tiếp theo sẽ tự phát…</span>}
    {matched===3&&<button disabled={busy||!g.winners.includes(v.selfId)||g.announced?.includes(v.selfId)} onClick={()=>void action('toi')}>{g.announced?.includes(v.selfId)?'Đã hô Tới':'Hô Tới'}</button>}
    {g.status==='finished'&&<button disabled={busy} onClick={()=>void action('stand')}>Đứng dậy</button>}
