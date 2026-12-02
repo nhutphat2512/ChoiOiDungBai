@@ -68,3 +68,9 @@ test('Bình Định first call plays the four-second drum before the complete fi
  const session:any={view:{game:{call}},client:{serverTime:()=>now,action:async()=>{}}},sync=new ChantSynchronizer(()=>manager);
  try{sync.update(session);await new Promise(r=>setImmediate(r));call.phase='chant';now=5000;sync.update(session);await Promise.resolve();assert.deepEqual(events,['prepare-drum','drum']);now=9000;sync.update(session);await Promise.resolve();assert.deepEqual(events,['prepare-drum','drum','verse']);}finally{sync.dispose();}
 });
+
+test('an unresponsive multiplayer API has a bounded timeout rather than an endless busy state',async(t)=>{
+ t.mock.timers.enable({apis:['setTimeout']});const previous=globalThis.fetch;
+ globalThis.fetch=((_url:any,options:any)=>new Promise((_resolve,reject)=>options.signal.addEventListener('abort',()=>reject(Object.assign(Error('aborted'),{name:'AbortError'})))))as any;
+ try{const {multiplayerRequest}=await import('../multiplayer/client.ts');const pending=assert.rejects(multiplayerRequest('rooms/example','POST',{type:'join'}),(e:any)=>e.code==='MULTIPLAYER_TIMEOUT');t.mock.timers.tick(15000);await pending;}finally{globalThis.fetch=previous;}
+});
