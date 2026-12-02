@@ -1,3 +1,4 @@
+import { idlePose } from '../../multiplayer/protocol.ts';
 import {GameOrientationHint} from "../../multiplayer/GameOrientationHint.tsx";
 import {createNameplate,disposeNameplate,updateNameplate} from "../../multiplayer/nameplate.ts";
 import { safeSeatExit } from "./seatExit.ts";
@@ -642,8 +643,11 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
     );
     const restoredPose = onlineRef.current?.view.members.find(m => m.id === onlineRef.current?.view.selfId)?.pose;
     if (restoredPose && onlineRef.current?.view.game.status === "lobby") {
-      player.resetPosition(new THREE.Vector3(restoredPose.x, restoredPose.y, restoredPose.z), restoredPose.yaw);
-      cameraOrbit.current.yaw = restoredPose.yaw;
+      // Older rooms may have stored a lobby position inside the seated audience.
+      const member=onlineRef.current!.view.members.find(m=>m.id===onlineRef.current!.view.selfId)!;
+      const pose=world.isColliding(new THREE.Vector3(restoredPose.x,restoredPose.y,restoredPose.z))?idlePose(member.seat):restoredPose;
+      player.resetPosition(new THREE.Vector3(pose.x, pose.y, pose.z), pose.yaw);
+      cameraOrbit.current.yaw = pose.yaw;
     } else player.position.set(0, 0, 3.8);
     scene.add(player.group);
     const localNameplate=!onlineRef.current&&displayName?createNameplate(displayName):null;

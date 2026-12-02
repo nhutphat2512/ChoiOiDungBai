@@ -258,3 +258,20 @@ test('floating lanterns stay clear of the entire release pier throughout a long 
  for(let i=0;i<1800;i++){world.updateWorld(.1,new THREE.Vector3(0,.14,19));safe(lantern);safe(released);for(const o of world.scene.children.filter(x=>x.name==='floating-lantern'))safe(o);}
  assert.notEqual(lantern.position.x,-4,'lantern still drifts and wraps through the river');
 });
+
+
+test('all nine multiplayer lobby spawns are clear and can walk away on both maps', async()=>{
+ const {idlePose}=await import('../../multiplayer/protocol.ts');
+ const {PlayerController}=await import('./PlayerController.ts');
+ for(const mode of ['hoi_an','binh_dinh'] as const){
+  const world=new HoiAnWorld(new THREE.Scene(),mode),camera=new THREE.PerspectiveCamera();
+  for(let seat=0;seat<9;seat++){
+   const spawn=idlePose(seat),player=new PlayerController('male');
+   player.resetPosition(new THREE.Vector3(spawn.x,spawn.y,spawn.z),spawn.yaw);
+   assert.equal(world.isColliding(player.position),false,`${mode}: player ${seat+1} spawn`);
+   const start=player.position.clone();
+   for(let frame=0;frame<30;frame++)player.update(1/60,{forward:false,backward:false,left:false,right:true,sprint:false,jump:false,interact:false,sit:false,wave:false},camera,p=>world.isColliding(p),(x,z)=>world.getGroundHeight(x,z),false);
+   assert.ok(player.position.distanceTo(start)>.8,`${mode}: player ${seat+1} must move`);
+  }
+ }
+});
