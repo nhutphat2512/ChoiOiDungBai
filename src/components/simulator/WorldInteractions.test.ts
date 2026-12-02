@@ -191,8 +191,8 @@ test('shared reward ceremony approaches the winner and presents the correct loca
  const {createRewardPresentation,updateRewardPresentation}=await import('./RewardPresentation.ts');
  for(const mode of ['hoi_an','binh_dinh'] as const){
   const p=new THREE.Vector3(8,1.46,3),yaw=.4,root=createRewardPresentation(mode,p,yaw);
-  const target=p.clone().add(new THREE.Vector3(Math.sin(yaw)*2,0,Math.cos(yaw)*2));
-  assert.ok(root.position.distanceTo(target)>1);
+  const target=p.clone().add(new THREE.Vector3(Math.sin(yaw)*1.1+Math.cos(yaw)*.35,0,Math.cos(yaw)*1.1-Math.sin(yaw)*.35));
+  assert.ok(root.position.distanceTo(target)>.1);
   for(let i=0;i<120;i++)updateRewardPresentation(root,1/60);
   assert.ok(root.position.distanceTo(target)<.025);assert.equal(root.userData.approach,undefined);
   assert.ok(root.getObjectByName(mode==='hoi_an'?'hoi-an-souvenir-lantern':'bau-da-ceremonial-cup'));
@@ -273,5 +273,22 @@ test('all nine multiplayer lobby spawns are clear and can walk away on both maps
    for(let frame=0;frame<30;frame++)player.update(1/60,{forward:false,backward:false,left:false,right:true,sprint:false,jump:false,interact:false,sit:false,wave:false},camera,p=>world.isColliding(p),(x,z)=>world.getGroundHeight(x,z),false);
    assert.ok(player.position.distanceTo(start)>.8,`${mode}: player ${seat+1} must move`);
   }
+ }
+});
+
+
+test('reward host sits beside the recipient on the supported hut floor for both maps and every solo/online seat',async()=>{
+ const {createRewardPresentation,updateRewardPresentation}=await import('./RewardPresentation.ts');
+ const {FESTIVAL_REWARDS}=await import('./FestivalRewards.ts');
+ for(const mode of ['hoi_an','binh_dinh'] as const){
+  const w=new HoiAnWorld(new THREE.Scene(),mode);
+  for(const seat of w.interactiveSpots.filter(s=>s.type==='seat')){
+   const p=seat.position,root=createRewardPresentation(mode,p,Number(seat.data?.rotY||0),(x,z)=>w.getGroundHeight(x,z));
+   for(let frame=0;frame<180;frame++){updateRewardPresentation(root,1/60);assert.ok(Math.abs(root.position.y-p.y)<1e-6);}
+   assert.equal(root.userData.approach,undefined);
+   const gift=root.getObjectByName(mode==='hoi_an'?'hoi-an-souvenir-lantern':'bau-da-ceremonial-cup')!;
+   assert.ok(gift.position.y>=.5,'gift held on the seated offering tray');
+  }
+  assert.match(FESTIVAL_REWARDS[mode].announcement,mode==='hoi_an'?/đèn lồng/:/khay cờ.*chén nước/);
  }
 });

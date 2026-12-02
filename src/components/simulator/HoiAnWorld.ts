@@ -106,7 +106,7 @@ export class HoiAnWorld {
     this.rewardPresentation?.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material]){(m as THREE.MeshStandardMaterial).map?.dispose();m.dispose();}}});
     this.rewardPresentation?.removeFromParent();this.rewardPresentation=null;
   }
-  public presentReward(position:THREE.Vector3,yaw:number){this.clearRewardPresentation();this.rewardPresentation=createRewardPresentation(this.mode,position,yaw);this.scene.add(this.rewardPresentation);}
+  public presentReward(position:THREE.Vector3,yaw:number){this.clearRewardPresentation();this.rewardPresentation=createRewardPresentation(this.mode,position,yaw,(x,z)=>this.getGroundHeight(x,z));this.scene.add(this.rewardPresentation);}
   public presentFestivalReward(state:GameState,position:THREE.Vector3,yaw:number){
     if(state.status==='player_won')this.presentReward(position,yaw);
     else if(state.status==='npc_won'){
