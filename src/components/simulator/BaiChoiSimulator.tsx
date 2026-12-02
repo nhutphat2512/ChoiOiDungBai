@@ -220,6 +220,8 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
   const [riding, setRiding] = useState(false);
   const [deliveringMarks, setDeliveringMarks] = useState(false);
   const deliveryBusyRef = useRef(false);
+  const drawAfterDeliveryRef=useRef(false);
+  const drawCallRef=useRef<()=>void>(()=>{});
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
 
   // Camera Orbit parameters (yaw = Math.PI looks North -Z over player shoulder toward Bài Chòi stage)
@@ -422,7 +424,8 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
             r.file &&
             /mở hội|dạo hát|opening/i.test(r.title),
         );
-        openingAudioRef.current = openingResource
+        const binhDinhOpening=heritageMode==='binh_dinh'?resources.find((r:any)=>r.kind==='audio'&&r.status==='published'&&r.file&&/^Tứ Cẳng/.test(r.title)):undefined;
+        openingAudioRef.current = binhDinhOpening?'/api/game-resources/files/'+binhDinhOpening.id:openingResource
           ? "/api/game-resources/files/" + openingResource.id
           : heritageMode === "binh_dinh"
             ? "/assets/festival-openings/binh-dinh.mp3"
@@ -879,6 +882,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
       if (deliveryBusyRef.current !== world.deliveringMarks) {
         deliveryBusyRef.current = world.deliveringMarks;
         setDeliveringMarks(world.deliveringMarks);
+        if(!world.deliveringMarks&&drawAfterDeliveryRef.current){drawAfterDeliveryRef.current=false;drawCallRef.current();}
       }
 
       // Update 3D Spatial Audio distance to stage
@@ -1601,6 +1605,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
   // Reset Game From Start
   const handleResetGame = () => {
     openingRef.current = false;
+    drawAfterDeliveryRef.current=false;
     setOpening(false);
     callEpochRef.current++;
     if (revealTimerRef.current !== null)
@@ -1806,11 +1811,13 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
     );
   };
 
+  drawCallRef.current=handleDrawCard;
   const respondToCall = (raiseSignal: boolean) => {
     const result = gameEngineRef.current?.respondToCall(raiseSignal);
     if (!result) return;
     audioManagerRef.current?.pauseLiveChant();
     setGameMessage(result.feedback);
+    if(!result.finished&&worldRef.current?.deliveringMarks)drawAfterDeliveryRef.current=true;
     if (raiseSignal) {
       audioManagerRef.current?.playBambooBlock();
       if (result.correct) playerRef.current?.triggerWave();
@@ -1819,6 +1826,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
 
   const changeHeritageMode = (nextMode: HeritageMode) => {
     openingRef.current = false;
+    drawAfterDeliveryRef.current=false;
     setOpening(false);
     callEpochRef.current++;
     if (revealTimerRef.current !== null)
@@ -1978,6 +1986,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
   };
   const leaveGame = () => {
     openingRef.current = false;
+    drawAfterDeliveryRef.current=false;
     setOpening(false);
     callEpochRef.current++;
     if (revealTimerRef.current !== null)
@@ -2674,7 +2683,7 @@ const SimulatorCore: React.FC<BaiChoiSimulatorProps> = ({
           onSignal={() => respondToCall(true)}
           onNext={() => {
             const result = gameEngineRef.current?.respondToCall(false);
-            if (result && !result.finished) handleDrawCard();
+            if(result&&!result.finished){if(worldRef.current?.deliveringMarks)drawAfterDeliveryRef.current=true;else handleDrawCard();}
           }}
           onLeave={leaveGame}
           onAward={() => {

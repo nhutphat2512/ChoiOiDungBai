@@ -224,3 +224,21 @@ test('all clients derive the same visible Hiệu delivery and floor-level flags 
   }
  }
 });
+
+test('actual Bình Định plaques deliver flags to the correct seated recipients after every scored chant',async()=>{
+ const fs=await import('node:fs');const {BaiChoiGameEngine,deckFromResources,plaquesFromResources}=await import('./BaiChoiGameEngine.ts');
+ const resources=JSON.parse(fs.readFileSync(new URL('../../../data/game/resources.json',import.meta.url),'utf8')),deck=deckFromResources(resources,'binh_dinh'),plaques=plaquesFromResources(resources,'binh_dinh',deck);
+ for(const claim of [true,false]){
+  const world=new HoiAnWorld(new THREE.Scene(),'binh_dinh'),seat=world.interactiveSpots.find(s=>s.type==='seat'&&s.data?.availableForPlayer)!.position;world.occupySeat(seat);
+  let state:any;const engine=new BaiChoiGameEngine(s=>{state=s;world.syncFestival(s,seat);},deck,'binh_dinh',plaques);engine.startNewGame();
+  while(state.status==='in_progress'){
+   const call=engine.drawNextCard()!;engine.finishChant();engine.respondToCall(claim&&call.playerCanMatch);
+   assert.equal(world.deliveringMarks,true,'do not skip flag delivery');
+   for(let i=0;i<600&&world.deliveringMarks;i++)world.updateWorld(.05,seat);
+   assert.equal(world.deliveringMarks,false);
+   const expected=state.playerPlaque.cards.filter((c:any)=>c.matched).length+state.npcChòiPlaques.reduce((n:number,x:any)=>n+x.matchedCount,0);
+   assert.equal(world.scene.getObjectByName('festival-hit-marks')!.children.length,expected);
+  }
+  assert.equal(state.status,claim?'player_won':'npc_won');
+ }
+});

@@ -32,3 +32,21 @@ test('Hoi An imported calls stay independent and stop for the first confirmed wi
  }
  assert.ok(sequences.size>1);
 });
+
+test('Bình Định solo calls only symbols actually dealt on published plaques and awards real matches',()=>{
+ const store=new GameResourceStore(fileURLToPath(new URL('../../../data/game',import.meta.url))),resources=store.list('binh_dinh',true),deck=deckFromResources(resources,'binh_dinh'),plaques=plaquesFromResources(resources,'binh_dinh',deck);
+ for(const claim of [true,false])for(let run=0;run<20;run++){
+  let state:any;const engine=new BaiChoiGameEngine(s=>state=s,deck,'binh_dinh',plaques);engine.startNewGame();
+  const dealt=new Set([...state.playerPlaque.cards.map((c:any)=>c.card.id),...state.npcChòiPlaques.flatMap((n:any)=>n.cards.map((c:any)=>c.id))]);
+  assert.equal(state.totalCalls,dealt.size);
+  while(state.status==='in_progress'){
+   const call=engine.drawNextCard()!;assert.ok(dealt.has(call.card.id),'do not chant an undealt symbol as a scoring call');
+   const before=state.npcChòiPlaques.reduce((n:number,x:any)=>n+x.matchedCount,0)+state.playerPlaque.cards.filter((c:any)=>c.matched).length;
+   assert.equal(engine.finishChant(),true);engine.respondToCall(claim&&call.playerCanMatch);
+   const after=state.npcChòiPlaques.reduce((n:number,x:any)=>n+x.matchedCount,0)+state.playerPlaque.cards.filter((c:any)=>c.matched).length;
+   assert.ok(after>before,'each current published-plaque call has an actual recipient');
+   for(const npc of state.npcChòiPlaques)if(npc.matchedCount)assert.ok(npc.cards.some((c:any)=>state.drawnCardsHistory.some((d:any)=>d.id===c.id)));
+  }
+  assert.equal(state.status,claim?'player_won':'npc_won');assert.equal(state.drawnCardsHistory.length,3);
+ }
+});

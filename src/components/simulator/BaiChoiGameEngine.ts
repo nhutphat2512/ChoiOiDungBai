@@ -84,9 +84,12 @@ export class BaiChoiGameEngine {
     // Guided introductory pacing: random order, all available symbols heard,
     // with non-matching calls between matches; the final match closes the round.
     const ids=new Set(this.state.playerPlaque.cards.map(c=>c.card.id));
-    const hits=shuffle(this.deck.filter(c=>ids.has(c.id)));
-    const misses=shuffle(this.deck.filter(c=>!ids.has(c.id)));
-    const count=this.deck.length;
+    const occupiedIds=new Set([...ids,...this.npcHands.flat()]);
+    const playable=this.mode==='binh_dinh'&&this.plaques.length?this.deck.filter(c=>occupiedIds.has(c.id)):this.deck;
+    this.state.totalCalls=playable.length;
+    const hits=shuffle(playable.filter(c=>ids.has(c.id)));
+    const misses=shuffle(playable.filter(c=>!ids.has(c.id)));
+    const count=playable.length;
     const choices:number[][]=[];
     for(let a=0;a<count-2;a++)for(let b=a+1;b<count-1;b++){
       if(count>=5 ? b-a>1 && count-1-b>1 : !(b===a+1 && count-1===b+1))choices.push([a,b,count-1]);
