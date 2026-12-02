@@ -6,10 +6,12 @@ export async function multiplayerRequest(
   method = "GET",
   body?: unknown,
 ) {
-  const sent = performance.now();
+  const sent = performance.now(),controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),15000);
   try {
   const r = await fetch("/api/multiplayer/" + path, {
     method,
+    signal:controller.signal,
     credentials: "same-origin",
     cache: "no-store",
     headers: { "Content-Type": "application/json" },
@@ -23,7 +25,7 @@ export async function multiplayerRequest(
     });
   Object.defineProperty(data,"__timing",{value:{sent,received:performance.now()},enumerable:false});
   return data;
-  } catch(error){void trackExperience("multiplayer_api_error",{mode:"multiplayer"});throw error;}
+  } catch(error){void trackExperience("multiplayer_api_error",{mode:"multiplayer"});if(controller.signal.aborted)throw Object.assign(Error('Kết nối phòng quá lâu. Hãy kiểm tra mạng và thử lại; không cần tải lại toàn bộ trang.'),{code:'MULTIPLAYER_TIMEOUT'});throw error;}finally{clearTimeout(timeout);}
 }
 export class RoomClient {
   view: RoomView;

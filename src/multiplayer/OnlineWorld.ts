@@ -32,6 +32,7 @@ export class OnlineWorld {
   private stopped = false;
   private boundClient?:OnlineSession["client"];
   private vector=new THREE.Vector3();
+  private frame=0;
   private selfLabel?:THREE.Sprite;
   private selfName="";
   constructor(
@@ -69,6 +70,7 @@ export class OnlineWorld {
         item.label.material.dispose();
         this.rigs.delete(id);
       }
+    this.frame++;let createdThisFrame=false;
     for (const member of view.members) {
       if (member.departed) continue;
       if (member.id === view.selfId) {
@@ -97,6 +99,8 @@ export class OnlineWorld {
       }
       let item = this.rigs.get(member.id);
       if (!item) {
+        // Joining several people must not compile all avatar hierarchies in one frame.
+        if(createdThisFrame)continue;createdThisFrame=true;
         const rig = new ConceptPlayerRig(
             member.avatar.gender,
             avatarStyle(member.avatar),
@@ -138,7 +142,8 @@ export class OnlineWorld {
         Date.now() - (member.lastSeen + (Date.now() - view.serverNow)) > 2500;
       const action =
         game.status !== "lobby" && p.action==="sit" ? "sit_floor" : !live && stale ? "idle" : p.action;
-      rig.applyPose(action, item.time, p.action !== "jump");
+      // A remote avatar does not need all bone transforms rebuilt on every local frame.
+      if(this.frame%2===member.seat%2||dt>.05)rig.applyPose(action, item.time, p.action !== "jump");
       const hand = game.hands[member.id];
       if (hand?.plaque && !rig.group.getObjectByName("held-festival-plaque"))
         rig.setHeldPlaque(hand.plaque.imageUrl);
