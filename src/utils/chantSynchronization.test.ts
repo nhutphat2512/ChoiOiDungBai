@@ -40,18 +40,12 @@ test('two listeners finish one call, both ACK, then prepare and finish the next 
  syncs.forEach(s=>s.dispose());
 });
 
-test('five listeners confirm one shared schedule and play even when WebGL frames stop',async(t)=>{
- t.mock.timers.enable({apis:['setInterval','setTimeout']});let now=1000;const ready=new Set<string>(),confirmed=new Set<string>(),plays:number[]=[],actions:string[]=[];
- const call:any={id:'five',duration:10,startedAt:0,phase:'preparing',ready:[],scheduleConfirmed:[],card:{audioUrl:'/real'}};
- const members=Array.from({length:5},(_,i)=>({id:String(i),bot:false}));
- const sessions=members.map((m,i)=>({view:{selfId:m.id,members,game:{call}},client:{serverTime:()=>now,action:async(type:string)=>{actions.push(type);if(type==='audio-ready'){ready.add(m.id);if(ready.size===5){call.phase='chant';call.startedAt=5000;}}if(type==='audio-scheduled'){confirmed.add(m.id);call.scheduleConfirmed=[...confirmed];if(confirmed.size===5)call.startedAt=6000;}}}}));
- const syncs=sessions.map((_,i)=>new ChantSynchronizer(()=>({pauseLiveChant(){},prepareSynchronizedCall:async()=>true,playPublishedCall:async()=>{plays.push(i);return true;},getStatus:()=>({isLiveChantPlaying:true,liveChantTime:0}),seekLiveChant(){}} as any)));
- try{
-  syncs.forEach((s,i)=>s.update(sessions[i] as any));await new Promise(r=>setImmediate(r));
-  // No more render/update calls: only the audio control timer runs.
-  t.mock.timers.tick(50);await new Promise(r=>setImmediate(r));assert.equal(confirmed.size,5);assert.equal(plays.length,0);
-  now=6000;t.mock.timers.tick(50);await new Promise(r=>setImmediate(r));assert.equal(new Set(plays).size,5);assert.equal(actions.includes('audio-blocked'),false);
- }finally{syncs.forEach(s=>s.dispose());}
+test('nine independent snapshots play without a second schedule handshake or WebGL frames',async(t)=>{
+ t.mock.timers.enable({apis:['setInterval','setTimeout']});let now=1000;const ready=new Set<string>(),plays:number[]=[],actions:string[]=[];
+ const members=Array.from({length:9},(_,i)=>({id:String(i),bot:false}));
+ const sessions=members.map(m=>({view:{selfId:m.id,members,game:{call:{id:'nine',phase:'preparing',duration:10,startedAt:0,card:{audioUrl:'/real'}}}},client:{serverTime:()=>now,action:async(type:string)=>{actions.push(type);if(type==='audio-ready'){ready.add(m.id);if(ready.size===9)for(const session of sessions)Object.assign(session.view.game.call,{phase:'chant',startedAt:5000});}}}}));
+ const syncs=sessions.map((_,i)=>new ChantSynchronizer(()=>({pauseLiveChant(){},prepareSynchronizedCall:async()=>true,playPublishedCall:async()=>{plays.push(i);return true;},getStatus:()=>({isLiveChantPlaying:true,liveChantTime:0})}as any)));
+ try{syncs.forEach((s,i)=>s.update(sessions[i]as any));await new Promise(r=>setImmediate(r));now=5000;t.mock.timers.tick(50);await new Promise(r=>setImmediate(r));assert.equal(new Set(plays).size,9);assert.equal(actions.includes('audio-scheduled'),false);assert.equal(actions.includes('audio-blocked'),false);}finally{syncs.forEach(s=>s.dispose());}
 });
 
 test('the final audio-ready response can update the view before its promise returns without falsely blocking',async()=>{
