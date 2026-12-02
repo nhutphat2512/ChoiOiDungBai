@@ -132,7 +132,19 @@ export class SimulatorAudioManager {
     this.liveAudio.ontimeupdate=()=>{if(epoch!==this.playbackEpoch||!this.liveAudio)return;const remaining=this.liveAudio!.duration-this.liveAudio!.currentTime;if(Number.isFinite(remaining))onProgress?.(remaining);};
     const source=this.audioCache.source(url);
     if(!synchronizedOffset || this.liveAudio.src!==source)this.liveAudio.src=source;
-    if(synchronizedOffset){try{const offset=Math.max(0,synchronizedOffset());this.liveAudio.currentTime=offset<=.15?0:offset;}catch{return false;}}
+    if(synchronizedOffset){
+      // Streaming may not have metadata yet. A slow device catches up locally; never restart the room.
+      if(this.liveAudio.readyState<1){
+        const media=this.liveAudio;
+        const ready=await new Promise<boolean>(resolve=>{
+          const done=(ok:boolean)=>{clearTimeout(timer);media.removeEventListener('loadedmetadata',yes);media.removeEventListener('error',no);resolve(ok);};
+          const yes=()=>done(true),no=()=>done(false),timer=setTimeout(()=>done(false),12000);
+          media.addEventListener('loadedmetadata',yes,{once:true});media.addEventListener('error',no,{once:true});
+        });
+        if(!ready||epoch!==this.playbackEpoch||this.disposed)return false;
+      }
+      try{const offset=Math.max(0,synchronizedOffset());if(Number.isFinite(this.liveAudio.duration)&&offset>=this.liveAudio.duration)return false;this.liveAudio.currentTime=offset<=.15?0:offset;}catch{return false;}
+    }
     this.audioCache.setActive(this.liveAudio.src);
     this.initContext();
     // Tiny edge ramps suppress clicks without crossfading or shortening a verse.
