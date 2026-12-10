@@ -907,23 +907,23 @@ export function MainApp() {
         {/* ========================================================= */}
         <section
           id="simulator"
-          className="py-16 sm:py-24 bg-[#0A1812] dark:bg-[#06100B] text-white border-b border-[#0D7E5E]/40 relative"
+          className="py-16 sm:py-24 bg-[#fff9f0] dark:bg-[#06100B] text-[#173c30] dark:text-[#fff4d4] border-b border-[#0D7E5E]/20 dark:border-[#0D7E5E]/40 relative"
           style={{ transform: "none" }}
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 relative z-10">
             <div className="text-center max-w-4xl mx-auto space-y-4">
               <div className="inline-flex justify-center">
-                <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#FF7E00]/20 text-[#FF7E00] border border-[#FF7E00]/40 shadow-xs">
+                <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[#FF7E00]/10 dark:bg-[#FF7E00]/20 text-[#9b4800] dark:text-[#FF7E00] border border-[#FF7E00]/40 shadow-xs">
                   {gameSection.badge}
                 </span>
               </div>
-              <h2 className="font-folk font-bold text-3xl sm:text-4xl lg:text-5xl text-white leading-[1.3] tracking-normal">
+              <h2 className="font-folk font-bold text-3xl sm:text-4xl lg:text-5xl text-[#173c30] dark:text-[#fff4d4] leading-[1.3] tracking-normal">
                 {gameSection.title} <br />
-                <span className="text-[#F2DE00]">
+                <span className="text-[#0D7E5E] dark:text-[#F2DE00]">
                   {gameSection.titleHighlight}
                 </span>
               </h2>
-              <p className="text-sm sm:text-base text-stone-300 leading-relaxed max-w-3xl mx-auto font-normal">
+              <p className="text-sm sm:text-base text-[#526859] dark:text-stone-300 leading-relaxed max-w-3xl mx-auto font-normal">
                 {gameSection.desc}
               </p>
 
