@@ -24,3 +24,63 @@
 /* Compact hand stays below the view, including first-person and tablet. */
 .mp-gameplay{width:min(440px,calc(100% - 24px));padding:8px;border-radius:12px}.mp-gameplay header{font-size:14px}.mp-cards{gap:5px;margin:5px 0}.mp-cards>div{padding:4px;gap:2px}.mp-cards img{height:58px}.mp-cards strong{font-size:12px}.mp-cards small{display:none}.mp-gameplay p{font-size:12px;margin:3px 0}.mp-game-actions{margin:5px 0}.mp-game-actions button{padding:6px 10px;font-size:13px}.mp-gameplay>small{font-size:10px}.mp-world:has(.mp-gameplay) .explore-controls{bottom:220px}
 @media(max-width:640px){.mp-gameplay{width:min(360px,calc(100% - 12px));padding:6px}.mp-cards img{height:44px}.mp-gameplay p{font-size:11px}.mp-world:has(.mp-gameplay) .explore-controls{bottom:210px}}
+
+/* Setup screens follow the site's html.dark theme; 3D gameplay HUD keeps its own contrast. */
+.mp-gateway {
+  color-scheme: light;
+  --journey-surface: linear-gradient(135deg, #fffdf5, #fff3d8);
+  --journey-text: #173c30;
+  --journey-muted: #526859;
+  --journey-border: #d9c99f;
+  --journey-card: #fffaf0;
+  --journey-hover: #f0ead5;
+  --journey-accent: #0d7e5e;
+  --journey-button: #0d6b50;
+  --journey-on-button: #fffdf5;
+  --journey-input: #fffdf8;
+  --journey-stage: radial-gradient(ellipse at center, #e6edce, #f7f0db 72%);
+  --journey-footer: #fff4dd;
+  --journey-focus: #936300;
+  --journey-shadow: #59401d14;
+  background: var(--journey-surface);
+  color: var(--journey-text);
+  border-color: var(--journey-border);
+  box-shadow: 0 20px 70px var(--journey-shadow);
+}
+html.dark .mp-gateway {
+  color-scheme: dark;
+  --journey-surface: linear-gradient(135deg, #143c31, #0e2924);
+  --journey-text: #fff4d4;
+  --journey-muted: #c6d5c7;
+  --journey-border: #758568;
+  --journey-card: #20483b;
+  --journey-hover: #2c5744;
+  --journey-accent: #e4cc81;
+  --journey-button: #e4cc81;
+  --journey-on-button: #163c2d;
+  --journey-input: #16372d;
+  --journey-stage: radial-gradient(ellipse at center, #536f55, #173c32 70%);
+  --journey-footer: #13372d;
+  --journey-focus: #ffe5a1;
+  --journey-shadow: #0002;
+}
+.mp-gateway button {background: var(--journey-button); color: var(--journey-on-button); border-color: var(--journey-border)}
+.mp-gateway button:focus-visible {outline-color: var(--journey-focus)}
+.mp-gateway input:not([type=checkbox]), .mp-gateway select {background: var(--journey-input); color: var(--journey-text); border-color: var(--journey-border)}
+.mp-gateway input::placeholder {color: var(--journey-muted); opacity: 1}
+.mp-gateway input:focus-visible, .mp-gateway select:focus-visible {outline: 2px solid var(--journey-focus); outline-offset: 3px}
+.mp-gateway .mode-intro, .mp-gateway .creator-stage p {color: var(--journey-muted); opacity: 1}
+.mp-gateway .mode-cards>button {background: var(--journey-card); color: var(--journey-text); border-color: var(--journey-border)}
+.mp-gateway .mode-cards>button:hover {background: var(--journey-hover)}
+.mp-gateway .mode-icon, .mp-gateway .mode-cards .mode-icon, .mp-gateway .mode-cards b, .mp-gateway .journey-return {color: var(--journey-accent)}
+.mp-gateway .creator-stage {background: var(--journey-stage)}
+.mp-gateway .creator-tabs {border-color: var(--journey-border)}
+.mp-gateway .creator-tabs button {background: transparent; color: var(--journey-text)}
+.mp-gateway .creator-options button {background: var(--journey-card); color: var(--journey-text)}
+.mp-gateway .creator-tabs [aria-selected=true], .mp-gateway .creator-options [aria-pressed=true] {background: var(--journey-button); color: var(--journey-on-button)}
+.mp-gateway .creator-options [aria-pressed=true] {outline-color: var(--journey-focus)}
+.mp-gateway>.mp-buttons {background: var(--journey-footer); border-color: var(--journey-border)}
+.mp-gateway .tutorial-art {color: var(--journey-accent); background: var(--journey-stage); border-radius: 16px}
+.mp-gateway .tutorial-progress span {background: var(--journey-border)}
+.mp-gateway .tutorial-progress [data-active=true] {background: var(--journey-accent)}
+.mp-gateway .mp-access-dialog {background: var(--journey-surface); color: var(--journey-text); border-color: var(--journey-border)}
